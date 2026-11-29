@@ -1,0 +1,13 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { requireAdmin } from '@/lib/admin-auth';
+import { adminDays, db } from '@/lib/store';
+
+export const dynamic = 'force-dynamic';
+
+// Everything the dashboard needs: day settings/status and every verified pass (newest first).
+export function GET(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
+  const passes = [...db.passes.values()].sort((a, b) => b.createdAt - a.createdAt);
+  return NextResponse.json({ ok: true, days: adminDays(), passes });
+}
