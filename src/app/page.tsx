@@ -20,15 +20,19 @@ export default function Home() {
   return (
     <>
       {/* HERO */}
-      <section style={{ background: 'var(--ink)', color: 'var(--paper)', overflow: 'hidden' }}>
+      <section className="hero" data-progress="exit" data-spot style={{ background: 'var(--ink)', color: 'var(--paper)' }}>
+        <div className="hero-spot" aria-hidden="true" />
+        <p className="hero-word" aria-hidden="true">চলো</p>
         <div className="wrap" style={{ paddingTop: 72, paddingBottom: 96, display: 'flex', flexWrap: 'wrap', gap: 56, alignItems: 'center' }}>
-          <div style={{ flex: '999 1 520px', minWidth: 0 }}>
+          <div className="hero-copy" style={{ flex: '999 1 520px', minWidth: 0 }}>
             <p className="eyebrow" style={{ color: 'var(--sun)', display: 'inline-flex', gap: 10, alignItems: 'center', marginBottom: 20 }}>
               <span style={{ width: 10, height: 10, borderRadius: '50%', background: openDay ? 'var(--go)' : '#6A707A' }} />
               {openDay ? `${openDay.label} registration is open` : 'Registration opens soon'}
             </p>
             <h1 className="display" style={{ fontSize: 'clamp(52px, 8vw, 112px)', lineHeight: 0.92, letterSpacing: '-0.04em' }}>
-              Cholo,<br /><span style={{ color: 'var(--gp)' }}>Bangladesh.</span><br />Let&apos;s get loud.
+              <span className="hero-line"><span style={{ '--d': 0 } as React.CSSProperties}>Cholo,</span></span>
+              <span className="hero-line"><span style={{ '--d': 1, color: 'var(--gp)' } as React.CSSProperties}>Bangladesh.</span></span>
+              <span className="hero-line"><span style={{ '--d': 2 } as React.CSSProperties}>Let&apos;s get loud.</span></span>
             </h1>
             <p className="bn" style={{ margin: '28px 0 0', fontSize: 22, fontWeight: 500, color: 'var(--muted-dark)' }}>চলো একসাথে গাই সারা দেশের সবচেয়ে বড় কনসার্ট</p>
             <p style={{ margin: '14px 0 0', fontSize: 18, lineHeight: 1.55, maxWidth: 540, color: 'var(--muted-dark)' }}>
@@ -41,15 +45,19 @@ export default function Home() {
               <Link className="btn btn-ghost-light" href="#days" style={{ minHeight: 56, fontSize: 17 }}>See all days</Link>
             </div>
           </div>
-          <div style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', justifyContent: 'center' }}>
-            <HeroTicket />
+          <div className="hero-ticket" style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', justifyContent: 'center' }}>
+            <div className="ticket-in" style={{ width: 380, maxWidth: '100%' }}>
+              <div data-tilt="8">
+                <HeroTicket />
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       <div className="marquee" aria-hidden="true">
-        <div className="marquee-track">
-          {Array.from({ length: 2 }).map((_, i) => (
+        <div className="marquee-track" data-marquee>
+          {Array.from({ length: 4 }).map((_, i) => (
             <span key={i}>Free for GP users ✦ OTP verified entry ✦ 3 nights ✦ Digital merch ✦ Sing every word ✦&nbsp;</span>
           ))}
         </div>
@@ -58,12 +66,12 @@ export default function Home() {
       {/* LINEUP */}
       <section id="lineup" className="wrap" style={{ paddingTop: 96, paddingBottom: 40 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'end', gap: 16, marginBottom: 36 }}>
-          <h2 className="display" style={{ fontSize: 'clamp(40px, 5vw, 56px)' }}>Who&apos;s on stage</h2>
-          <p style={{ margin: 0, color: 'var(--muted-2)' }}>Line-up by night. Final order may change.</p>
+          <h2 className="display rv" style={{ fontSize: 'clamp(40px, 5vw, 56px)' }}>Who&apos;s on stage</h2>
+          <p className="rv" style={{ margin: 0, color: 'var(--muted-2)', '--d': 1 } as React.CSSProperties}>Line-up by night. Final order may change.</p>
         </div>
         <div className="grid-auto">
-          {NIGHTS.map((n) => (
-            <article key={n.day} className="card" style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {NIGHTS.map((n, i) => (
+            <article key={n.day} className="card rv" style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 14, '--d': i + 1 } as React.CSSProperties}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span className="display" style={{ fontSize: 22 }}>{n.day}</span>
                 <span style={{ fontSize: 14, color: 'var(--muted-2)' }}>{n.date}</span>
@@ -77,48 +85,61 @@ export default function Home() {
 
       {/* DAY-WISE REGISTRATION */}
       <section id="days" className="wrap" style={{ paddingTop: 72, paddingBottom: 72 }}>
-        <h2 className="display" style={{ fontSize: 'clamp(40px, 5vw, 56px)' }}>Registration, day by day</h2>
-        <p style={{ margin: '14px 0 36px', fontSize: 18, color: 'var(--muted)', maxWidth: 680, lineHeight: 1.5 }}>
+        <h2 className="display rv" style={{ fontSize: 'clamp(40px, 5vw, 56px)' }}>Registration, day by day</h2>
+        <p className="rv" style={{ '--d': 1, margin: '14px 0 36px', fontSize: 18, color: 'var(--muted)', maxWidth: 680, lineHeight: 1.5 } as React.CSSProperties}>
           Each night opens its own registration window and closes when the window ends or the passes run out. One pass per GP number per night.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {days.map((d) => <DayRow key={d.id} d={d} />)}
+          {days.map((d, i) => <DayRow key={d.id} d={d} i={i} />)}
         </div>
       </section>
 
-      {/* HOW IT WORKS */}
-      <section style={{ background: 'var(--ink)', color: 'var(--paper)' }}>
-        <div className="wrap grid-auto" style={{ paddingTop: 88, paddingBottom: 88, gap: 32 }}>
-          {[
-            ['01', 'Tell us who you are', 'Name, contact number and your Grameenphone number.'],
-            ['02', 'Verify by OTP', 'A 6-digit code goes to your GP number. Valid for 5 minutes.'],
-            ['03', 'Show your QR at the gate', 'Your pass lives on this site and comes by SMS. No printing.'],
-          ].map(([n, t, s]) => (
-            <div key={n}>
-              <p className="display" style={{ fontSize: 64, color: 'var(--gp)' }}>{n}</p>
-              <p style={{ margin: '12px 0 0', fontWeight: 700, fontSize: 20 }}>{t}</p>
-              <p style={{ margin: '8px 0 0', color: 'var(--muted-dark)', lineHeight: 1.5 }}>{s}</p>
+      {/* HOW IT WORKS: pinned on desktop, the ticket path draws through the three steps */}
+      <section className="how" data-progress="pin" aria-labelledby="how-title">
+        <div className="how-stage">
+          <div className="wrap">
+            <h2 id="how-title" className="display rv" style={{ fontSize: 'clamp(40px, 5vw, 56px)', marginBottom: 48 }}>From your phone to the gate</h2>
+            <div style={{ position: 'relative' }}>
+              <span className="how-track" aria-hidden="true" />
+              <ol className="how-steps" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {[
+                  ['01', 'Tell us who you are', 'Name, contact number and your Grameenphone number.'],
+                  ['02', 'Verify by OTP', 'A 6-digit code goes to your GP number. Valid for 5 minutes.'],
+                  ['03', 'Show your QR at the gate', 'Your pass lives on this site and comes by SMS. No printing.'],
+                ].map(([n, t, s], i) => (
+                  <li key={n} className="how-step" style={{ '--at': i * 0.5 - 0.12 } as React.CSSProperties}>
+                    <span className="how-num" data-n={n} aria-hidden="true"><span>{n}</span></span>
+                    <p style={{ margin: '20px 0 0', fontWeight: 700, fontSize: 22 }}>{t}</p>
+                    <p style={{ margin: '8px 0 0', color: 'var(--muted-dark)', lineHeight: 1.5, maxWidth: 320 }}>{s}</p>
+                  </li>
+                ))}
+              </ol>
             </div>
-          ))}
+            <div className="how-done">
+              <span className="how-stamp">You&apos;re in</span>
+              <p style={{ margin: 0, fontWeight: 600, fontSize: 18, flex: '1 1 260px' }}>That&apos;s it. Three steps, about a minute, and the pass is yours.</p>
+              <Link className="btn btn-sun" href={openDay ? `/register?day=${openDay.id}` : '/register'}>{openDay ? `Register for ${openDay.label}` : 'Get your pass'}</Link>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* TEASERS */}
       <section className="wrap" style={{ paddingTop: 96, paddingBottom: 96, display: 'flex', flexWrap: 'wrap', gap: 20 }}>
-        <Teaser href="/merch" bg="var(--gp)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Digital merch" title="Wallpapers, stickers, ringtones and AR frames." cta="Browse the drop →" />
-        <Teaser href="/lyrics" bg="var(--indigo)" fg="var(--paper)" eyebrowColor="var(--sun)" eyebrow="Lyrics" title="Learn the words before the crowd does." cta="Open the songbook →" />
+        <Teaser i={0} href="/merch" bg="var(--gp)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Digital merch" title="Wallpapers, stickers, ringtones and AR frames." cta="Browse the drop →" />
+        <Teaser i={1} href="/lyrics" bg="var(--indigo)" fg="var(--paper)" eyebrowColor="var(--sun)" eyebrow="Lyrics" title="Learn the words before the crowd does." cta="Open the songbook →" />
       </section>
 
       {/* FAQ */}
       <section className="wrap" style={{ paddingBottom: 96 }}>
-        <h2 className="display" style={{ fontSize: 40, marginBottom: 24 }}>Good to know</h2>
+        <h2 className="display rv" style={{ fontSize: 40, marginBottom: 24 }}>Good to know</h2>
         <div className="grid-auto" style={{ gap: 16 }}>
           {[
             ['Do I need a GP number?', 'Yes. Passes are for Grameenphone customers and the OTP goes to that number.'],
             ['Can I register for all nights?', "Yes, one pass per night, while each night's window is open."],
             ['Lost my pass?', 'Register again with the same GP number for that night and we will show your existing pass.'],
-          ].map(([q, a]) => (
-            <div key={q} style={{ borderTop: '2px solid var(--ink)', paddingTop: 16 }}>
+          ].map(([q, a], i) => (
+            <div key={q} className="rv" style={{ '--d': i, borderTop: '2px solid var(--ink)', paddingTop: 16 } as React.CSSProperties}>
               <p style={{ margin: 0, fontWeight: 700, fontSize: 17 }}>{q}</p>
               <p style={{ margin: '8px 0 0', color: 'var(--muted)', lineHeight: 1.5 }}>{a}</p>
             </div>
@@ -129,14 +150,14 @@ export default function Home() {
   );
 }
 
-function DayRow({ d }: { d: DayWithStatus }) {
+function DayRow({ d, i }: { d: DayWithStatus; i: number }) {
   const s = statusStyle[d.status];
   const pct = d.status === 'upcoming' ? 0 : Math.round((d.taken / d.capacity) * 100);
   const windowText =
     d.status === 'open' ? `Closes ${fmt(d.closesAt)}` : d.status === 'upcoming' ? `Opens ${fmt(d.opensAt)}` : `Closed ${fmt(d.closesAt)}`;
   const leftText = d.status === 'upcoming' ? 'Not started' : d.left === 0 ? 'All passes claimed' : `${d.left.toLocaleString()} passes left`;
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20, background: s.bg, color: s.fg, borderRadius: 20, padding: '24px 28px', border: d.status === 'upcoming' ? '2px solid var(--ink)' : '2px solid transparent' }}>
+    <div className="rv" style={{ '--d': i + 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20, background: s.bg, color: s.fg, borderRadius: 20, padding: '24px 28px', border: d.status === 'upcoming' ? '2px solid var(--ink)' : '2px solid transparent' } as React.CSSProperties}>
       <span className="display" style={{ fontSize: 40, minWidth: 120 }}>{d.label}</span>
       <div style={{ flex: '1 1 240px', minWidth: 0 }}>
         <p style={{ margin: 0, fontWeight: 700, fontSize: 18 }}>
@@ -146,7 +167,7 @@ function DayRow({ d }: { d: DayWithStatus }) {
       </div>
       <div style={{ flex: '0 1 220px', minWidth: 160 }}>
         <div style={{ height: 10, borderRadius: 999, background: s.track, overflow: 'hidden' }}>
-          <div style={{ height: 10, width: `${d.status === 'closed' && d.left > 0 ? 100 : Math.max(pct, d.status === 'open' ? 3 : 0)}%`, background: s.bar }} />
+          <div className="bar-fill" style={{ '--fill': (d.status === 'closed' && d.left > 0 ? 100 : Math.max(pct, d.status === 'open' ? 3 : 0)) / 100, background: s.bar } as React.CSSProperties} />
         </div>
         <p style={{ margin: '6px 0 0', fontSize: 13, opacity: 0.85 }}>{leftText}</p>
       </div>
@@ -156,12 +177,12 @@ function DayRow({ d }: { d: DayWithStatus }) {
   );
 }
 
-function Teaser(p: { href: string; bg: string; fg: string; eyebrow: string; eyebrowColor: string; title: string; cta: string }) {
+function Teaser(p: { i: number; href: string; bg: string; fg: string; eyebrow: string; eyebrowColor: string; title: string; cta: string }) {
   return (
-    <Link href={p.href} style={{ flex: '1 1 420px', minWidth: 0, textDecoration: 'none', color: p.fg, background: p.bg, borderRadius: 24, padding: 36, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 300 }}>
+    <Link href={p.href} className="teaser rv-wipe" style={{ '--d': p.i, flex: '1 1 420px', minWidth: 0, textDecoration: 'none', color: p.fg, background: p.bg, borderRadius: 24, padding: 36, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 300 } as React.CSSProperties}>
       <span className="eyebrow" style={{ color: p.eyebrowColor }}>{p.eyebrow}</span>
       <span className="display" style={{ fontSize: 'clamp(34px, 4vw, 48px)' }}>{p.title}</span>
-      <span style={{ marginTop: 'auto', fontWeight: 700, fontSize: 17 }}>{p.cta}</span>
+      <span className="teaser-cta" style={{ marginTop: 'auto', fontWeight: 700, fontSize: 17 }}>{p.cta}</span>
     </Link>
   );
 }
@@ -169,7 +190,7 @@ function Teaser(p: { href: string; bg: string; fg: string; eyebrow: string; eyeb
 function HeroTicket() {
   const label = { margin: 0, fontSize: 11, color: '#5A606A', textTransform: 'uppercase' as const, letterSpacing: '0.08em' };
   return (
-    <div style={{ width: 380, maxWidth: '100%', transform: 'rotate(-4deg)', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 20, position: 'relative' }}>
+    <div style={{ width: '100%', transform: 'rotate(-4deg)', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 20, position: 'relative' }}>
       <div style={{ padding: '28px 28px 22px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Admit one · Day 1</span>

@@ -67,3 +67,76 @@ button:disabled { cursor: not-allowed; }
 .error { color: #b42318; font-size: 13px; font-weight: 600; margin: 0; }
 
 .grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+
+/* ───────── scroll + pointer motion (driven by components/ScrollFx.tsx) ───────── */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+
+/* nav: page progress line */
+.nav-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gp); transform-origin: 0 50%; transform: scaleX(var(--scroll, 0)); pointer-events: none; }
+
+/* reveal once on entry: a 14px rise, never a slide */
+.fx .rv { opacity: 0; transform: translate3d(0, 14px, 0); transition: opacity .62s var(--ease-out), transform .62s var(--ease-out); transition-delay: calc(var(--d, 0) * 70ms); }
+.fx .rv.is-in { opacity: 1; transform: none; }
+.fx .rv-wipe { clip-path: inset(100% 0 0 0 round 24px); transition: clip-path .95s var(--ease-out); transition-delay: calc(var(--d, 0) * 110ms); }
+.fx .rv-wipe.is-in { clip-path: inset(0 0 0 0 round 24px); }
+
+/* progress bars fill when their row arrives */
+.bar-fill { height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(var(--fill, 0)); }
+.fx .rv .bar-fill { transform: scaleX(0); transition: transform 1.2s var(--ease-out) .3s; }
+.fx .rv.is-in .bar-fill { transform: scaleX(var(--fill, 0)); }
+
+/* marquee is driven by scroll velocity once JS is running */
+.fx .marquee-track[data-marquee] { animation: none; will-change: transform; }
+
+/* hero: four planes. back word, pointer light, copy, ticket in front */
+.hero { position: relative; isolation: isolate; overflow: hidden; --p: 0; }
+.hero-spot { position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background: radial-gradient(640px circle at var(--mx, 72%) var(--my, 32%), rgba(25, 170, 248, .20), transparent 62%); }
+.hero-word { position: absolute; z-index: -1; right: -3vw; bottom: -4vw; margin: 0; pointer-events: none; user-select: none;
+  font-family: var(--bn); font-weight: 700; font-size: clamp(170px, 30vw, 470px); line-height: .8; color: transparent;
+  -webkit-text-stroke: 2px rgba(246, 243, 236, .09); transform: translate3d(0, calc(var(--p) * 140px), 0); }
+.hero-copy { transform: translate3d(0, calc(var(--p) * -48px), 0); opacity: calc(1 - var(--p) * .55); }
+.hero-ticket { transform: translate3d(0, calc(var(--p) * -150px), 0) rotate(calc(var(--p) * -7deg)); }
+.ticket-in { animation: ticket-in 1.1s var(--ease-out) .35s backwards; }
+@keyframes ticket-in { from { opacity: 0; transform: translate3d(0, 48px, 0) rotate(7deg) scale(.95); } }
+.hero-line { display: block; overflow: hidden; padding-bottom: .12em; margin-bottom: -.12em; }
+.hero-line > span { display: block; animation: line-up .9s var(--ease-out) backwards; animation-delay: calc(var(--d, 0) * 90ms + 80ms); }
+@keyframes line-up { from { transform: translate3d(0, 105%, 0); } }
+
+/* how it works: pinned on desktop, the ticket path draws through the steps */
+.how { background: var(--ink); color: var(--paper); position: relative; }
+.how-stage { padding-top: 88px; padding-bottom: 88px; }
+.how-stage > .wrap { width: 100%; }
+.how-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; position: relative; }
+.how-track { display: none; }
+.how-step { --on: 1; opacity: calc(.32 + .68 * var(--on)); transform: translate3d(0, calc((1 - var(--on)) * 22px), 0); }
+.how-num { position: relative; display: inline-grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; border: 2px solid var(--gp); font-family: var(--display); font-weight: 800; font-size: 34px; color: var(--gp); background: var(--ink); }
+.how-num::before { content: ''; position: absolute; inset: -2px; border-radius: 50%; background: var(--gp); opacity: var(--on); transform: scale(calc(.6 + .4 * var(--on))); z-index: 0; }
+.how-num span { position: relative; z-index: 1; color: var(--ink); opacity: var(--on); }
+.how-num::after { content: attr(data-n); position: absolute; z-index: 1; color: var(--gp); opacity: calc(1 - var(--on)); }
+.how-done { --done: 1; margin-top: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; padding: 22px 26px; border-radius: 20px; background: var(--paper); color: var(--ink);
+  opacity: var(--done); transform: translate3d(0, calc((1 - var(--done)) * 30px), 0) scale(calc(.96 + .04 * var(--done))); }
+.how-stamp { border: 3px solid var(--go); color: #1F7A45; border-radius: 10px; padding: 6px 12px; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .02em; transform: rotate(-6deg) scale(calc(1.6 - .6 * var(--done))); }
+@media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+  .fx .how { height: 300vh; }
+  .fx .how-stage { position: sticky; top: 0; height: 100vh; padding-top: 72px; padding-bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+  .fx .how-track { display: block; position: absolute; left: 44px; right: calc((100% - 64px) / 3 - 44px); top: 43px; height: 2px; background: rgba(246, 243, 236, .16); }
+  .fx .how-track::after { content: ''; position: absolute; inset: 0; background: var(--gp); transform-origin: 0 50%; transform: scaleX(var(--t)); }
+  .fx .how { --t: clamp(0, calc((var(--p) - .06) / .62), 1); }
+  .fx .how-step { --on: clamp(0, calc((var(--t) - var(--at)) * 9), 1); }
+  .fx .how-done { --done: clamp(0, calc((var(--p) - .72) * 6), 1); }
+}
+
+/* teasers */
+.teaser-cta { transition: transform .18s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .teaser:hover .teaser-cta { transform: translateX(6px); } }
+
+/* reduced motion: fewer and gentler, not zero. Keep the fades, drop every movement */
+@media (prefers-reduced-motion: reduce) {
+  .fx .rv, .fx .rv.is-in { transform: none; }
+  .fx .rv-wipe, .fx .rv-wipe.is-in { clip-path: none; transition: opacity .5s ease-out; }
+  .fx .rv-wipe:not(.is-in) { opacity: 0; }
+  .hero-word, .hero-copy, .hero-ticket { transform: none; opacity: 1; }
+  .ticket-in, .hero-line > span { animation: none; }
+  .fx .rv .bar-fill { transition: none; }
+}

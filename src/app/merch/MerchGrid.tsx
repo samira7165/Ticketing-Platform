@@ -45,11 +45,11 @@ export function MerchGrid({ items }: { items: MerchItem[] }) {
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 20 }}>
-        {shown.map((m) => {
+        {shown.map((m, i) => {
           const got = !!claimed[m.id];
           const locked = !!m.unlockAtGate || !hasPass;
           return (
-            <article key={m.id} className="card" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', borderRadius: 22 }}>
+            <article key={m.id} className="card rv" style={{ '--d': i % 3, overflow: 'hidden', display: 'flex', flexDirection: 'column', borderRadius: 22 } as React.CSSProperties}>
               <div style={{ height: 220, background: m.swatch, position: 'relative', display: 'flex', alignItems: 'flex-end', padding: 18 }}>
                 <span className={m.art.match(/[ঀ-৿]/) ? 'bn' : 'display'} style={{ fontWeight: 800, fontSize: 44, lineHeight: 0.95, color: m.ink }}>{m.art}</span>
                 <span style={{ position: 'absolute', top: 14, left: 14, background: 'var(--paper)', fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 999 }}>{m.kind}</span>

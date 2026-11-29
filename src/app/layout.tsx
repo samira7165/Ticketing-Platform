@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Nav } from '@/components/Nav';
 import { Footer } from '@/components/Footer';
+import { ScrollFx } from '@/components/ScrollFx';
 
 export const metadata: Metadata = {
   title: 'Cholo Bangladesh — Get your pass',
@@ -15,6 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Nav />
         <main>{children}</main>
         <Footer />
+        <ScrollFx />
       </body>
     </html>
   );

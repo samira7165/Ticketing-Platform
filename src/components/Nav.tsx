@@ -16,6 +16,7 @@ export function Nav() {
           <Link className="btn btn-sun" href="/register" style={{ marginLeft: 8, minHeight: 44, fontSize: 15 }}>Get your pass</Link>
         </div>
       </nav>
+      <span className="nav-progress" aria-hidden="true" />
     </header>
   );
 }
