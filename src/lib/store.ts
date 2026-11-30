@@ -26,15 +26,56 @@ type OtpEntry = {
 export type DayMode = 'auto' | 'open' | 'closed';
 export type DaySettings = { mode: DayMode; capacity?: number };
 
+// Song requests: pass holders suggest songs for their night and +1 each other's.
+// The same song typed twice (any case/punctuation) counts as one request with more votes.
+export type SongRequest = {
+  id: string;
+  night: number;
+  title: string;
+  artist: string;
+  key: string; // normalised title|artist, used to merge duplicates
+  by: string; // pass ID that suggested it first
+  byName: string; // first name only, shown publicly
+  voters: Set<string>; // pass IDs
+  createdAt: number;
+  hidden: boolean; // admin moderation
+};
+
 type Db = {
   otps: Map<string, OtpEntry>;
   passes: Map<string, Pass>; // key: `${gp}:${day}`
   settings: Map<number, DaySettings>;
+  requests: Map<string, SongRequest>; // key: request id
 };
 
 const g = globalThis as unknown as { __gpCholoDb?: Db };
-export const db: Db = g.__gpCholoDb ?? (g.__gpCholoDb = { otps: new Map(), passes: new Map(), settings: new Map() });
+export const db: Db = g.__gpCholoDb ?? (g.__gpCholoDb = { otps: new Map(), passes: new Map(), settings: new Map(), requests: new Map() });
 db.settings ??= new Map(); // older in-memory db from before admin settings existed
+db.requests ??= new Map(); // older in-memory db from before song requests existed
+
+/** Looks up a pass from what the browser kept after registering. Null if it doesn't match. */
+export function findPass(passId: string, gp: string, night: number): Pass | null {
+  const p = db.passes.get(`${gp}:${night}`);
+  return p && p.id === passId ? p : null;
+}
+
+export const songKey = (title: string, artist: string) => {
+  const n = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+  return `${n(title)}|${n(artist)}`;
+};
+
+export type PublicRequest = { id: string; night: number; title: string; artist: string; byName: string; votes: number; createdAt: number };
+
+export function publicRequest(r: SongRequest): PublicRequest {
+  return { id: r.id, night: r.night, title: r.title, artist: r.artist, byName: r.byName, votes: r.voters.size, createdAt: r.createdAt };
+}
+
+/** Most-voted first; ties go to whoever asked first. */
+export function requestBoard(night: number, includeHidden = false) {
+  return [...db.requests.values()]
+    .filter((r) => r.night === night && (includeHidden || !r.hidden) && r.voters.size > 0)
+    .sort((a, b) => b.voters.size - a.voters.size || a.createdAt - b.createdAt);
+}
 
 export function daySettings(day: number): DaySettings {
   return db.settings.get(day) ?? { mode: 'auto' };

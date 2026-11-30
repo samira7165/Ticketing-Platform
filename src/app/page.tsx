@@ -141,6 +141,7 @@ export default function Home() {
       <section className="wrap" style={{ paddingTop: 96, paddingBottom: 96, display: 'flex', flexWrap: 'wrap', gap: 20 }}>
         <Teaser i={0} href="/merch" bg="var(--gp)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Digital merch" title="Wallpapers, stickers, ringtones and AR frames." cta="Browse the drop →" />
         <Teaser i={1} href="/lyrics" bg="var(--indigo)" fg="var(--paper)" eyebrowColor="var(--sun)" eyebrow="Lyrics" title="Learn the words before the crowd does." cta="Open the songbook →" />
+        <Teaser i={2} href="/requests" bg="var(--sun)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Song requests" title="Tell the bands what you want to hear." cta="Request a song →" />
       </section>
 
       {/* FAQ */}
@@ -192,7 +193,7 @@ function DayRow({ d, i }: { d: DayWithStatus; i: number }) {
 
 function Teaser(p: { i: number; href: string; bg: string; fg: string; eyebrow: string; eyebrowColor: string; title: string; cta: string }) {
   return (
-    <Link href={p.href} className="teaser rv-wipe" style={{ '--d': p.i, flex: '1 1 420px', minWidth: 0, textDecoration: 'none', color: p.fg, background: p.bg, borderRadius: 24, padding: 36, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 300 } as React.CSSProperties}>
+    <Link href={p.href} className="teaser rv-wipe" style={{ '--d': p.i, flex: '1 1 340px', minWidth: 0, textDecoration: 'none', color: p.fg, background: p.bg, borderRadius: 24, padding: 36, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 300 } as React.CSSProperties}>
       <span className="eyebrow" style={{ color: p.eyebrowColor }}>{p.eyebrow}</span>
       <span className="display" style={{ fontSize: 'clamp(34px, 4vw, 48px)' }}>{p.title}</span>
       <span className="teaser-cta" style={{ marginTop: 'auto', fontWeight: 700, fontSize: 17 }}>{p.cta}</span>

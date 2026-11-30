@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { AdminDay, DayMode, Pass } from '@/lib/store';
+import type { AdminDay, DayMode, Pass, PublicRequest } from '@/lib/store';
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE || '';
 const REFRESH_MS = 15_000;
@@ -176,7 +176,98 @@ export function AdminDashboard() {
           </div>
         )}
       </section>
+
+      <SongRequests call={call} />
     </div>
+  );
+}
+
+type AdminRequest = PublicRequest & { hidden: boolean };
+
+// Song requests from pass holders: what the bands should see, plus hide for anything that shouldn't be public.
+function SongRequests({ call }: { call: <T>(path: string, body?: unknown) => Promise<T> }) {
+  const [requests, setRequests] = useState<AdminRequest[] | null>(null);
+  const [night, setNight] = useState(1);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      setRequests((await call<{ requests: AdminRequest[] }>('/requests')).requests);
+      setError('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [call]);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, REFRESH_MS);
+    return () => clearInterval(t);
+  }, [load]);
+
+  async function setHidden(id: string, hidden: boolean) {
+    try {
+      setRequests((await call<{ requests: AdminRequest[] }>('/requests', { id, hidden })).requests);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  const list = requests?.filter((r) => r.night === night) ?? [];
+  const nights = [...new Set([1, 2, 3, ...(requests?.map((r) => r.night) ?? [])])].sort((a, b) => a - b);
+
+  return (
+    <section className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div style={{ padding: '20px 20px 16px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid var(--ink)' }}>
+        <div>
+          <h2 className="display" style={{ fontSize: 26 }}>Song requests</h2>
+          <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>Hidden songs disappear from the public list. Votes are kept.</p>
+        </div>
+        <div role="tablist" aria-label="Filter requests by night" style={{ display: 'flex', gap: 4, background: 'var(--sand)', padding: 4, borderRadius: 999 }}>
+          {nights.map((id) => {
+            const active = night === id;
+            return (
+              <button key={id} role="tab" aria-selected={active} onClick={() => setNight(id)}
+                style={{ border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 600, fontSize: 14, background: active ? 'var(--ink)' : 'transparent', color: active ? 'var(--paper)' : 'var(--ink)' }}>
+                Night {id} <span style={{ opacity: 0.7 }}>{requests?.filter((r) => r.night === id).length ?? 0}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {error && <p className="error" role="alert" style={{ padding: '12px 20px 0' }}>{error}</p>}
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <thead>
+            <tr style={{ background: 'var(--paper)', textAlign: 'left' }}>
+              {['#', 'Song', 'Artist', 'Votes', 'Asked by', 'First asked', ''].map((h) => (
+                <th key={h} style={{ padding: '12px 16px', fontWeight: 700, whiteSpace: 'nowrap' }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((r, i) => (
+              <tr key={r.id} style={{ borderTop: '1px solid var(--sand)', opacity: r.hidden ? 0.5 : 1 }}>
+                <td style={td}>{i + 1}</td>
+                <td style={{ ...td, fontWeight: 600 }}>{r.title}{r.hidden && <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 700, color: '#b42318' }}>HIDDEN</span>}</td>
+                <td style={td}>{r.artist || '—'}</td>
+                <td style={{ ...td, fontWeight: 700 }}>{r.votes}</td>
+                <td style={td}>{r.byName}</td>
+                <td style={{ ...td, whiteSpace: 'nowrap', color: 'var(--muted)' }}>{fmtTime(r.createdAt)}</td>
+                <td style={{ ...td, textAlign: 'right' }}>
+                  <button className="btn btn-ghost" onClick={() => setHidden(r.id, !r.hidden)} style={{ minHeight: 36, padding: '0 14px', fontSize: 13 }}>
+                    {r.hidden ? 'Show' : 'Hide'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {requests && list.length === 0 && (
+          <p style={{ padding: 32, margin: 0, textAlign: 'center', color: 'var(--muted)' }}>No song requests for Night {night} yet.</p>
+        )}
+      </div>
+    </section>
   );
 }
 
