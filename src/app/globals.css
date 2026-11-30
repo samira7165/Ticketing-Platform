@@ -34,6 +34,8 @@ button:disabled { cursor: not-allowed; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border-radius: 999px; font-weight: 700; font-size: 16px; text-decoration: none; border: 0; transition: transform .15s ease; }
 .btn:hover { transform: translateY(-1px); }
+.btn:active { transform: scale(.96); }
+body { -webkit-tap-highlight-color: transparent; }
 .btn-sun { background: var(--sun); color: var(--ink); }
 .btn-gp { background: var(--gp); color: var(--ink); }
 .btn-ghost-light { border: 2px solid var(--paper); color: var(--paper); background: transparent; }
@@ -48,6 +50,17 @@ button:disabled { cursor: not-allowed; }
 .nav a.link { color: var(--paper); text-decoration: none; padding: 12px 14px; font-size: 15px; font-weight: 500; }
 .nav a.link:hover { color: var(--sun); }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--paper); }
+.nav-links { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.nav-cta { min-height: 44px; font-size: 15px; }
+@media (max-width: 699px) {
+  .nav-inner { padding-top: 10px; padding-bottom: 4px; row-gap: 2px; }
+  .nav-cta { margin-left: auto; min-height: 40px; padding: 0 18px; font-size: 14px; }
+  /* links become one swipeable row instead of wrapping into a tall header */
+  .nav-links { order: 3; margin: 0 -20px; padding: 0 12px; width: calc(100% + 40px); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav a.link { padding: 10px 10px; font-size: 14px; white-space: nowrap; }
+  .logo .display { font-size: 18px !important; }
+}
 .logo-dot { width: 36px; height: 36px; border-radius: 50%; background: var(--gp); display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--ink); }
 
 /* marquee */
@@ -139,4 +152,127 @@ button:disabled { cursor: not-allowed; }
   .hero-word, .hero-copy, .hero-ticket { transform: none; opacity: 1; }
   .ticket-in, .hero-line > span { animation: none; }
   .fx .rv .bar-fill { transition: none; }
+}
+
+/* ───────── phone scroll: touch-first devices (also driven by ScrollFx.tsx) ───────── */
+
+/* nav tucks away while reading down, but leaves its progress line peeking */
+.nav { transition: transform .42s var(--ease-out); }
+@media (max-width: 899px) {
+  .nav-tuck .nav { transform: translate3d(0, calc(-100% + 3px), 0); }
+}
+
+/* hero signature: the ticket stub rips off along the perforation as you scroll away */
+.ticket-stub {
+  transform-origin: 10% 0;
+  transform: translate3d(calc(var(--tear) * 22px), calc(var(--tear) * 84px), 0) rotate(calc(var(--tear) * 17deg));
+  box-shadow: 0 calc(var(--tear) * 22px) calc(var(--tear) * 40px) rgba(0, 0, 0, calc(var(--tear) * .45)); }
+.ticket-body { transform-origin: 50% 100%; transform: rotate(calc(var(--tear, 0) * -2.5deg)); }
+.hero { --tear: clamp(0, calc((var(--p, 0) - .18) * 3.2), 1); }
+
+/* line-up: a swipeable rail of nights on phones, cards lean into focus */
+@media (max-width: 699px) {
+  .rail { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+    margin: 0 -20px; padding: 8px calc((100vw - min(80vw, 340px)) / 2) 22px; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail > * { flex: 0 0 min(80vw, 340px); scroll-snap-align: center; scroll-snap-stop: always; }
+  .fx .rail > * { transform-origin: 50% 100%;
+    scale: calc(.9 + .1 * var(--near, 1));
+    rotate: calc(var(--side, 0) * (1 - var(--near, 1)) * 5deg);
+    box-shadow: 0 calc(var(--near, 1) * 14px) calc(var(--near, 1) * 28px) rgba(14, 17, 22, calc(var(--near, 1) * .14)); }
+}
+
+/* registration days: sticky deck, each night slides over the one before */
+.day-card { position: relative; }
+.day-card::after { content: ''; position: absolute; inset: -2px; border-radius: 20px; background: var(--ink); opacity: calc(var(--cover, 0) * .4); pointer-events: none; }
+@media (max-width: 699px) and (prefers-reduced-motion: no-preference) {
+  .fx .day-stack { padding-bottom: 24px; }
+  .fx .day-card { position: sticky; top: calc(12px + var(--d, 0) * 14px); transform-origin: 50% 0; scale: calc(1 - var(--cover, 0) * .06); box-shadow: 0 -10px 30px rgba(14, 17, 22, .12); }
+}
+
+/* how it works on phones: a line draws down through the steps and lights each one */
+@media (max-width: 899px) {
+  .how-steps { grid-template-columns: 1fr; gap: 30px; }
+  .how-step { display: grid; grid-template-columns: 64px 1fr; column-gap: 18px; align-items: start; }
+  .how-num { width: 64px; height: 64px; font-size: 26px; }
+  .how-txt { padding-top: 16px; }
+}
+@media (min-width: 900px) { .how-txt { margin-top: 20px; } }
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  .fx .how-steps::before, .fx .how-steps::after { content: ''; position: absolute; left: 31px; top: 32px; bottom: 32px; width: 2px; background: rgba(246, 243, 236, .16); }
+  .fx .how-steps::after { background: var(--gp); transform-origin: 50% 0; transform: scaleY(var(--p, 0)); }
+  .fx .how-step { --on: clamp(0, calc((var(--p, 0) - var(--i, 0) * .4 + .02) * 7), 1); }
+  .fx .how-stamp { transform: rotate(-6deg) scale(1.6); opacity: 0; }
+  .fx .is-stamped .how-stamp { animation: stamp .5s cubic-bezier(.3, 1.4, .5, 1) .25s forwards; }
+  .fx .is-stamped { animation: stamp-shake .3s ease-out .55s; }
+}
+@keyframes stamp { 0% { opacity: 0; transform: rotate(-14deg) scale(2.4); } 60% { opacity: 1; } 100% { opacity: 1; transform: rotate(-6deg) scale(1); } }
+@keyframes stamp-shake { 0%, 100% { translate: 0 0; } 30% { translate: -3px 2px; } 60% { translate: 2px -1px; } }
+
+/* touch press feedback on big tap targets */
+.fx .teaser.rv-wipe { transition: clip-path .95s var(--ease-out), scale .25s var(--ease-out); transition-delay: calc(var(--d, 0) * 110ms), 0s; }
+.teaser:active { scale: .975; }
+
+@media (prefers-reduced-motion: reduce) {
+  .nav { transition: none; }
+  .ticket-stub, .ticket-body { transform: none; box-shadow: none; }
+  .fx .rail > * { scale: none; rotate: none; }
+  .btn:active, .teaser:active { transform: none; scale: none; }
+}
+
+/* ───────── phone scroll, round two ───────── */
+
+/* crossing tapes: the yellow marquee plus a blue one running the other way (blue only on phones) */
+.tapes { position: relative; overflow: hidden; }
+.tape-b { display: none; }
+@media (max-width: 899px) {
+  .tapes { padding: 34px 0; background: linear-gradient(var(--ink) 50%, var(--paper) 50%); }
+  .tapes .marquee { width: 130%; margin-left: -15%; padding: 12px 0; box-shadow: 0 8px 18px rgba(14, 17, 22, .18); }
+  .tapes .marquee-track { font-size: 22px; }
+  .tape-a { position: relative; z-index: 1; rotate: -4deg; }
+  .tape-b { display: block; position: absolute; left: 0; top: 50%; translate: 0 -50%; rotate: 5deg; background: var(--gp); color: var(--ink); }
+}
+
+/* lyrics: the active line is lifted; on phones, scrolling picks the line (LyricsReader.tsx) */
+.lyric-line { margin: 0; padding: 8px 14px; border-radius: 12px; font-weight: 700; font-size: 26px; line-height: 1.35; letter-spacing: 0; cursor: pointer; color: var(--ink); transform-origin: 0 50%;
+  transition: background-color .25s var(--ease-out), color .25s var(--ease-out), scale .35s var(--ease-out), opacity .25s; }
+.lyric-line.is-past { color: #6A707A; }
+.lyric-line.is-on { background: var(--ink); color: var(--sun); scale: 1.04; }
+@media (max-width: 899px) {
+  .lyric-lines { gap: 14px !important; padding-bottom: 30vh; }
+  .lyric-line { font-size: 24px; opacity: .5; }
+  .lyric-line.is-on { opacity: 1; scale: 1.06; }
+}
+
+/* the close: outlined চলো fills with sun from the bottom as the page ends */
+.outro { --p: 1; position: relative; overflow: hidden; text-align: center; padding: 64px 20px 0; border-bottom: 1px solid rgba(246, 243, 236, .08); }
+.outro-line { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(22px, 4vw, 32px); color: var(--paper); letter-spacing: -.02em; }
+.outro-word { position: relative; display: inline-block; font-weight: 700; font-size: clamp(150px, 34vw, 360px); line-height: 1; margin-bottom: -.2em;
+  transform: translate3d(0, calc((1 - var(--p)) * 60px), 0) scale(calc(.86 + var(--p) * .14)); transform-origin: 50% 100%; }
+.outro-stroke { color: transparent; -webkit-text-stroke: 2px rgba(246, 243, 236, .22); opacity: calc((1 - var(--p)) * 3); }
+.outro-fill { position: absolute; inset: 0; color: var(--sun); clip-path: inset(calc((1 - var(--p)) * 100%) 0 0 0); }
+
+/* everything below only moves on phones */
+@media (max-width: 899px) and (prefers-reduced-motion: no-preference) {
+  /* hero headline breaks apart as you scroll away */
+  .hero-line { will-change: translate; }
+  .hero h1 .hero-line:nth-child(1) { translate: calc(var(--p) * -900px) 0; }
+  .hero h1 .hero-line:nth-child(2) { translate: calc(var(--p) * 950px) 0; }
+  .hero h1 .hero-line:nth-child(3) { transform-origin: 0 50%; scale: calc(1 + var(--p) * 2.2); }
+
+  /* section headings fill in word by word under the thumb */
+  .fx .scrub-words .w { opacity: clamp(.12, calc((var(--p, 1) - var(--wi)) * 4 + .12), 1); transition: opacity .12s linear; }
+
+  /* FAQ cards swing in from alternating sides */
+  .fx .faq-item { translate: calc((1 - var(--p, 1)) * var(--side, 1) * 56px) 0; rotate: calc((1 - var(--p, 1)) * var(--side, 1) * 5deg); transform-origin: 50% 100%; }
+
+  /* merch art drifts inside its swatch */
+  .fx .merch-art { translate: 0 calc((var(--p, .5) - .5) * -70px); rotate: calc((var(--p, .5) - .5) * -6deg); transform-origin: 0 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outro { --p: 1 !important; }
+  .outro-word { transform: none; }
+  .lyric-line { transition: none; }
+  .lyric-line.is-on { scale: none; }
 }

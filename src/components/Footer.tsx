@@ -3,6 +3,14 @@ import { EVENT } from '@/lib/event';
 export function Footer() {
   return (
     <footer style={{ background: 'var(--ink)', color: 'var(--muted-dark)' }}>
+      {/* The close: the hero's outlined চলো comes back and fills with sun as the page ends */}
+      <div className="outro" data-progress="read">
+        <p className="outro-line">See you at the gate.</p>
+        <div className="outro-word bn" aria-hidden="true">
+          <span className="outro-stroke">চলো</span>
+          <span className="outro-fill">চলো</span>
+        </div>
+      </div>
       <div className="wrap" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16, padding: '40px 32px', fontSize: 14 }}>
         <span>{EVENT.name} · Presented by Grameenphone</span>
         <span>Terms · Privacy · Help: {EVENT.hotline}</span>

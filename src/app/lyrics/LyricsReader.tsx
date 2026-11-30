@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Song } from '@/lib/event';
 
 export function LyricsReader({ songs }: { songs: Song[] }) {
@@ -10,8 +10,39 @@ export function LyricsReader({ songs }: { songs: Song[] }) {
   const cur = songs[song];
   const lines = bn ? cur.bn : cur.ro;
 
+  const lineEls = useRef<(HTMLParagraphElement | null)[]>([]);
+  const [scrollSing, setScrollSing] = useState(false);
+
   // Start from the top whenever a new song is picked.
   useEffect(() => setLine(0), [song]);
+
+  // Phones: karaoke by scrolling. Whichever line crosses the middle band of the screen is the one to sing.
+  useEffect(() => {
+    const mq = matchMedia('(max-width: 899px)');
+    const sync = () => setScrollSing(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+  useEffect(() => {
+    if (!scrollSing) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setLine(Number((e.target as HTMLElement).dataset.i));
+      },
+      { rootMargin: '-46% 0px -46% 0px' },
+    );
+    lineEls.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, [scrollSing, song, bn, lines.length]);
+
+  // Buttons on phones scroll the next line to the middle (the observer then lights it); elsewhere they just step.
+  const go = (to: number) => {
+    const n = Math.max(0, Math.min(to, lines.length - 1));
+    const el = lineEls.current[n];
+    if (scrollSing && el) el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    setLine(n);
+  };
 
   return (
     <div className="wrap" style={{ paddingTop: 40, paddingBottom: 96, display: 'flex', flexWrap: 'wrap', gap: 28, alignItems: 'flex-start' }}>
@@ -36,8 +67,8 @@ export function LyricsReader({ songs }: { songs: Song[] }) {
         tabIndex={0}
         aria-label="Lyrics reader"
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setLine((l) => Math.min(l + 1, lines.length - 1)); }
-          if (e.key === 'ArrowUp') { e.preventDefault(); setLine((l) => Math.max(l - 1, 0)); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); go(line + 1); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); go(line - 1); }
         }}
         style={{ flex: '999 1 520px', minWidth: 0, background: 'var(--paper)', color: 'var(--ink)', borderRadius: 28, padding: 'clamp(24px, 4vw, 40px)' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start' }}>
@@ -51,18 +82,18 @@ export function LyricsReader({ songs }: { songs: Song[] }) {
           </div>
         </div>
 
-        <div style={{ marginTop: 32, display: 'flex', flexDirection: 'column', gap: 6 }} aria-live="polite">
+        {scrollSing && <p style={{ margin: '20px 0 0', fontSize: 14, color: 'var(--muted-2)' }}>Scroll slowly. The line in the middle of your screen is the one to sing.</p>}
+        <div className="lyric-lines" style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 6 }} aria-live="polite">
           {lines.map((t, i) => (
-            <p key={i} className={bn ? 'bn' : 'display'} onClick={() => setLine(i)}
-              style={{ margin: 0, padding: '8px 14px', borderRadius: 12, fontWeight: 700, fontSize: i === line ? 34 : 26, lineHeight: 1.35, letterSpacing: 0, cursor: 'pointer', transition: 'all .2s ease', background: i === line ? 'var(--ink)' : 'transparent', color: i === line ? 'var(--sun)' : i < line ? '#6A707A' : 'var(--ink)' }}>
+            <p key={i} ref={(el) => { lineEls.current[i] = el; }} data-i={i} className={`${bn ? 'bn' : 'display'} lyric-line${i === line ? ' is-on' : i < line ? ' is-past' : ''}`} onClick={() => go(i)}>
               {t}
             </p>
           ))}
         </div>
 
         <div style={{ marginTop: 32, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <button className="btn btn-ghost" onClick={() => setLine((l) => Math.max(l - 1, 0))} style={{ fontWeight: 600, fontSize: 15 }}>Previous line</button>
-          <button className="btn btn-sun" onClick={() => setLine((l) => Math.min(l + 1, lines.length - 1))} style={{ fontSize: 15 }}>Sing next line</button>
+          <button className="btn btn-ghost" onClick={() => go(line - 1)} style={{ fontWeight: 600, fontSize: 15 }}>Previous line</button>
+          <button className="btn btn-sun" onClick={() => go(line + 1)} style={{ fontSize: 15 }}>Sing next line</button>
           <span style={{ fontSize: 14, color: 'var(--muted-2)', marginLeft: 8 }}>Line {line + 1} of {lines.length} · ↑ ↓ keys work too</span>
         </div>
         <p style={{ margin: '28px 0 0', fontSize: 13, color: 'var(--muted-2)' }}>Lyrics shown with permission of the artists. [Credit line]</p>

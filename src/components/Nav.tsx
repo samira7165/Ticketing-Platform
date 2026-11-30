@@ -8,13 +8,13 @@ export function Nav() {
           <span className="logo-dot">GP</span>
           <span className="display" style={{ fontSize: 20 }}>Cholo Bangladesh</span>
         </Link>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
+        <div className="nav-links">
           <Link className="link" href="/#lineup">Line-up</Link>
           <Link className="link" href="/#days">Registration days</Link>
           <Link className="link" href="/merch">Merch</Link>
           <Link className="link" href="/lyrics">Lyrics</Link>
-          <Link className="btn btn-sun" href="/register" style={{ marginLeft: 8, minHeight: 44, fontSize: 15 }}>Get your pass</Link>
         </div>
+        <Link className="btn btn-sun nav-cta" href="/register">Get your pass</Link>
       </nav>
       <span className="nav-progress" aria-hidden="true" />
     </header>

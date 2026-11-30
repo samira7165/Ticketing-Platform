@@ -4,6 +4,15 @@
 //   .rv / .rv-wipe          reveal once when the element enters the viewport (adds .is-in). Delay: style --d (index).
 //   [data-progress="exit"]  writes --p 0→1 while the element scrolls from the top of the viewport out of view.
 //   [data-progress="pin"]   writes --p 0→1 across a tall section whose inner stage is position: sticky.
+//   [data-progress="through"] writes --p 0→1 as the element passes a reading line at 70% of the viewport.
+//   [data-progress="read"]  writes --p 0→1 as the element rises from 90% to 45% of the viewport (or as far as the page can scroll).
+//   [data-progress="view"]  writes --p 0→1 across the element's whole pass through the viewport (0.5 = centred).
+//   [data-marquee="rev"]    a marquee that runs the opposite way.
+//   [data-rail]             horizontal snap rail: each child gets --near (1 = in focus) and --side (-1 / 1).
+//   [data-stack]            sticky card deck: each child gets --cover (0→1 as the next card slides over it).
+//   [data-stamp]            adds .is-stamped once on entry (the "You're in" stamp lands).
+// On narrow screens the root gets .nav-tuck while scrolling down, so the nav gets out of the way.
+// Touch devices get tiny haptic ticks (Android; iOS ignores navigator.vibrate) after the first tap.
 //   [data-marquee]          track speed follows scroll velocity and flips with scroll direction.
 //   [data-tilt]             leans toward the pointer (fine pointers only).
 //   [data-spot]             writes --mx / --my for a light that follows the pointer.
@@ -20,6 +29,7 @@ export function ScrollFx() {
     const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
     const vh = () => window.innerHeight;
     const cleanups: (() => void)[] = [];
+    let progressDirty = false; // client components (merch filter) add [data-progress] elements later
 
     // Reveals. Mark what is already on screen before hiding the rest, so nothing above the fold flickers.
     const revealEls = [...document.querySelectorAll<HTMLElement>('.rv, .rv-wipe')];
@@ -44,6 +54,7 @@ export function ScrollFx() {
 
     // Client components mount reveal elements later (filters, tabs): pick those up too.
     const mo = new MutationObserver((records) => {
+      progressDirty = true;
       for (const rec of records) {
         rec.addedNodes.forEach((n) => {
           if (!(n instanceof HTMLElement)) return;
@@ -59,18 +70,46 @@ export function ScrollFx() {
     mo.observe(document.body, { childList: true, subtree: true });
     cleanups.push(() => mo.disconnect());
 
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    const buzz = (ms: number) => {
+      if (!coarse || reduced || !('vibrate' in navigator)) return;
+      if ((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive === false) return;
+      try { navigator.vibrate(ms); } catch {}
+    };
+
+    const stampIo = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          e.target.classList.add('is-stamped');
+          stampIo.unobserve(e.target);
+          setTimeout(() => buzz(18), 380); // when the stamp hits the paper
+        }
+      },
+      { rootMargin: '0px 0px -25% 0px' },
+    );
+    document.querySelectorAll('[data-stamp]').forEach((el) => stampIo.observe(el));
+    cleanups.push(() => stampIo.disconnect());
+
     if (reduced) {
       root.style.setProperty('--scroll', '0');
       return () => cleanups.forEach((f) => f());
     }
 
-    const progressEls = [...document.querySelectorAll<HTMLElement>('[data-progress]')];
-    const marquees = [...document.querySelectorAll<HTMLElement>('[data-marquee]')].map((el) => ({ el, x: 0 }));
+    let progressEls = [...document.querySelectorAll<HTMLElement>('[data-progress]')];
+    const marquees = [...document.querySelectorAll<HTMLElement>('[data-marquee]')].map((el) => ({ el, x: 0, flip: el.dataset.marquee === 'rev' ? -1 : 1 }));
     let lastY = window.scrollY;
     let velocity = 0;
     let dir = 1;
     let raf = 0;
     let lastT = performance.now();
+    const narrow = matchMedia('(max-width: 899px)');
+    let tucked = false;
+    let tuckTravel = 0;
+    let torn = false;
+    const rails = [...document.querySelectorAll<HTMLElement>('[data-rail]')].map((el) => ({ el, focus: -1 }));
+    const stacks = [...document.querySelectorAll<HTMLElement>('[data-stack]')];
+    cleanups.push(() => root.classList.remove('nav-tuck'));
 
     const frame = (t: number) => {
       const dt = Math.min(64, t - lastT) / 16.67; // 1 = one 60fps frame
@@ -81,24 +120,82 @@ export function ScrollFx() {
       velocity += (dy - velocity) * 0.12; // lerp: momentum, not raw jitter
       if (Math.abs(dy) > 0.5) dir = dy > 0 ? 1 : -1;
 
+      // Nav tuck: hide after ~40px of downward travel, return on any real upward scroll.
+      if (narrow.matches) {
+        if (dy !== 0) tuckTravel = Math.sign(dy) === Math.sign(tuckTravel) ? tuckTravel + dy : dy;
+        const want = y < 120 ? false : tuckTravel > 40 ? true : tuckTravel < -12 ? false : tucked;
+        if (want !== tucked) { tucked = want; root.classList.toggle('nav-tuck', tucked); }
+      } else if (tucked) { tucked = false; root.classList.remove('nav-tuck'); }
+
       const max = root.scrollHeight - vh();
       root.style.setProperty('--scroll', max > 0 ? (y / max).toFixed(4) : '0');
 
+      if (progressDirty) { progressDirty = false; progressEls = [...document.querySelectorAll<HTMLElement>('[data-progress]')]; }
       for (const el of progressEls) {
         const r = el.getBoundingClientRect();
         if (r.bottom < -50 || r.top > vh() + 50) continue;
-        const span = el.dataset.progress === 'pin' ? r.height - vh() : r.height;
-        const p = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
+        const mode = el.dataset.progress;
+        let p: number;
+        if (mode === 'through') p = Math.min(1, Math.max(0, (vh() * 0.7 - r.top) / r.height));
+        else if (mode === 'read') {
+          // Elements near the page end can never reach 45%: finish at the last position the page allows.
+          const start = vh() * 0.9;
+          const end = Math.max(vh() * 0.45, r.top - (max - y));
+          p = start - end <= 1 ? 1 : Math.min(1, Math.max(0, (start - r.top) / (start - end)));
+        } else if (mode === 'view') p = Math.min(1, Math.max(0, (vh() - r.top) / (vh() + r.height)));
+        else {
+          const span = mode === 'pin' ? r.height - vh() : r.height;
+          p = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
+        }
         el.style.setProperty('--p', p.toFixed(4));
+        if (el.classList.contains('hero')) {
+          // Tick once as the stub rips (matches --tear starting in globals.css).
+          if (!torn && p > 0.2) { torn = true; buzz(10); } else if (torn && p < 0.1) torn = false;
+        }
+      }
+
+      for (const rail of rails) {
+        const el = rail.el;
+        if (el.scrollWidth <= el.clientWidth + 1) continue; // desktop grid: nothing to do
+        const rr = el.getBoundingClientRect();
+        if (rr.bottom < 0 || rr.top > vh()) continue;
+        const mid = rr.left + rr.width / 2;
+        let best = 0, bestNear = -1;
+        [...el.children].forEach((c, i) => {
+          const cr = (c as HTMLElement).getBoundingClientRect();
+          const d = (cr.left + cr.width / 2 - mid) / (cr.width + 14);
+          const near = Math.max(0, 1 - Math.abs(d));
+          (c as HTMLElement).style.setProperty('--near', near.toFixed(3));
+          (c as HTMLElement).style.setProperty('--side', d < 0 ? '-1' : '1');
+          if (near > bestNear) { bestNear = near; best = i; }
+        });
+        if (bestNear > 0.92 && best !== rail.focus) {
+          if (rail.focus !== -1) buzz(6);
+          rail.focus = best;
+        }
+      }
+
+      for (const stack of stacks) {
+        const sr = stack.getBoundingClientRect();
+        if (sr.bottom < 0 || sr.top > vh()) continue;
+        const cards = [...stack.children] as HTMLElement[];
+        cards.forEach((c, i) => {
+          const next = cards[i + 1];
+          if (!next) return;
+          const cr = c.getBoundingClientRect();
+          const nr = next.getBoundingClientRect();
+          const cover = Math.min(1, Math.max(0, (cr.bottom - nr.top) / Math.max(1, cr.height - 14)));
+          c.style.setProperty('--cover', cover.toFixed(3));
+        });
       }
 
       for (const m of marquees) {
         const half = m.el.scrollWidth / 2;
         if (!half) continue;
-        const speed = (0.6 + Math.min(Math.abs(velocity) * 0.35, 9)) * dir * dt;
+        const speed = (0.6 + Math.min(Math.abs(velocity) * 0.35, 9)) * dir * m.flip * dt;
         m.x = (m.x - speed) % half;
         if (m.x > 0) m.x -= half;
-        m.el.style.transform = `translate3d(${m.x.toFixed(1)}px,0,0) skewX(${Math.max(-8, Math.min(8, -velocity * 0.25)).toFixed(2)}deg)`;
+        m.el.style.transform = `translate3d(${m.x.toFixed(1)}px,0,0) skewX(${Math.max(-8, Math.min(8, -velocity * 0.25 * m.flip)).toFixed(2)}deg)`;
       }
 
       raf = requestAnimationFrame(frame);
