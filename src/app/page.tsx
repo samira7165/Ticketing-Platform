@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { EVENT, NIGHTS } from '@/lib/event';
 import { daysWithStatus, type DayWithStatus } from '@/lib/store';
 import { Words } from '@/components/Words';
+import { DeltaField } from '@/components/DeltaField';
+import { PassArt } from '@/components/PassArt';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +24,7 @@ export default function Home() {
     <>
       {/* HERO */}
       <section className="hero" data-progress="exit" data-spot style={{ background: 'var(--ink)', color: 'var(--paper)' }}>
+        <DeltaField className="hero-delta" />
         <div className="hero-spot" aria-hidden="true" />
         <p className="hero-word" aria-hidden="true">চলো</p>
         <div className="wrap" style={{ paddingTop: 72, paddingBottom: 96, display: 'flex', flexWrap: 'wrap', gap: 56, alignItems: 'center' }}>
@@ -206,6 +209,7 @@ function HeroTicket() {
   return (
     <div style={{ width: '100%', transform: 'rotate(-4deg)', color: 'var(--ink)', position: 'relative' }}>
       <div className="ticket-body" style={{ padding: '28px 28px 22px', background: 'var(--paper)', borderRadius: '20px 20px 0 0' }}>
+        <div style={{ margin: '-28px -28px 22px' }}><PassArt id="GPC-0001" night={1} height={84} radius="20px 20px 0 0" /></div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Admit one · Day 1</span>
           <span style={{ background: 'var(--gp)', fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 999 }}>GP verified</span>

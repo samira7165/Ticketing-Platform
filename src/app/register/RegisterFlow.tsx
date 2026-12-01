@@ -8,6 +8,7 @@ import { EVENT } from '@/lib/event';
 import { isBdMobile, isGpNumber, maskNumber, normaliseBdNumber } from '@/lib/validate';
 import type { DayWithStatus, Pass } from '@/lib/store';
 import { QrBlock } from '@/components/QrBlock';
+import { PassArt } from '@/components/PassArt';
 
 type Step = 'form' | 'otp' | 'done';
 type SendRes = { ok: true; expiresInSec: number; resendInSec: number; devCode?: string };
@@ -196,6 +197,7 @@ export function RegisterFlow() {
       {step === 'done' && pass && (
         <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ background: 'var(--ink)', color: 'var(--paper)', borderRadius: 22, overflow: 'hidden' }}>
+            <PassArt id={pass.id} night={pass.day} height={104} />
             <div style={{ padding: 22 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Admit one · Day {pass.day}</span>

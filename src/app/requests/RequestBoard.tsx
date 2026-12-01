@@ -27,6 +27,7 @@ export function RequestBoard({ nights }: { nights: Night[] }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [bumped, setBumped] = useState<string | null>(null);
+  const [boardError, setBoardError] = useState('');
 
   // The pass saved on this device when the visitor registered (see RegisterFlow).
   useEffect(() => {
@@ -43,13 +44,15 @@ export function RequestBoard({ nights }: { nights: Night[] }) {
   const loadBoard = useCallback(async () => {
     try {
       setBoard(await api<Board>(`/requests?night=${night}`));
-    } catch (e) {
-      setError((e as Error).message);
+      setBoardError('');
+    } catch {
+      setBoardError("We couldn't load the list right now.");
     }
   }, [night]);
 
   useEffect(() => {
     setBoard(null);
+    setBoardError('');
     setError('');
     setNotice('');
     loadBoard();
@@ -195,7 +198,12 @@ export function RequestBoard({ nights }: { nights: Night[] }) {
             <h2 className="display" style={{ fontSize: 32 }}>Most wanted</h2>
             {board && <span style={{ fontSize: 14, color: 'var(--muted-2)' }}>{board.total} {board.total === 1 ? 'song' : 'songs'} requested</span>}
           </div>
-          {!board ? (
+          {boardError && !board ? (
+            <div className="card" style={{ padding: 24, display: 'grid', gap: 12, justifyItems: 'start' }}>
+              <p role="alert" style={{ margin: 0, fontWeight: 600 }}>{boardError}</p>
+              <button className="btn btn-ghost" onClick={loadBoard} style={{ minHeight: 44 }}>Try again</button>
+            </div>
+          ) : !board ? (
             <p style={{ color: 'var(--muted)' }}>Loading the list…</p>
           ) : board.requests.length === 0 ? (
             <div className="card" style={{ padding: 28, textAlign: 'center' }}>
