@@ -301,9 +301,12 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
             <li>One go per day. Press keys 1 to 4 to answer on a keyboard.</li>
           </ul>
         </div>
-        <button className="btn btn-sun" onClick={startRound} style={{ minHeight: 56, fontSize: 18, justifySelf: 'start', paddingInline: 32 }}>
-          {resumed ? 'Carry on' : 'Start the challenge'}
-        </button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+          <button className="btn btn-sun" onClick={startRound} style={{ minHeight: 56, fontSize: 18, paddingInline: 32 }}>
+            {resumed ? 'Carry on' : 'Start the challenge'}
+          </button>
+          <Link className="btn btn-ghost-light" href="/game/leaderboard">See the leaderboard</Link>
+        </div>
       </div>
     );
   }
@@ -429,7 +432,10 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
       <section aria-labelledby="board-title" className="card" style={{ padding: 'clamp(18px, 4vw, 28px)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
           <h2 id="board-title" className="display" style={{ fontSize: 28 }}>Today&apos;s top 20</h2>
-          {board && <span style={{ fontSize: 14, color: 'var(--muted-2)' }}>{board.players} {board.players === 1 ? 'player' : 'players'}</span>}
+          <span style={{ fontSize: 14, color: 'var(--muted-2)' }}>
+            {board && `${board.players} ${board.players === 1 ? 'player' : 'players'} · `}
+            <Link href="/game/leaderboard" style={{ fontWeight: 700, color: 'var(--ink)' }}>Full leaderboard and all-time</Link>
+          </span>
         </div>
         {!board ? (
           <p style={{ color: 'var(--muted)' }}>Loading the board…</p>

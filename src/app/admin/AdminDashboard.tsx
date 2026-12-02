@@ -190,6 +190,7 @@ export function AdminDashboard() {
       </section>
 
       <SongRequests call={call} />
+      <GameLeaderboard call={call} />
       </>}
     </div>
   );
@@ -280,6 +281,97 @@ function SongRequests({ call }: { call: <T>(path: string, body?: unknown) => Pro
           <p style={{ padding: 32, margin: 0, textAlign: 'center', color: 'var(--muted)' }}>No song requests for Night {night} yet.</p>
         )}
       </div>
+    </section>
+  );
+}
+
+type AdminBoardRow = { rank: number; gp: string; name: string; points: number; correct: number; answered: number; days: number; streak: number; lastPlayed: number };
+
+const dhakaToday = () => new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10);
+
+// Finish the Line scores with full GP numbers and names, so organisers can contact winners.
+function GameLeaderboard({ call }: { call: <T>(path: string, body?: unknown) => Promise<T> }) {
+  const [scope, setScope] = useState<'day' | 'all'>('day');
+  const [date, setDate] = useState(dhakaToday);
+  const [rows, setRows] = useState<AdminBoardRow[] | null>(null);
+  const [error, setError] = useState('');
+  const [shownRows, setShownRows] = useState(50);
+  const query = scope === 'all' ? 'scope=all' : `scope=day&date=${date}`;
+
+  const load = useCallback(async () => {
+    try {
+      setRows((await call<{ rows: AdminBoardRow[] }>(`/game-leaderboard?${query}`)).rows);
+      setError('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [call, query]);
+
+  useEffect(() => {
+    setRows(null);
+    setShownRows(50);
+    load();
+    const t = setInterval(load, REFRESH_MS);
+    return () => clearInterval(t);
+  }, [load]);
+
+  return (
+    <section className="card" style={{ padding: 0, overflow: 'hidden' }}>
+      <div style={{ padding: '20px 20px 16px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid var(--ink)' }}>
+        <div>
+          <h2 className="display" style={{ fontSize: 26 }}>Game leaderboard</h2>
+          <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>Finish the Line scores with full numbers, for contacting winners. The public board hides the numbers.</p>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          <div role="tablist" aria-label="Leaderboard period" style={{ display: 'flex', gap: 4, background: 'var(--sand)', padding: 4, borderRadius: 999 }}>
+            {([['day', 'Daily'], ['all', 'All time']] as const).map(([id, label]) => (
+              <button key={id} role="tab" aria-selected={scope === id} onClick={() => setScope(id)}
+                style={{ border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 600, fontSize: 14, background: scope === id ? 'var(--ink)' : 'transparent', color: scope === id ? 'var(--paper)' : 'var(--ink)' }}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {scope === 'day' && (
+            <input className="input" type="date" aria-label="Day" value={date} max={dhakaToday()} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ height: 44, width: 170 }} />
+          )}
+          <a className="btn btn-gp" href={`${BASE}/api/admin/game-leaderboard?${query}&format=csv`} style={{ minHeight: 44, fontSize: 15 }}>Export CSV</a>
+          <a className="btn btn-ghost" href="/game/leaderboard" target="_blank" rel="noreferrer" style={{ minHeight: 44, fontSize: 15 }}>Public board</a>
+        </div>
+      </div>
+      {error && <p className="error" role="alert" style={{ padding: '12px 20px 0' }}>{error}</p>}
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <thead>
+            <tr style={{ background: 'var(--paper)', textAlign: 'left' }}>
+              {['#', 'Name', 'GP no.', 'Points', 'Right', ...(scope === 'all' ? ['Days'] : []), 'Streak', 'Last played'].map((h) => (
+                <th key={h} style={{ padding: '12px 16px', fontWeight: 700, whiteSpace: 'nowrap' }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows?.slice(0, shownRows).map((r) => (
+              <tr key={r.gp} style={{ borderTop: '1px solid var(--sand)', background: r.rank <= 3 ? 'rgba(255, 210, 63, .25)' : undefined }}>
+                <td style={{ ...td, fontWeight: 700 }}>{r.rank}</td>
+                <td style={{ ...td, fontWeight: 600 }}>{r.name || 'Unknown'}</td>
+                <td style={{ ...td, fontFamily: 'ui-monospace, monospace' }}>{r.gp}</td>
+                <td style={{ ...td, fontWeight: 700 }}>{r.points.toLocaleString()}</td>
+                <td style={td}>{r.correct}/{r.answered}</td>
+                {scope === 'all' && <td style={td}>{r.days}</td>}
+                <td style={td}>{r.streak}</td>
+                <td style={{ ...td, whiteSpace: 'nowrap', color: 'var(--muted)' }}>{fmtTime(r.lastPlayed)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows && rows.length === 0 && (
+          <p style={{ padding: 32, margin: 0, textAlign: 'center', color: 'var(--muted)' }}>{scope === 'all' ? 'Nobody has played yet.' : 'Nobody played on this day.'}</p>
+        )}
+      </div>
+      {rows && rows.length > shownRows && (
+        <div style={{ padding: 16, textAlign: 'center', borderTop: '1px solid var(--sand)' }}>
+          <button className="btn btn-ghost" onClick={() => setShownRows((n) => n + 50)} style={{ minHeight: 40 }}>Show more ({rows.length - shownRows} left)</button>
+        </div>
+      )}
     </section>
   );
 }

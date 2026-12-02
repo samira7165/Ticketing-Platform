@@ -50,8 +50,8 @@ export type AnswerResponse = {
   done: boolean;
 };
 
-export type LeaderRow = { rank: number; gp: string; points: number; correct: number; answered: number };
-export type LeaderboardResponse = { ok: true; date: string; players: number; rows: LeaderRow[] };
+export type LeaderRow = { rank: number; gp: string; points: number; correct: number; answered: number; days: number; streak: number };
+export type LeaderboardResponse = { ok: true; scope: 'day' | 'all'; date: string | null; players: number; rows: LeaderRow[] };
 
 // What this device remembers, per GP number. The server is the source of truth; this is a cache
 // so the page can resume after a reload and /merch can show unlocks without another endpoint.
