@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { MerchItem } from '@/lib/event';
+import { localGamePoints } from '@/lib/game';
 
 const KINDS = ['All', 'Wallpaper', 'Sticker pack', 'Ringtone', 'AR frame', 'Badge'] as const;
 
@@ -10,12 +11,14 @@ export function MerchGrid({ items }: { items: MerchItem[] }) {
   const [tab, setTab] = useState<(typeof KINDS)[number]>('All');
   const [hasPass, setHasPass] = useState(false);
   const [claimed, setClaimed] = useState<Record<number, boolean>>({});
+  const [points, setPoints] = useState(0);
 
   useEffect(() => {
     try {
       setHasPass(JSON.parse(localStorage.getItem('gpc-passes') || '[]').length > 0);
       setClaimed(JSON.parse(localStorage.getItem('gpc-merch') || '{}'));
     } catch {}
+    setPoints(localGamePoints());
   }, []);
 
   function claim(id: number) {
@@ -47,7 +50,8 @@ export function MerchGrid({ items }: { items: MerchItem[] }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 20 }}>
         {shown.map((m, i) => {
           const got = !!claimed[m.id];
-          const locked = !!m.unlockAtGate || !hasPass;
+          const short = m.unlockPoints ? Math.max(m.unlockPoints - points, 0) : 0;
+          const locked = !!m.unlockAtGate || !hasPass || short > 0;
           return (
             <article key={m.id} className="card rv" data-progress="view" style={{ '--d': i % 3, overflow: 'hidden', display: 'flex', flexDirection: 'column', borderRadius: 22 } as React.CSSProperties}>
               <div style={{ height: 220, background: m.swatch, position: 'relative', display: 'flex', alignItems: 'flex-end', padding: 18 }}>
@@ -58,8 +62,15 @@ export function MerchGrid({ items }: { items: MerchItem[] }) {
                 <p style={{ margin: 0, fontWeight: 700, fontSize: 18 }}>{m.title}</p>
                 <p style={{ margin: 0, fontSize: 14, color: 'var(--muted-2)' }}>{m.detail}</p>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: 14, gap: 12 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: m.unlockAtGate ? '#8A4B00' : got ? '#1F7A45' : 'var(--muted-2)' }}>
-                    {m.unlockAtGate ? 'Unlocks at gate check-in' : got ? 'Saved to your pass' : 'Free for GP pass holders'}
+                  <span style={{ fontSize: 13, fontWeight: 600, color: m.unlockAtGate || (m.unlockPoints && short > 0) ? '#8A4B00' : got ? '#1F7A45' : 'var(--muted-2)' }}>
+                    {m.unlockAtGate ? 'Unlocks at gate check-in'
+                      : got ? 'Saved to your pass'
+                      : m.unlockPoints ? (
+                        short > 0 ? (
+                          <>Unlocks at {m.unlockPoints} game points{hasPass && <><br /><Link href="/game" style={{ color: 'inherit' }}>{points > 0 ? `${short} to go. Play` : 'Play the game'}</Link></>}</>
+                        ) : `Unlocked with ${m.unlockPoints} game points`
+                      )
+                      : 'Free for GP pass holders'}
                   </span>
                   {got && m.file ? (
                     <a className="btn" href={m.file} download style={{ minHeight: 44, padding: '0 18px', background: 'var(--ink)', color: 'var(--paper)', fontSize: 14 }}>Download</a>

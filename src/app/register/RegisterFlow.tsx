@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
-import { EVENT } from '@/lib/event';
 import { isBdMobile, isGpNumber, maskNumber, normaliseBdNumber } from '@/lib/validate';
 import type { DayWithStatus, Pass } from '@/lib/store';
 import { QrBlock } from '@/components/QrBlock';
@@ -13,7 +12,7 @@ import { PassArt } from '@/components/PassArt';
 type Step = 'form' | 'otp' | 'done';
 type SendRes = { ok: true; expiresInSec: number; resendInSec: number; devCode?: string };
 
-export function RegisterFlow() {
+export function RegisterFlow({ venue }: { venue: string }) {
   const params = useSearchParams();
   const [days, setDays] = useState<DayWithStatus[] | null>(null);
   const [day, setDay] = useState<number | null>(Number(params.get('day')) || null);
@@ -204,7 +203,7 @@ export function RegisterFlow() {
                 <span style={{ background: 'var(--go)', color: 'var(--ink)', fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 999 }}>Verified</span>
               </div>
               <p className="display" style={{ marginTop: 14, fontSize: 30 }}>{pass.name}</p>
-              <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--muted-dark)' }}>{maskNumber(pass.gp)} · {EVENT.venue}</p>
+              <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--muted-dark)' }}>{maskNumber(pass.gp)} · {venue}</p>
             </div>
             <div style={{ borderTop: '2px dashed #3A404A', margin: '0 16px' }} />
             <div style={{ padding: 20, display: 'flex', justifyContent: 'center' }}><QrBlock seed={pass.id} /></div>

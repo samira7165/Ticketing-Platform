@@ -39,6 +39,7 @@ export type MerchItem = {
   swatch: string;
   ink: string;
   unlockAtGate?: boolean;
+  unlockPoints?: number; // claimable once the player's "Finish the Line" game points reach this (see /game)
   file?: string; // put real files in /public/merch and set the path here
 };
 
@@ -49,6 +50,10 @@ export const MERCH: MerchItem[] = [
   { id: 4, kind: 'AR frame', title: 'Front-row photo frame', detail: 'Camera filter for your selfies', art: 'I WAS THERE', swatch: '#FF7A59', ink: '#0E1116', unlockAtGate: true },
   { id: 5, kind: 'Wallpaper', title: 'Line-up poster', detail: 'Desktop and phone sizes', art: '3 NIGHTS ONE CROWD', swatch: '#0E1116', ink: '#FFD23F' },
   { id: 6, kind: 'Badge', title: 'All-three-nights badge', detail: 'Profile badge after 3 check-ins', art: '3/3', swatch: '#3DDC84', ink: '#0E1116', unlockAtGate: true },
+  // Game rewards: earned by playing Finish the Line at /game.
+  { id: 7, kind: 'Wallpaper', title: 'Finish the Line wallpaper', detail: 'Phone wallpaper · game reward', art: 'FINISH THE LINE', swatch: '#2B2F8F', ink: '#FFD23F', unlockPoints: 50 },
+  { id: 8, kind: 'Sticker pack', title: 'Sing-along sticker pack', detail: '8 stickers · game reward', art: 'গাও!', swatch: '#3DDC84', ink: '#0E1116', unlockPoints: 150 },
+  { id: 9, kind: 'Ringtone', title: '[HEADLINER] chorus ringtone', detail: '30 s · MP3 · game reward', art: 'CHORUS 0:30', swatch: '#FFD23F', ink: '#0E1116', unlockPoints: 300 },
 ];
 
 // Lyrics: only add real lyrics once the artists/labels have given permission.

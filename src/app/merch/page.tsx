@@ -12,7 +12,7 @@ export default function MerchPage() {
           The digital<br />merch drop.
         </h1>
         <p className="rv" style={{ '--d': 2, margin: '20px 0 0', fontSize: 18, lineHeight: 1.55, maxWidth: 600, color: 'var(--muted)' } as React.CSSProperties}>
-          Unlock items with your verified GP pass. Some are free right away, some unlock after you check in at the gate.
+          Unlock items with your verified GP pass. Some are free right away, some unlock after you check in at the gate, and some you earn with points from the daily lyrics game.
         </p>
       </section>
       <MerchGrid items={MERCH} />

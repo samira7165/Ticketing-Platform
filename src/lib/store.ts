@@ -1,6 +1,7 @@
 // In-memory mock "database" so the app runs with no backend.
 // Swap this for your NestJS API + a real database (Postgres/Redis) before launch.
 import { DAYS, type DayConfig } from './event';
+import { nightFor } from './content';
 
 export type DayStatus = 'open' | 'upcoming' | 'closed';
 
@@ -41,22 +42,48 @@ export type SongRequest = {
   hidden: boolean; // admin moderation
 };
 
+// Finish the Line (app/game): one daily play per GP number, scored on the server.
+export type GameAnswer = { choice: number | null; correct: boolean; points: number; at: number };
+export type GamePlay = {
+  gp: string;
+  date: string; // YYYY-MM-DD, Asia/Dhaka
+  answers: (GameAnswer | undefined)[]; // by round index; set once, never overwritten
+  points: number;
+  correct: number;
+  startedAt: number;
+  updatedAt: number;
+};
+export type GamePlayer = { gp: string; totalPoints: number; streak: number; lastDaily: string };
+
 type Db = {
   otps: Map<string, OtpEntry>;
   passes: Map<string, Pass>; // key: `${gp}:${day}`
   settings: Map<number, DaySettings>;
   requests: Map<string, SongRequest>; // key: request id
+  gamePlays: Map<string, GamePlay>; // key: `${date}:${gp}`
+  gamePlayers: Map<string, GamePlayer>; // key: gp
 };
 
 const g = globalThis as unknown as { __gpCholoDb?: Db };
-export const db: Db = g.__gpCholoDb ?? (g.__gpCholoDb = { otps: new Map(), passes: new Map(), settings: new Map(), requests: new Map() });
+export const db: Db = g.__gpCholoDb ?? (g.__gpCholoDb = { otps: new Map(), passes: new Map(), settings: new Map(), requests: new Map(), gamePlays: new Map(), gamePlayers: new Map() });
 db.settings ??= new Map(); // older in-memory db from before admin settings existed
 db.requests ??= new Map(); // older in-memory db from before song requests existed
+db.gamePlays ??= new Map(); // older in-memory db from before the game existed
+db.gamePlayers ??= new Map();
 
 /** Looks up a pass from what the browser kept after registering. Null if it doesn't match. */
 export function findPass(passId: string, gp: string, night: number): Pass | null {
   const p = db.passes.get(`${gp}:${night}`);
   return p && p.id === passId ? p : null;
+}
+
+/** Any pass (any night) with this ID and GP number. Used by the game, which isn't tied to a night. */
+export function findAnyPass(passId: string, gp: string): Pass | null {
+  for (const d of DAYS) {
+    const p = findPass(passId, gp, d.id);
+    if (p) return p;
+  }
+  return null;
 }
 
 export const songKey = (title: string, artist: string) => {
@@ -105,7 +132,7 @@ export function daysWithStatus(now = Date.now()) {
   return DAYS.map((d) => {
     const taken = passesTaken(d.id);
     const capacity = dayCapacity(d);
-    return { ...d, capacity, status: dayStatus(d, now), taken, left: Math.max(capacity - taken, 0) };
+    return { ...d, concertDate: nightFor(d.id)?.date || d.concertDate, capacity, status: dayStatus(d, now), taken, left: Math.max(capacity - taken, 0) };
   });
 }
 

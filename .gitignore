@@ -5,3 +5,5 @@ out
 .env.local
 *.tsbuildinfo
 next-env.d.ts
+# content saved from /admin (see src/lib/content.ts)
+/data/

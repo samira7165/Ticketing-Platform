@@ -1,6 +1,7 @@
-import { EVENT } from '@/lib/event';
+import { getContent } from '@/lib/content';
 
 export function Footer() {
+  const EVENT = getContent().event;
   return (
     <footer style={{ background: 'var(--ink)', color: 'var(--muted-dark)' }}>
       {/* The close: the hero's outlined চলো comes back and fills with sun as the page ends */}

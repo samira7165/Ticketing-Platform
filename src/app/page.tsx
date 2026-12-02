@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { EVENT, NIGHTS } from '@/lib/event';
+import { getContent, type EventInfo } from '@/lib/content';
 import { daysWithStatus, type DayWithStatus } from '@/lib/store';
 import { Words } from '@/components/Words';
 import { DeltaField } from '@/components/DeltaField';
@@ -18,6 +18,7 @@ const statusStyle = {
 
 export default function Home() {
   const days = daysWithStatus();
+  const { event, nights } = getContent();
   const openDay = days.find((d) => d.status === 'open');
 
   return (
@@ -52,7 +53,7 @@ export default function Home() {
           <div className="hero-ticket" style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', justifyContent: 'center' }}>
             <div className="ticket-in" style={{ width: 380, maxWidth: '100%' }}>
               <div data-tilt="8">
-                <HeroTicket />
+                <HeroTicket event={event} date={nights[0]?.date ?? ''} />
               </div>
             </div>
           </div>
@@ -84,14 +85,14 @@ export default function Home() {
           <p className="rv" style={{ margin: 0, color: 'var(--muted-2)', '--d': 1 } as React.CSSProperties}>Line-up by night. Final order may change.</p>
         </div>
         <div className="grid-auto rail" data-rail>
-          {NIGHTS.map((n, i) => (
-            <article key={n.day} className="card rv" style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 14, '--d': i + 1 } as React.CSSProperties}>
+          {nights.map((n, i) => (
+            <article key={n.id} className="card rv" style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 14, '--d': i + 1 } as React.CSSProperties}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="display" style={{ fontSize: 22 }}>{n.day}</span>
+                <span className="display" style={{ fontSize: 22 }}>Night {n.id}</span>
                 <span style={{ fontSize: 14, color: 'var(--muted-2)' }}>{n.date}</span>
               </div>
-              <p className="display" style={{ fontSize: 34, lineHeight: 1.05 }}>{n.headliner}</p>
-              <p style={{ margin: 0, lineHeight: 1.5, color: 'var(--muted)' }}>{n.support}</p>
+              <p className="display" style={{ fontSize: 34, lineHeight: 1.05 }}>{n.headliner || 'To be announced'}</p>
+              {n.bands.length > 0 && <p style={{ margin: 0, lineHeight: 1.5, color: 'var(--muted)' }}>{n.bands.join(' · ')}</p>}
             </article>
           ))}
         </div>
@@ -141,10 +142,11 @@ export default function Home() {
       </section>
 
       {/* TEASERS */}
-      <section className="wrap" style={{ paddingTop: 96, paddingBottom: 96, display: 'flex', flexWrap: 'wrap', gap: 20 }}>
+      <section className="wrap teasers" style={{ paddingTop: 96, paddingBottom: 96 }}>
         <Teaser i={0} href="/merch" bg="var(--gp)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Digital merch" title="Wallpapers, stickers, ringtones and AR frames." cta="Browse the drop →" />
         <Teaser i={1} href="/lyrics" bg="var(--indigo)" fg="var(--paper)" eyebrowColor="var(--sun)" eyebrow="Lyrics" title="Learn the words before the crowd does." cta="Open the songbook →" />
-        <Teaser i={2} href="/requests" bg="var(--sun)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Song requests" title="Tell the bands what you want to hear." cta="Request a song →" />
+        <Teaser i={2} href="/game" bg="var(--ink)" fg="var(--paper)" eyebrowColor="var(--go)" eyebrow="Daily game" title="Finish the line. Five songs, ten seconds each." cta="Play today's round →" />
+        <Teaser i={3} href="/requests" bg="var(--sun)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Song requests" title="Tell the bands what you want to hear." cta="Request a song →" />
       </section>
 
       {/* FAQ */}
@@ -196,15 +198,15 @@ function DayRow({ d, i }: { d: DayWithStatus; i: number }) {
 
 function Teaser(p: { i: number; href: string; bg: string; fg: string; eyebrow: string; eyebrowColor: string; title: string; cta: string }) {
   return (
-    <Link href={p.href} className="teaser rv-wipe" style={{ '--d': p.i, flex: '1 1 340px', minWidth: 0, textDecoration: 'none', color: p.fg, background: p.bg, borderRadius: 24, padding: 36, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 300 } as React.CSSProperties}>
+    <Link href={p.href} className="teaser rv-wipe" style={{ '--d': p.i, minWidth: 0, textDecoration: 'none', color: p.fg, background: p.bg, borderRadius: 24, padding: 36, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 300 } as React.CSSProperties}>
       <span className="eyebrow" style={{ color: p.eyebrowColor }}>{p.eyebrow}</span>
-      <span className="display" style={{ fontSize: 'clamp(34px, 4vw, 48px)' }}>{p.title}</span>
+      <span className="display teaser-title">{p.title}</span>
       <span className="teaser-cta" style={{ marginTop: 'auto', fontWeight: 700, fontSize: 17 }}>{p.cta}</span>
     </Link>
   );
 }
 
-function HeroTicket() {
+function HeroTicket({ event: EVENT, date }: { event: EventInfo; date: string }) {
   const label = { margin: 0, fontSize: 11, color: '#5A606A', textTransform: 'uppercase' as const, letterSpacing: '0.08em' };
   return (
     <div style={{ width: '100%', transform: 'rotate(-4deg)', color: 'var(--ink)', position: 'relative' }}>
@@ -217,7 +219,7 @@ function HeroTicket() {
         <p className="display" style={{ margin: '22px 0 4px', fontSize: 40 }}>Cholo<br />Bangladesh</p>
         <p style={{ margin: '16px 0 0', fontSize: 15, color: 'var(--muted-2)' }}>{EVENT.venue}</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginTop: 18 }}>
-          <div><p style={label}>Date</p><p style={{ margin: '4px 0 0', fontWeight: 700 }}>[DATE]</p></div>
+          <div><p style={label}>Date</p><p style={{ margin: '4px 0 0', fontWeight: 700 }}>{date}</p></div>
           <div><p style={label}>Gates</p><p style={{ margin: '4px 0 0', fontWeight: 700 }}>{EVENT.gatesOpen}</p></div>
           <div><p style={label}>Zone</p><p style={{ margin: '4px 0 0', fontWeight: 700 }}>Fan pit</p></div>
         </div>

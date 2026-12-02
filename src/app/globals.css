@@ -311,3 +311,54 @@ body { -webkit-tap-highlight-color: transparent; }
 }
 /* the hero is now tappable art: no text-selection flashes or callouts while drumming on it */
 .hero { -webkit-touch-callout: none; touch-action: pan-y; }
+
+/* landing teasers: 1 column on phones, 2 on tablets, 4 across on wide screens */
+.teasers { display: grid; grid-template-columns: 1fr; gap: 20px; }
+.teaser-title { font-size: clamp(34px, 4vw, 48px); }
+@media (min-width: 700px) { .teasers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .teasers { grid-template-columns: repeat(4, minmax(0, 1fr)); } .teaser-title { font-size: 36px; } }
+
+/* ───────── Finish the Line (app/game) ───────── */
+.game-stage { background: var(--ink); color: var(--paper); border-radius: 28px; padding: clamp(20px, 4vw, 40px); }
+.game-lyric { margin: 0; font-weight: 800; font-size: clamp(28px, 7vw, 52px); line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; outline: none; }
+.game-lyric.bn { font-weight: 700; line-height: 1.45; }
+.game-blank { display: inline-block; min-width: 2.4em; height: .9em; margin: 0 .12em; vertical-align: -.08em; border-bottom: .12em solid var(--sun); }
+.game-fill { color: var(--go); }
+.game-fill.is-miss { color: var(--sun); }
+
+.game-timer { position: relative; height: 12px; border-radius: 999px; background: #2A2F38; overflow: hidden; }
+.game-timer-fill { position: absolute; inset: 0; transform-origin: 0 50%; background: var(--go); transition: background-color .3s; }
+.game-timer-fill.is-low { background: var(--sun); }
+.game-timer-fill.is-out { background: #FF6B5B; }
+
+.game-opts { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 700px) { .game-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.game-opt { display: flex; align-items: center; gap: 14px; min-height: 64px; width: 100%; padding: 12px 16px; border-radius: 18px; border: 2px solid var(--paper);
+  background: transparent; color: var(--paper); text-align: left; font-weight: 700; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere;
+  transition: background-color .15s, color .15s, border-color .15s, transform .12s var(--ease-out); }
+.game-opt.bn { font-size: 21px; }
+.game-opt:hover:not(:disabled) { background: rgba(246, 243, 236, .1); }
+.game-opt:active:not(:disabled) { transform: scale(.97); }
+.game-opt:disabled { cursor: default; }
+.game-opt.is-dim { opacity: .45; }
+.game-opt.is-right { background: var(--go); border-color: var(--go); color: var(--ink); opacity: 1; animation: game-flash .5s ease-out; }
+.game-opt.is-wrong { background: #FF6B5B; border-color: #FF6B5B; color: var(--ink); opacity: 1; animation: game-shake .4s ease-out; }
+.game-key { flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 2px solid currentColor; font-family: var(--display); font-weight: 800; font-size: 16px; }
+@keyframes game-flash { 0% { filter: brightness(1.6); transform: scale(1.03); } 100% { filter: none; transform: none; } }
+@keyframes game-shake { 0%, 100% { translate: 0 0; } 25% { translate: -6px 0; } 50% { translate: 5px 0; } 75% { translate: -3px 0; } }
+
+.game-pill { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: #2A2F38; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.game-toggle { display: inline-flex; gap: 4px; background: #2A2F38; border-radius: 999px; padding: 4px; }
+.game-toggle button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 0; background: transparent; color: var(--paper); font-weight: 700; font-size: 15px; }
+.game-toggle button[aria-pressed='true'] { background: var(--paper); color: var(--ink); }
+.game-score { font-family: var(--display); font-weight: 800; font-size: clamp(72px, 20vw, 140px); line-height: .9; letter-spacing: -.04em; color: var(--sun); font-variant-numeric: tabular-nums; }
+.game-board { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.game-board th, .game-board td { padding: 12px 8px; text-align: left; border-bottom: 1px solid var(--sand); font-size: 15px; }
+.game-board th { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted-2); }
+.game-board td:last-child, .game-board th:last-child { text-align: right; }
+
+@media (prefers-reduced-motion: reduce) {
+  .game-opt, .game-timer-fill { transition: none; }
+  .game-opt.is-right, .game-opt.is-wrong { animation: none; }
+  .game-opt:active:not(:disabled) { transform: none; }
+}
