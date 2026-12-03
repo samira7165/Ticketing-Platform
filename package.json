@@ -2,10 +2,14 @@
   "name": "gp-cholo-tickets",
   "version": "0.1.0",
   "private": true,
-  "scripts": {
+  "scripts": {scm-history-item:d%3A%5Cgp-cholo-tickets%5Cgp-cholo?%7B%22repositoryId%22%3A%22scm0%22%2C%22historyItemId%22%3A%2245ae1bcd91f8b0cfbf58fda5a2f3b0d245edcc33%22%2C%22historyItemParentId%22%3A%22e9c7dff9ce5c1e5b8d02cf6917afcc121cf31d98%22%2C%22historyItemDisplayId%22%3A%2245ae1bc%22%7D
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"tests/*.test.mjs\"",
+    "test:e2e": "node scripts/guess-e2e.mjs",
+    "seed:music": "node scripts/guess-e2e.mjs --keep"
   },
   "dependencies": {
     "next": "16.4.6",

@@ -93,7 +93,7 @@ export function Leaderboard() {
         <div className="card" style={{ padding: 28, display: 'grid', gap: 12, justifyItems: 'start' }}>
           <p className="display" style={{ fontSize: 26 }}>{scope === 'day' && date < today ? 'Nobody played that day.' : 'No scores yet.'}</p>
           <p style={{ margin: 0, color: 'var(--muted)' }}>Be the first name on the board. Five lines, ten seconds each.</p>
-          <Link className="btn btn-sun" href="/game">Play today&apos;s challenge</Link>
+          <Link className="btn btn-sun" href="/game/finish-the-line">Play today&apos;s challenge</Link>
         </div>
       ) : (
         <>
@@ -134,7 +134,7 @@ export function Leaderboard() {
       )}
 
       <div style={{ marginTop: 24, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-        <Link className="btn btn-sun" href="/game">{meRow ? 'Back to the game' : 'Play today’s challenge'}</Link>
+        <Link className="btn btn-sun" href="/game/finish-the-line">{meRow ? 'Back to the game' : 'Play today’s challenge'}</Link>
         <p style={{ margin: 0, fontSize: 14, color: 'var(--muted-2)', flex: '1 1 260px' }}>
           {meRow ? `You're number ${meRow.rank} with ${meRow.points.toLocaleString()} points. ` : 'Numbers show only the first and last 3 digits. '}
           Ties go to more right answers, then whoever finished first.

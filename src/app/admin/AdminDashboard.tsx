@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { AdminDay, DayMode, Pass, PublicRequest } from '@/lib/store';
 import { ContentEditor } from './ContentEditor';
+import { MusicLibrary } from './MusicLibrary';
+import { GameManagement } from './GameManagement';
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE || '';
 const REFRESH_MS = 15_000;
@@ -33,7 +35,7 @@ export function AdminDashboard() {
   const [filterDay, setFilterDay] = useState<number | 'all'>('all');
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
-  const [view, setView] = useState<'registrations' | 'content'>('registrations');
+  const [view, setView] = useState<'registrations' | 'content' | 'music' | 'games'>('registrations');
 
   const call = useCallback(async <T,>(path: string, body?: unknown): Promise<T> => {
     const res = await fetch(`${BASE}/api/admin${path}`, {
@@ -101,7 +103,7 @@ export function AdminDashboard() {
       <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
         <div>
           <p className="eyebrow" style={{ color: 'var(--muted-2)' }}>Admin</p>
-          <h1 className="display" style={{ fontSize: 44, marginTop: 8 }}>{view === 'content' ? 'Site content' : 'Registration dashboard'}</h1>
+          <h1 className="display" style={{ fontSize: 44, marginTop: 8 }}>{{ content: 'Site content', music: 'Music library', games: 'Games', registrations: 'Registration dashboard' }[view]}</h1>
           <p style={{ margin: '10px 0 0', color: 'var(--muted)' }}>
             {days ? <><strong>{totalTaken.toLocaleString()}</strong> of {totalCap.toLocaleString()} passes issued across {days.length} nights</> : 'Loading…'}
             {updatedAt > 0 && <span style={{ color: 'var(--muted-2)' }}> · updated {new Date(updatedAt).toLocaleTimeString('en-GB')}</span>}
@@ -113,8 +115,8 @@ export function AdminDashboard() {
         </div>
       </header>
 
-      <div role="tablist" aria-label="Admin sections" style={{ display: 'flex', gap: 4, background: 'var(--sand)', padding: 4, borderRadius: 999, justifySelf: 'start' }}>
-        {([['registrations', 'Registrations'], ['content', 'Content: line-up, songs, lyrics']] as const).map(([id, label]) => (
+      <div role="tablist" aria-label="Admin sections" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, background: 'var(--sand)', padding: 4, borderRadius: 24, justifySelf: 'start' }}>
+        {([['registrations', 'Registrations'], ['content', 'Content: line-up, songs, lyrics'], ['music', 'Music library'], ['games', 'Games']] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)}
             style={{ border: 0, borderRadius: 999, minHeight: 44, padding: '0 18px', fontWeight: 700, fontSize: 15, background: view === id ? 'var(--ink)' : 'transparent', color: view === id ? 'var(--paper)' : 'var(--ink)' }}>
             {label}
@@ -122,7 +124,7 @@ export function AdminDashboard() {
         ))}
       </div>
 
-      {view === 'content' ? <ContentEditor call={call} /> : <>
+      {view === 'content' ? <ContentEditor call={call} /> : view === 'music' ? <MusicLibrary /> : view === 'games' ? <GameManagement /> : <>
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className="grid-auto">
@@ -335,7 +337,7 @@ function GameLeaderboard({ call }: { call: <T>(path: string, body?: unknown) => 
             <input className="input" type="date" aria-label="Day" value={date} max={dhakaToday()} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ height: 44, width: 170 }} />
           )}
           <a className="btn btn-gp" href={`${BASE}/api/admin/game-leaderboard?${query}&format=csv`} style={{ minHeight: 44, fontSize: 15 }}>Export CSV</a>
-          <a className="btn btn-ghost" href="/game/leaderboard" target="_blank" rel="noreferrer" style={{ minHeight: 44, fontSize: 15 }}>Public board</a>
+          <a className="btn btn-ghost" href="/game/finish-the-line/leaderboard" target="_blank" rel="noreferrer" style={{ minHeight: 44, fontSize: 15 }}>Public board</a>
         </div>
       </div>
       {error && <p className="error" role="alert" style={{ padding: '12px 20px 0' }}>{error}</p>}

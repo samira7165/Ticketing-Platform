@@ -67,7 +67,7 @@ export function MerchGrid({ items }: { items: MerchItem[] }) {
                       : got ? 'Saved to your pass'
                       : m.unlockPoints ? (
                         short > 0 ? (
-                          <>Unlocks at {m.unlockPoints} game points{hasPass && <><br /><Link href="/game" style={{ color: 'inherit' }}>{points > 0 ? `${short} to go. Play` : 'Play the game'}</Link></>}</>
+                          <>Unlocks at {m.unlockPoints} game points{hasPass && <><br /><Link href="/game/finish-the-line" style={{ color: 'inherit' }}>{points > 0 ? `${short} to go. Play` : 'Play the game'}</Link></>}</>
                         ) : `Unlocked with ${m.unlockPoints} game points`
                       )
                       : 'Free for GP pass holders'}

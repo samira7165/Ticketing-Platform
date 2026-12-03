@@ -21,8 +21,11 @@ Open http://localhost:3000. With `OTP_DEV_MODE=true` (dev only) the OTP is shown
 | `/register` | Pick night → name, contact no., GP no. → OTP → QR pass (`?day=1` preselects a night) |
 | `/merch` | Digital merch with filters; claim unlocks after you have a pass, some unlock at the gate |
 | `/lyrics` | Set list + sing-along reader, Bangla / Romanised toggle, ↑ ↓ keys |
-| `/game` | *Finish the Line*: daily 5-round lyrics game for pass holders, leaderboard, points unlock merch |
-| `/admin` | Organisers only (password = `ADMIN_PASSWORD`): open/close each day, change each day's ticket limit, list/search/export verified registrations |
+| `/game` | Games hub: a card per game (from `src/lib/games/registry.ts`) |
+| `/game/guess-the-song` | *Guess the Song*: hear a short clip, pick the title from 4, 5 songs a game; personal best, share card |
+| `/game/guess-the-song/leaderboard` | Overall, daily and per-concert boards (per difficulty), best game per player |
+| `/game/finish-the-line` | *Finish the Line*: daily 5-round lyrics game for pass holders, leaderboard, points unlock merch (`/game/leaderboard` redirects to its board) |
+| `/admin` | Organisers only (password = `ADMIN_PASSWORD`): registrations, content, **Music library**, **Games** (settings, analytics, leaderboards, sessions) |
 
 ## Where to change things
 
@@ -96,6 +99,52 @@ Each GP number can answer each round of a day once. The streak (correct answers 
 Store: `gamePlays` keyed `${date}:${gp}` (answers per round, points) and `gamePlayers` keyed `gp` (`totalPoints`, `streak`, `lastDaily`).
 Merch items with `unlockPoints` can be claimed once the player's total reaches that number.
 
+### Guess the Song and the music library
+
+Full design, data model, security notes and deployment: **[docs/games.md](docs/games.md)**.
+Player endpoints take `Authorization: Bearer <player token>`; admin endpoints need the admin session cookie.
+
+Player sign-in (GP number verified by OTP, or an existing pass; no second account system):
+
+- `POST /api/player/session` `{ passId, gp }` → `{ token, gp, name }`
+- `POST /api/player/otp/send` `{ name, gp }` → `{ ok, expiresInSec, resendInSec }` · `POST /api/player/otp/verify` `{ gp, code }` → `{ token, gp, name }`
+
+Gameplay (server picks songs, keeps the answers, starts the clock and scores):
+
+- `GET /api/games/guess-the-song` → rules, modes, nights that can be played (+ the player's stats with a token)
+- `POST /api/games/guess-the-song/sessions` `{ difficulty?, night? }` → `{ sessionId, total, rules, question, preloadUrl }`
+- `POST …/sessions/:id/next` → `{ done:false, question, preloadUrl, score }` or `{ done:true, score }`
+- `POST …/sessions/:id/start` `{ questionId }` (clip began playing) · `POST …/sessions/:id/answer` `{ questionId, optionId|null, clientElapsedMs }`
+  → `{ correct, correctOptionId, correctTitle, artist, points, score, done }` (idempotent)
+- `POST …/sessions/:id/void` `{ questionId, reason }` (clip failed: no penalty, reserve song) · `POST …/sessions/:id/exit` · `GET …/sessions/:id/result`
+- `GET /api/games/guess-the-song/audio/:sessionId/:questionId` → the clip (only for the open or next question)
+- `GET /api/games/guess-the-song/leaderboard?board=overall|daily|concert&difficulty=&date=&night=` → top 50, masked numbers
+
+Admin:
+
+- Music library: `GET|POST /api/admin/music` (list with `q, genre, night, status` · multipart upload), `GET|PATCH|DELETE /api/admin/music/:id`,
+  `POST …/:id/retry`, `GET …/:id/original`, `GET|POST|DELETE …/:id/artwork`, `POST …/:id/clips` `{ startSec, lengthSec }`,
+  `PATCH …/:id/clips/:clipId` `{ action: approve|unapprove|regenerate, startSec?, lengthSec? }`, `DELETE …/:id/clips/:clipId`, `GET …/:id/clips/:clipId/audio`
+- Game: `GET|PUT /api/admin/games/guess-the-song` (settings + readiness), `POST|DELETE …/thumbnail`,
+  `GET …/sessions?date=&status=&q=&suspicious=1&format=csv`, `POST …/sessions` `{ id, invalid, reason }`,
+  `GET …/leaderboard?board=&difficulty=&date=&night=&format=csv`, `GET …/analytics?from=&to=&night=&format=csv&section=daily|songs`
+
+### FFmpeg (required for the music library)
+
+Uploads are analysed and clips are cut with FFmpeg on the server (no paid or third-party APIs).
+
+- **Windows:** `winget install Gyan.FFmpeg` (then open a new terminal), or set `FFMPEG_PATH` and `FFPROBE_PATH` in `.env.local` to the `.exe` files.
+- **macOS:** `brew install ffmpeg` · **Ubuntu/Debian:** `sudo apt install ffmpeg` · **Docker:** add `RUN apt-get update && apt-get install -y ffmpeg`.
+- Check: `ffmpeg -version` and `ffprobe -version`. Admin → Music library shows a red warning while the server can't find them.
+
+### Tests
+
+- `npm test`: unit tests for scoring, question generation, distractors, timing caps, ranking and settings (Node's built-in runner).
+- `npm run test:e2e`: the whole flow against a running dev server with FFmpeg: upload, processing, clips, approval, sign-in,
+  playing, idempotent answers, timer expiry, audio failure, leaderboard, attempt limit, invalidation. It uses generated test tones
+  and removes what it created. `npm run seed:music` does the same but keeps the test songs as development data.
+- `npm run typecheck` and `npm run build`.
+
 Errors always come back as `{ ok: false, error: "message for the user" }`.
 
 ## Before launch
@@ -107,4 +156,7 @@ Errors always come back as `{ ok: false, error: "message for the user" }`.
   NestJS backend/database first. Consider an approval step before lyrics go live.
 - Game: set a long random `GAME_SEED_SECRET`; issue a signed round-start token from the server so the speed bonus
   isn't based on the client's `msLeft`; check merch point unlocks on the server, not just on the device; add real (licensed) lyrics.
+- Guess the Song: set `PLAYER_TOKEN_SECRET`; install FFmpeg on the server; move `data/` (library, sessions, players) to
+  Postgres + object storage (S3) and the job queue to Redis/BullMQ before running more than one server; only upload songs
+  you hold the rights to. See docs/games.md → "Before launch".
 - Confirm with GP how to check a number is really on their network (prefix check alone isn't proof, because of number porting).

@@ -1,0 +1,15 @@
+import { ownSession, startQuestion } from '@/lib/games/guess/engine';
+import { handle, readJson } from '@/lib/games/http';
+import { requirePlayer } from '@/lib/player-auth';
+import { limit } from '@/lib/rate-limit';
+
+// POST { questionId } (player token) → { remainingMs }. Sent when the clip starts playing: the answer clock runs from here.
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const who = requirePlayer(req);
+  if ('error' in who) return who.error;
+  const limited = limit(req, 'guess-play', who.player.gp, 120, 60_000);
+  if (limited) return limited;
+  const { id } = await params;
+  const body = await readJson(req);
+  return handle(() => startQuestion(ownSession(who.player, id), body.questionId));
+}

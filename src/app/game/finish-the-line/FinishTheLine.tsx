@@ -305,7 +305,7 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
           <button className="btn btn-sun" onClick={startRound} style={{ minHeight: 56, fontSize: 18, paddingInline: 32 }}>
             {resumed ? 'Carry on' : 'Start the challenge'}
           </button>
-          <Link className="btn btn-ghost-light" href="/game/leaderboard">See the leaderboard</Link>
+          <Link className="btn btn-ghost-light" href="/game/finish-the-line/leaderboard">See the leaderboard</Link>
         </div>
       </div>
     );
@@ -434,7 +434,7 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
           <h2 id="board-title" className="display" style={{ fontSize: 28 }}>Today&apos;s top 20</h2>
           <span style={{ fontSize: 14, color: 'var(--muted-2)' }}>
             {board && `${board.players} ${board.players === 1 ? 'player' : 'players'} · `}
-            <Link href="/game/leaderboard" style={{ fontWeight: 700, color: 'var(--ink)' }}>Full leaderboard and all-time</Link>
+            <Link href="/game/finish-the-line/leaderboard" style={{ fontWeight: 700, color: 'var(--ink)' }}>Full leaderboard and all-time</Link>
           </span>
         </div>
         {!board ? (

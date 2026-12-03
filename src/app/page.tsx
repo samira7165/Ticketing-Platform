@@ -145,7 +145,7 @@ export default function Home() {
       <section className="wrap teasers" style={{ paddingTop: 96, paddingBottom: 96 }}>
         <Teaser i={0} href="/merch" bg="var(--gp)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Digital merch" title="Wallpapers, stickers, ringtones and AR frames." cta="Browse the drop →" />
         <Teaser i={1} href="/lyrics" bg="var(--indigo)" fg="var(--paper)" eyebrowColor="var(--sun)" eyebrow="Lyrics" title="Learn the words before the crowd does." cta="Open the songbook →" />
-        <Teaser i={2} href="/game" bg="var(--ink)" fg="var(--paper)" eyebrowColor="var(--go)" eyebrow="Daily game" title="Finish the line. Five songs, ten seconds each." cta="Play today's round →" />
+        <Teaser i={2} href="/game" bg="var(--ink)" fg="var(--paper)" eyebrowColor="var(--go)" eyebrow="Music games" title="Guess the song. Finish the line. Top the board." cta="Play now →" />
         <Teaser i={3} href="/requests" bg="var(--sun)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Song requests" title="Tell the bands what you want to hear." cta="Request a song →" />
       </section>
 
