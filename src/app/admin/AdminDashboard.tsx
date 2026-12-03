@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import type { AdminDay, DayMode, Pass, PublicRequest } from '@/lib/store';
 import { ContentEditor } from './ContentEditor';
 import { MusicLibrary } from './MusicLibrary';
-import { GameManagement } from './GameManagement';
+import { GameManagement, GuessLeaderboard, Sessions } from './GameManagement';
+import { adminSections, type AdminSection } from './sections';
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE || '';
 const REFRESH_MS = 15_000;
@@ -26,7 +27,7 @@ const MODES: { mode: DayMode; label: string; hint: string }[] = [
   { mode: 'closed', label: 'Closed', hint: 'Stop registrations' },
 ];
 
-export function AdminDashboard() {
+export function AdminDashboard({ view }: { view: AdminSection }) {
   const router = useRouter();
   const [days, setDays] = useState<AdminDay[] | null>(null);
   const [passes, setPasses] = useState<Pass[]>([]);
@@ -35,7 +36,7 @@ export function AdminDashboard() {
   const [filterDay, setFilterDay] = useState<number | 'all'>('all');
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
-  const [view, setView] = useState<'registrations' | 'content' | 'music' | 'games'>('registrations');
+  const showRegistrations = view === 'overview' || view === 'participants';
 
   const call = useCallback(async <T,>(path: string, body?: unknown): Promise<T> => {
     const res = await fetch(`${BASE}/api/admin${path}`, {
@@ -66,11 +67,11 @@ export function AdminDashboard() {
   }, [call]);
 
   useEffect(() => {
-    if (view !== 'registrations') return;
+    if (!showRegistrations) return;
     load();
     const t = setInterval(load, REFRESH_MS);
     return () => clearInterval(t);
-  }, [load, view]);
+  }, [load, showRegistrations]);
 
   async function updateDay(id: number, change: { mode?: DayMode; capacity?: number | null }) {
     const r = await call<{ days: AdminDay[] }>('/days', { id, ...change });
@@ -101,37 +102,33 @@ export function AdminDashboard() {
 
   return (
     <div style={{ display: 'grid', gap: 32 }}>
-      <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
+      <header className="admin-page-header">
         <div>
-          <p className="eyebrow" style={{ color: 'var(--muted-2)' }}>Admin</p>
-          <h1 className="display" style={{ fontSize: 44, marginTop: 8 }}>{{ content: 'Site content', music: 'Music library', games: 'Games', registrations: 'Registration dashboard' }[view]}</h1>
-          {view === 'registrations' && <p style={{ margin: '10px 0 0', color: 'var(--muted)' }}>
+          <h1>{adminSections[view].title}</h1>
+          {showRegistrations && <p style={{ margin: '10px 0 0', color: 'var(--muted)' }}>
             {days ? <><strong>{totalTaken.toLocaleString()}</strong> of {totalCap.toLocaleString()} passes issued across {days.length} nights</> : 'Loading…'}
             {updatedAt > 0 && <span style={{ color: 'var(--muted-2)' }}> · updated {new Date(updatedAt).toLocaleTimeString('en-GB')}</span>}
           </p>}
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          {view === 'registrations' && <button className="btn btn-ghost" onClick={load} style={{ minHeight: 44 }}>Refresh</button>}
+          {showRegistrations && <button className="btn btn-ghost" onClick={load} style={{ minHeight: 44 }}>Refresh</button>}
           <button className="btn btn-ghost" onClick={logout} style={{ minHeight: 44 }}>Log out</button>
         </div>
       </header>
 
-      <div role="tablist" aria-label="Admin sections" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, background: 'var(--sand)', padding: 4, borderRadius: 24, justifySelf: 'start' }}>
-        {([['registrations', 'Registrations'], ['content', 'Site content'], ['music', 'Game music'], ['games', 'Game settings']] as const).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)}
-            style={{ border: 0, borderRadius: 999, minHeight: 44, padding: '0 18px', fontWeight: 700, fontSize: 15, background: view === id ? 'var(--ink)' : 'transparent', color: view === id ? 'var(--paper)' : 'var(--ink)' }}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {view === 'content' ? <ContentEditor call={call} /> : view === 'music' ? <MusicLibrary /> : view === 'games' ? <GameManagement /> : <>
-      {error && <p className="error" role="alert">{error}</p>}
-
+      {view === 'content' && <ContentEditor call={call} />}
+      {view === 'music' && <MusicLibrary />}
+      {view === 'games' && <GameManagement />}
+      {view === 'leaderboards' && <><GuessLeaderboard /><GameLeaderboard call={call} /></>}
+      {showRegistrations && error && <p className="error" role="alert">{error}</p>}
+      {view === 'overview' && <>
       <div className="grid-auto">
         {days?.map((d) => <DayCard key={d.id} day={d} onUpdate={(c) => updateDay(d.id, c)} />)}
       </div>
+      <SongRequests call={call} />
+      </>}
 
+      {view === 'participants' && <>
       <section className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ padding: '20px 20px 16px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid var(--ink)' }}>
           <h2 className="display" style={{ fontSize: 26 }}>Verified registrations</h2>
@@ -177,7 +174,7 @@ export function AdminDashboard() {
               ))}
             </tbody>
           </table>
-          {filtered.length === 0 && (
+          {days && filtered.length === 0 && (
             <p style={{ padding: 32, margin: 0, textAlign: 'center', color: 'var(--muted)' }}>
               {passes.length === 0 ? 'No one has registered yet.' : 'No registrations match.'}
             </p>
@@ -192,8 +189,7 @@ export function AdminDashboard() {
         )}
       </section>
 
-      <SongRequests call={call} />
-      <GameLeaderboard call={call} />
+      <Sessions />
       </>}
     </div>
   );
@@ -322,7 +318,7 @@ function GameLeaderboard({ call }: { call: <T>(path: string, body?: unknown) => 
     <section className="card" style={{ padding: 0, overflow: 'hidden' }}>
       <div style={{ padding: '20px 20px 16px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid var(--ink)' }}>
         <div>
-          <h2 className="display" style={{ fontSize: 26 }}>Game leaderboard</h2>
+          <h2 className="display" style={{ fontSize: 26 }}>Finish the Line</h2>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>Finish the Line scores with full numbers, for contacting winners. The public board hides the numbers.</p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>

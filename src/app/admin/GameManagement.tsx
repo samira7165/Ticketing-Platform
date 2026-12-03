@@ -41,15 +41,27 @@ export function GameManagement() {
         <Readiness data={data} />
       </details>
       <details className="card">
-        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Analytics, leaderboard and player sessions</summary>
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Game analytics</summary>
         <div style={{ display: 'grid', gap: 24, marginTop: 16 }}>
           <Analytics />
-          <AdminBoard defaultDifficulty={data.config.defaultDifficulty} difficulties={DIFFS.filter((d) => data.config.difficulties[d].enabled)} />
-          <Sessions />
         </div>
       </details>
     </div>
   );
+}
+
+export function GuessLeaderboard() {
+  const [config, setConfig] = useState<GuessConfig | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    adminApi<ConfigRes>('/games/guess-the-song')
+      .then(({ config }) => setConfig(config))
+      .catch((err: Error) => setError(err.message));
+  }, []);
+
+  if (error) return <p className="error" role="alert">{error}</p>;
+  if (!config) return <p role="status">Loading Guess the Song leaderboard…</p>;
+  return <AdminBoard defaultDifficulty={config.defaultDifficulty} difficulties={DIFFS.filter((d) => config.difficulties[d].enabled)} />;
 }
 
 // ───────── readiness / configuration warnings ─────────
@@ -367,7 +379,7 @@ function AdminBoard({ defaultDifficulty, difficulties }: { defaultDifficulty: Di
     <section className="card" style={{ overflow: 'hidden' }}>
       <div style={head}>
         <div>
-          <h2 className="display" style={{ fontSize: 26 }}>Leaderboard</h2>
+          <h2 className="display" style={{ fontSize: 26 }}>Guess the Song</h2>
           <p style={{ ...hint, marginTop: 4 }}>Best game per player, with full numbers for contacting winners.</p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -403,7 +415,7 @@ function AdminBoard({ defaultDifficulty, difficulties }: { defaultDifficulty: Di
 
 type SessionRow = { id: string; gp: string; name: string; difficulty: Difficulty; night: number | null; date: string; status: string; invalid: { reason: string } | null; score: number; correct: number; questions: number; accuracy: number | null; avgResponseMs: number | null; voids: number; suspicious: boolean; createdAt: number };
 
-function Sessions() {
+export function Sessions() {
   const [date, setDate] = useState('');
   const [status, setStatus] = useState('');
   const [suspicious, setSuspicious] = useState(false);
@@ -429,7 +441,7 @@ function Sessions() {
     <section className="card" style={{ overflow: 'hidden' }}>
       <div style={head}>
         <div>
-          <h2 className="display" style={{ fontSize: 26 }}>Player participation</h2>
+          <h2 className="display" style={{ fontSize: 26 }}>Guess the Song sessions</h2>
           <p style={{ ...hint, marginTop: 4 }}>Every game started. &quot;Check&quot; marks right answers faster than 0.4 s. Invalidated games leave all leaderboards.</p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
