@@ -22,6 +22,7 @@ export function GET(req: Request) {
       label: `Night ${d.id}`,
       headliner: getContent().nights.find((n) => n.id === d.id)?.headliner ?? '',
       ready: Object.fromEntries(modes.map((m) => [m, ready[`${m}:${d.id}`]?.ok ?? false])),
+      unavailableReasons: Object.fromEntries(modes.map((m) => [m, ready[`${m}:${d.id}`]?.reason ?? ''])),
     }));
     return {
       game: {
@@ -33,7 +34,7 @@ export function GET(req: Request) {
         questions: cfg.questionsPerSession,
         scoring: cfg.scoring,
         defaultDifficulty: cfg.defaultDifficulty,
-        difficulties: modes.map((m) => ({ id: m, ...cfg.difficulties[m], maxScore: maxSessionScore(cfg, m), ready: ready[`${m}:all`]?.ok ?? false })),
+        difficulties: modes.map((m) => ({ id: m, ...cfg.difficulties[m], maxScore: maxSessionScore(cfg, m), ready: ready[`${m}:all`]?.ok ?? false, unavailableReason: ready[`${m}:all`]?.reason ?? '' })),
         nights,
         passRequired: cfg.passRequired,
         leaderboardEnabled: cfg.leaderboardEnabled,

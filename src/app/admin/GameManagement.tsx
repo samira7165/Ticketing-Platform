@@ -35,11 +35,19 @@ export function GameManagement() {
   if (!data) return error ? <p className="error" role="alert">{error}</p> : <p style={{ color: 'var(--muted)' }}>Loading game settings…</p>;
   return (
     <div style={{ display: 'grid', gap: 24 }}>
-      <Readiness data={data} />
       <Settings data={data} onSaved={setData} reload={load} />
-      <Analytics />
-      <AdminBoard defaultDifficulty={data.config.defaultDifficulty} difficulties={DIFFS.filter((d) => data.config.difficulties[d].enabled)} />
-      <Sessions />
+      <details className="card">
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Availability by difficulty and night</summary>
+        <Readiness data={data} />
+      </details>
+      <details className="card">
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Analytics, leaderboard and player sessions</summary>
+        <div style={{ display: 'grid', gap: 24, marginTop: 16 }}>
+          <Analytics />
+          <AdminBoard defaultDifficulty={data.config.defaultDifficulty} difficulties={DIFFS.filter((d) => data.config.difficulties[d].enabled)} />
+          <Sessions />
+        </div>
+      </details>
     </div>
   );
 }
@@ -56,7 +64,7 @@ function Readiness({ data }: { data: ConfigRes }) {
       <div style={head}>
         <div>
           <h2 className="display" style={{ fontSize: 26 }}>Guess the Song status</h2>
-          <p style={{ ...hint, marginTop: 4 }}>{data.schedule.open ? 'Open to players.' : data.schedule.message}</p>
+          {!data.schedule.open && <p style={{ ...hint, marginTop: 4 }}>{data.schedule.message}</p>}
         </div>
         <span style={{ background: data.schedule.open && !problems.length ? 'var(--go)' : 'var(--sun)', border: '2px solid var(--ink)', borderRadius: 999, padding: '4px 12px', fontSize: 13, fontWeight: 700 }}>
           {!data.schedule.open ? 'Closed' : problems.length ? 'Needs songs' : 'Live'}
@@ -98,6 +106,9 @@ function Settings({ data, onSaved, reload }: { data: ConfigRes; onSaved: (d: Con
   const [busy, setBusy] = useState(false);
   useEffect(() => setC(data.config), [data.config]);
   const dirty = JSON.stringify(c) !== JSON.stringify(data.config);
+  const modes = DIFFS.filter((d) => data.config.difficulties[d].enabled);
+  const readyModes = modes.filter((d) => data.readiness[`${d}:all`]?.ok);
+  const blockedModes = modes.filter((d) => !data.readiness[`${d}:all`]?.ok);
   const setDiff = (d: Difficulty, k: 'enabled' | 'clipSeconds' | 'answerSeconds', v: boolean | number) => setC({ ...c, difficulties: { ...c.difficulties, [d]: { ...c.difficulties[d], [k]: v } } });
   const maxScore = c.questionsPerSession * (c.scoring.basePoints + Math.floor(c.difficulties[c.defaultDifficulty].answerSeconds * c.scoring.bonusPerSecond));
 
@@ -134,75 +145,88 @@ function Settings({ data, onSaved, reload }: { data: ConfigRes; onSaved: (d: Con
   return (
     <section className="card" style={{ overflow: 'hidden' }}>
       <div style={head}>
-        <h2 className="display" style={{ fontSize: 26 }}>Game settings</h2>
+        <h2 className="display" style={{ fontSize: 26 }}>Guess the Song</h2>
         {dirty && <span style={{ fontSize: 13, fontWeight: 700, color: '#8A4B00' }}>Unsaved changes</span>}
       </div>
       <form onSubmit={save} style={{ padding: 20, display: 'grid', gap: 20 }}>
+        <div role="status" style={{ padding: 14, borderRadius: 12, background: data.schedule.open && readyModes.length ? 'var(--paper)' : '#FFF1C2' }}>
+          <strong>{!data.schedule.open ? 'Closed' : readyModes.length ? `Playable · ${readyModes.map((d) => LABEL[d]).join(', ')}` : 'Players can’t start yet'}</strong>
+          {!data.schedule.open && <p style={hint}>{data.schedule.message}</p>}
+          {blockedModes.map((d) => <p key={d} style={hint}>{LABEL[d]} · {data.readiness[`${d}:all`]?.reason}</p>)}
+          {!!blockedModes.length && <p style={hint}>Use fewer questions or enable more songs in Game music.</p>}
+        </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
           {check('Game switched on', c.enabled, (v) => setC({ ...c, enabled: v }))}
-          {check('Concert pass required to play', c.passRequired, (v) => setC({ ...c, passRequired: v }))}
-          {check('Leaderboard on', c.leaderboardEnabled, (v) => setC({ ...c, leaderboardEnabled: v }))}
+          <label className="field">Questions per game<input className="input" type="number" required min={1} max={20} value={c.questionsPerSession} onChange={(e) => setC({ ...c, questionsPerSession: num(e.target.value) })} style={{ height: 44, width: 150 }} /></label>
         </div>
 
-        <div className="grid-auto" style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-          <label className="field">Title<input className="input" value={c.title} onChange={(e) => setC({ ...c, title: e.target.value })} maxLength={60} style={{ height: 44 }} /></label>
-          <label className="field">Description<input className="input" value={c.description} onChange={(e) => setC({ ...c, description: e.target.value })} maxLength={200} style={{ height: 44 }} /></label>
-        </div>
+        <details>
+          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Advanced settings</summary>
+              <div style={{ display: 'grid', gap: 20, marginTop: 16 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20 }}>
+              {check('Concert pass required to play', c.passRequired, (v) => setC({ ...c, passRequired: v }))}
+              {check('Leaderboard on', c.leaderboardEnabled, (v) => setC({ ...c, leaderboardEnabled: v }))}
+            </div>
+            <div className="grid-auto" style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+              <label className="field">Title<input className="input" value={c.title} onChange={(e) => setC({ ...c, title: e.target.value })} maxLength={60} style={{ height: 44 }} /></label>
+              <label className="field">Description<input className="input" value={c.description} onChange={(e) => setC({ ...c, description: e.target.value })} maxLength={200} style={{ height: 44 }} /></label>
+            </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-          {data.config.thumbnailUrl ? <img src={data.config.thumbnailUrl} alt="Game thumbnail" width={160} height={80} style={{ objectFit: 'cover', borderRadius: 12, border: '2px solid var(--ink)' }} /> : <span style={hint}>Using the built-in illustration.</span>}
-          <label className="btn btn-ghost" style={{ minHeight: 40, fontSize: 14, cursor: 'pointer' }}>
-            {data.config.thumbnailUrl ? 'Replace thumbnail' : 'Upload thumbnail'}
-            <input type="file" accept=".jpg,.jpeg,.png,.webp" hidden onChange={(e) => { thumb(e.target.files?.[0]); e.target.value = ''; }} />
-          </label>
-          {data.config.thumbnailUrl && <button type="button" className="btn btn-ghost" onClick={() => thumb(undefined, true)} style={{ minHeight: 40, fontSize: 14 }}>Remove</button>}
-          <span style={hint}>Wide image, about 2:1. JPG, PNG or WebP under 3 MB.</span>
-        </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+              {data.config.thumbnailUrl ? <img src={data.config.thumbnailUrl} alt="Game thumbnail" width={160} height={80} style={{ objectFit: 'cover', borderRadius: 12, border: '2px solid var(--ink)' }} /> : <span style={hint}>Using the built-in illustration.</span>}
+              <label className="btn btn-ghost" style={{ minHeight: 40, fontSize: 14, cursor: 'pointer' }}>
+                {data.config.thumbnailUrl ? 'Replace thumbnail' : 'Upload thumbnail'}
+                <input type="file" accept=".jpg,.jpeg,.png,.webp" hidden onChange={(e) => { thumb(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+              {data.config.thumbnailUrl && <button type="button" className="btn btn-ghost" onClick={() => thumb(undefined, true)} style={{ minHeight: 40, fontSize: 14 }}>Remove</button>}
+              <span style={hint}>Wide image, about 2:1. JPG, PNG or WebP under 3 MB.</span>
+            </div>
 
-        <fieldset style={{ border: '2px solid var(--sand)', borderRadius: 16, padding: 16, margin: 0, display: 'grid', gap: 12 }}>
-          <legend style={{ fontWeight: 800, padding: '0 6px' }}>Difficulty levels</legend>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ borderCollapse: 'collapse', fontSize: 14 }}>
-              <thead><tr style={{ textAlign: 'left' }}><th style={td}>Level</th><th style={td}>On</th><th style={td}>Default</th><th style={td}>Clip length (s)</th><th style={td}>Answer time (s)</th></tr></thead>
-              <tbody>
-                {DIFFS.map((d) => (
-                  <tr key={d} style={{ borderTop: '1px solid var(--sand)' }}>
-                    <td style={{ ...td, fontWeight: 700 }}>{LABEL[d]}</td>
-                    <td style={td}><input type="checkbox" aria-label={`${LABEL[d]} on`} checked={c.difficulties[d].enabled || c.defaultDifficulty === d} disabled={c.defaultDifficulty === d} onChange={(e) => setDiff(d, 'enabled', e.target.checked)} /></td>
-                    <td style={td}><input type="radio" name="default-difficulty" aria-label={`${LABEL[d]} is the default`} checked={c.defaultDifficulty === d} onChange={() => setC({ ...c, defaultDifficulty: d, difficulties: { ...c.difficulties, [d]: { ...c.difficulties[d], enabled: true } } })} /></td>
-                    <td style={td}><input className="input" type="number" min={1} max={30} step={0.5} value={c.difficulties[d].clipSeconds} onChange={(e) => setDiff(d, 'clipSeconds', num(e.target.value))} style={{ height: 40, width: 90 }} aria-label={`${LABEL[d]} clip length`} /></td>
-                    <td style={td}><input className="input" type="number" min={2} max={60} step={1} value={c.difficulties[d].answerSeconds} onChange={(e) => setDiff(d, 'answerSeconds', num(e.target.value))} style={{ height: 40, width: 90 }} aria-label={`${LABEL[d]} answer time`} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <fieldset style={{ border: '2px solid var(--sand)', borderRadius: 16, padding: 16, margin: 0, display: 'grid', gap: 12 }}>
+              <legend style={{ fontWeight: 800, padding: '0 6px' }}>Difficulty levels</legend>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ borderCollapse: 'collapse', fontSize: 14 }}>
+                  <thead><tr style={{ textAlign: 'left' }}><th style={td}>Level</th><th style={td}>On</th><th style={td}>Default</th><th style={td}>Clip length (s)</th><th style={td}>Answer time (s)</th></tr></thead>
+                  <tbody>
+                    {DIFFS.map((d) => (
+                      <tr key={d} style={{ borderTop: '1px solid var(--sand)' }}>
+                        <td style={{ ...td, fontWeight: 700 }}>{LABEL[d]}</td>
+                        <td style={td}><input type="checkbox" aria-label={`${LABEL[d]} on`} checked={c.difficulties[d].enabled || c.defaultDifficulty === d} disabled={c.defaultDifficulty === d} onChange={(e) => setDiff(d, 'enabled', e.target.checked)} /></td>
+                        <td style={td}><input type="radio" name="default-difficulty" aria-label={`${LABEL[d]} is the default`} checked={c.defaultDifficulty === d} onChange={() => setC({ ...c, defaultDifficulty: d, difficulties: { ...c.difficulties, [d]: { ...c.difficulties[d], enabled: true } } })} /></td>
+                        <td style={td}><input className="input" type="number" min={1} max={30} step={0.5} value={c.difficulties[d].clipSeconds} onChange={(e) => setDiff(d, 'clipSeconds', num(e.target.value))} style={{ height: 40, width: 90 }} aria-label={`${LABEL[d]} clip length`} /></td>
+                        <td style={td}><input className="input" type="number" min={2} max={60} step={1} value={c.difficulties[d].answerSeconds} onChange={(e) => setDiff(d, 'answerSeconds', num(e.target.value))} style={{ height: 40, width: 90 }} aria-label={`${LABEL[d]} answer time`} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p style={hint}>Each level has its own leaderboard so scores stay fair. Easy prefers songs marked popular and wrong answers by other artists; Medium uses similar genres; Hard uses the same artist or genre. New clip lengths are cut for approved clips automatically.</p>
+            </fieldset>
+
+            <div className="grid-auto" style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
+              <label className="field">Points for a right answer<input className="input" type="number" min={0} value={c.scoring.basePoints} onChange={(e) => setC({ ...c, scoring: { ...c.scoring, basePoints: num(e.target.value) } })} style={{ height: 44 }} /></label>
+              <label className="field">Speed bonus per second left<input className="input" type="number" min={0} value={c.scoring.bonusPerSecond} onChange={(e) => setC({ ...c, scoring: { ...c.scoring, bonusPerSecond: num(e.target.value) } })} style={{ height: 44 }} /></label>
+              <label className="field">Games per player per day <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(0 = no limit)</span><input className="input" type="number" min={0} max={100} value={c.dailyAttemptLimit} onChange={(e) => setC({ ...c, dailyAttemptLimit: num(e.target.value) })} style={{ height: 44 }} /></label>
+            </div>
+            <p style={hint}>Max per game on {LABEL[c.defaultDifficulty]}: {maxScore.toLocaleString()} points ({c.questionsPerSession} × ({c.scoring.basePoints} + {c.difficulties[c.defaultDifficulty].answerSeconds}s × {c.scoring.bonusPerSecond})).</p>
+
+            <div className="grid-auto" style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+              <label className="field">Opens <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(empty = now)</span><input className="input" type="datetime-local" value={toLocalInput(c.startsAt)} onChange={(e) => setC({ ...c, startsAt: fromLocalInput(e.target.value) })} style={{ height: 44 }} /></label>
+              <label className="field">Closes <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(empty = never)</span><input className="input" type="datetime-local" value={toLocalInput(c.endsAt)} onChange={(e) => setC({ ...c, endsAt: fromLocalInput(e.target.value) })} style={{ height: 44 }} /></label>
+              <label className="field">Overall leaderboard resets
+                <select className="input" value={c.leaderboardReset} onChange={(e) => setC({ ...c, leaderboardReset: e.target.value as GuessConfig['leaderboardReset'] })} style={{ height: 44 }}>
+                  <option value="never">Never</option><option value="weekly">Every week (Saturday)</option><option value="monthly">Every month</option>
+                </select>
+              </label>
+              <label className="field">Leaderboard needs at least <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>answered questions</span><input className="input" type="number" min={0} max={20} value={c.leaderboardMinAnswered} onChange={(e) => setC({ ...c, leaderboardMinAnswered: num(e.target.value) })} style={{ height: 44 }} /></label>
+            </div>
+
+            <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+              <legend style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>Songs from concert nights <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(none ticked = the whole library)</span></legend>
+              {NIGHTS.map((n) => check(`Night ${n}`, c.nights.includes(n), (v) => setC({ ...c, nights: v ? [...c.nights, n].sort() : c.nights.filter((x) => x !== n) })))}
+            </fieldset>
           </div>
-          <p style={hint}>Each level has its own leaderboard so scores stay fair. Easy prefers songs marked popular and wrong answers by other artists; Medium uses similar genres; Hard uses the same artist or genre. New clip lengths are cut for approved clips automatically.</p>
-        </fieldset>
-
-        <div className="grid-auto" style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
-          <label className="field">Questions per game<input className="input" type="number" min={1} max={20} value={c.questionsPerSession} onChange={(e) => setC({ ...c, questionsPerSession: num(e.target.value) })} style={{ height: 44 }} /></label>
-          <label className="field">Points for a right answer<input className="input" type="number" min={0} value={c.scoring.basePoints} onChange={(e) => setC({ ...c, scoring: { ...c.scoring, basePoints: num(e.target.value) } })} style={{ height: 44 }} /></label>
-          <label className="field">Speed bonus per second left<input className="input" type="number" min={0} value={c.scoring.bonusPerSecond} onChange={(e) => setC({ ...c, scoring: { ...c.scoring, bonusPerSecond: num(e.target.value) } })} style={{ height: 44 }} /></label>
-          <label className="field">Games per player per day <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(0 = no limit)</span><input className="input" type="number" min={0} max={100} value={c.dailyAttemptLimit} onChange={(e) => setC({ ...c, dailyAttemptLimit: num(e.target.value) })} style={{ height: 44 }} /></label>
-        </div>
-        <p style={hint}>Max per game on {LABEL[c.defaultDifficulty]}: {maxScore.toLocaleString()} points ({c.questionsPerSession} × ({c.scoring.basePoints} + {c.difficulties[c.defaultDifficulty].answerSeconds}s × {c.scoring.bonusPerSecond})).</p>
-
-        <div className="grid-auto" style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-          <label className="field">Opens <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(empty = now)</span><input className="input" type="datetime-local" value={toLocalInput(c.startsAt)} onChange={(e) => setC({ ...c, startsAt: fromLocalInput(e.target.value) })} style={{ height: 44 }} /></label>
-          <label className="field">Closes <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(empty = never)</span><input className="input" type="datetime-local" value={toLocalInput(c.endsAt)} onChange={(e) => setC({ ...c, endsAt: fromLocalInput(e.target.value) })} style={{ height: 44 }} /></label>
-          <label className="field">Overall leaderboard resets
-            <select className="input" value={c.leaderboardReset} onChange={(e) => setC({ ...c, leaderboardReset: e.target.value as GuessConfig['leaderboardReset'] })} style={{ height: 44 }}>
-              <option value="never">Never</option><option value="weekly">Every week (Saturday)</option><option value="monthly">Every month</option>
-            </select>
-          </label>
-          <label className="field">Leaderboard needs at least <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>answered questions</span><input className="input" type="number" min={0} max={20} value={c.leaderboardMinAnswered} onChange={(e) => setC({ ...c, leaderboardMinAnswered: num(e.target.value) })} style={{ height: 44 }} /></label>
-        </div>
-
-        <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
-          <legend style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>Songs from concert nights <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(none ticked = the whole library)</span></legend>
-          {NIGHTS.map((n) => check(`Night ${n}`, c.nights.includes(n), (v) => setC({ ...c, nights: v ? [...c.nights, n].sort() : c.nights.filter((x) => x !== n) })))}
-        </fieldset>
+        </details>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
           <button className="btn btn-sun" type="submit" disabled={busy || !dirty} style={{ minHeight: 48 }}>{busy ? 'Saving…' : 'Save settings'}</button>

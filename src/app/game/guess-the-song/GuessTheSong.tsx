@@ -14,8 +14,8 @@ type Info = {
     schedule: { open: boolean; message: string };
     questions: number; scoring: { basePoints: number; bonusPerSecond: number };
     defaultDifficulty: Difficulty;
-    difficulties: { id: Difficulty; clipSeconds: number; answerSeconds: number; maxScore: number; ready: boolean }[];
-    nights: { id: number; label: string; headliner: string; ready: Record<string, boolean> }[];
+    difficulties: { id: Difficulty; clipSeconds: number; answerSeconds: number; maxScore: number; ready: boolean; unavailableReason?: string }[];
+    nights: { id: number; label: string; headliner: string; ready: Record<string, boolean>; unavailableReasons?: Record<string, string> }[];
     passRequired: boolean; leaderboardEnabled: boolean; dailyAttemptLimit: number;
   };
   player: null | { name: string; gp: string; hasPass: boolean; stats: Record<string, { personalBest: number; gamesPlayed: number; attemptsToday: number; dailyLimit: number }> };
@@ -394,7 +394,9 @@ export function GuessTheSong() {
 
   if (phase === 'landing') {
     const stats = info.player?.stats[difficulty];
-    const nightReady = night === null ? mode?.ready : g.nights.find((n) => n.id === night)?.ready[difficulty];
+    const selectedNight = g.nights.find((n) => n.id === night);
+    const nightReady = night === null ? mode?.ready : selectedNight?.ready[difficulty];
+    const unavailableReason = night === null ? mode?.unavailableReason : selectedNight?.unavailableReasons?.[difficulty];
     const limitHit = !!stats && stats.dailyLimit > 0 && stats.attemptsToday >= stats.dailyLimit;
     const canPlay = g.schedule.open && !!mode && !!nightReady && !limitHit;
     return (
@@ -445,7 +447,10 @@ export function GuessTheSong() {
           )}
 
           {!g.schedule.open ? <p className="gts-note" role="status">{g.schedule.message}</p>
-            : !nightReady ? <p className="gts-note" role="status">This game is warming up. New songs are being added, check back soon.</p>
+            : !nightReady ? <div className="gts-note">
+              <span role="status">{unavailableReason || 'This song selection is unavailable right now.'}</span>{' '}
+              <button className="gts-link" onClick={loadInfo}>Check again</button>
+            </div>
             : limitHit ? <p className="gts-note" role="status">You&apos;ve played all {stats!.dailyLimit} games for today. Come back tomorrow, or check where you stand on the leaderboard.</p>
             : null}
           {notice && <p className="gts-note" role="status">{notice}</p>}
