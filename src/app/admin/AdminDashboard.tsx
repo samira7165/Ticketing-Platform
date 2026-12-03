@@ -66,10 +66,11 @@ export function AdminDashboard() {
   }, [call]);
 
   useEffect(() => {
+    if (view !== 'registrations') return;
     load();
     const t = setInterval(load, REFRESH_MS);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, view]);
 
   async function updateDay(id: number, change: { mode?: DayMode; capacity?: number | null }) {
     const r = await call<{ days: AdminDay[] }>('/days', { id, ...change });
@@ -104,19 +105,19 @@ export function AdminDashboard() {
         <div>
           <p className="eyebrow" style={{ color: 'var(--muted-2)' }}>Admin</p>
           <h1 className="display" style={{ fontSize: 44, marginTop: 8 }}>{{ content: 'Site content', music: 'Music library', games: 'Games', registrations: 'Registration dashboard' }[view]}</h1>
-          <p style={{ margin: '10px 0 0', color: 'var(--muted)' }}>
+          {view === 'registrations' && <p style={{ margin: '10px 0 0', color: 'var(--muted)' }}>
             {days ? <><strong>{totalTaken.toLocaleString()}</strong> of {totalCap.toLocaleString()} passes issued across {days.length} nights</> : 'Loading…'}
             {updatedAt > 0 && <span style={{ color: 'var(--muted-2)' }}> · updated {new Date(updatedAt).toLocaleTimeString('en-GB')}</span>}
-          </p>
+          </p>}
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-ghost" onClick={load} style={{ minHeight: 44 }}>Refresh</button>
+          {view === 'registrations' && <button className="btn btn-ghost" onClick={load} style={{ minHeight: 44 }}>Refresh</button>}
           <button className="btn btn-ghost" onClick={logout} style={{ minHeight: 44 }}>Log out</button>
         </div>
       </header>
 
       <div role="tablist" aria-label="Admin sections" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, background: 'var(--sand)', padding: 4, borderRadius: 24, justifySelf: 'start' }}>
-        {([['registrations', 'Registrations'], ['content', 'Content: line-up, songs, lyrics'], ['music', 'Music library'], ['games', 'Games']] as const).map(([id, label]) => (
+        {([['registrations', 'Registrations'], ['content', 'Site content'], ['music', 'Game music'], ['games', 'Game settings']] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)}
             style={{ border: 0, borderRadius: 999, minHeight: 44, padding: '0 18px', fontWeight: 700, fontSize: 15, background: view === id ? 'var(--ink)' : 'transparent', color: view === id ? 'var(--paper)' : 'var(--ink)' }}>
             {label}

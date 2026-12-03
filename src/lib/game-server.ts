@@ -104,7 +104,12 @@ function day(date: string): Day {
   const { songs, updatedAt } = getContent();
   const hit = days.get(date);
   if (hit && (hit.contentVersion === updatedAt || playersOn(date) > 0)) return hit;
-  if (days.size > 60) days.clear();
+  if (days.size > 60) {
+    const playedDates = new Set([...db.gamePlays.values()].map((play) => play.date));
+    for (const cachedDate of days.keys()) {
+      if (!playedDates.has(cachedDate)) days.delete(cachedDate);
+    }
+  }
   // `id` changes whenever the rounds are rebuilt, so browsers know to drop answers saved for older rounds.
   const fresh: Day = { id: `${updatedAt.toString(36)}-${Date.now().toString(36)}`, contentVersion: updatedAt, rounds: generate(songs, date) };
   days.set(date, fresh);

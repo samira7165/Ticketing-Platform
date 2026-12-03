@@ -19,6 +19,18 @@ const Chip = ({ bg, children }: { bg: string; children: React.ReactNode }) => (
   <span style={{ display: 'inline-block', background: bg, border: '2px solid var(--ink)', borderRadius: 999, padding: '2px 10px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{children}</span>
 );
 
+function songState(song: AdminSong) {
+  if (song.status === 'failed') return { label: 'Processing failed', bg: STATUS.failed.bg };
+  if (song.status === 'processing') return { label: 'Processing audio', bg: STATUS.processing.bg };
+  if (Object.values(song.eligibleFor).some(Boolean)) return { label: 'Available in games', bg: STATUS.approved.bg };
+  if (!song.rightsConfirmed) return { label: 'Confirm usage rights', bg: STATUS.ready.bg };
+  if (song.games.length === 0) return { label: 'Choose a game', bg: STATUS.ready.bg };
+  if (song.clips.some((clip) => clip.status === 'approved')) return { label: 'Ready to enable', bg: STATUS.ready.bg };
+  if (song.clips.some((clip) => clip.status === 'ready')) return { label: 'Review clip', bg: STATUS.ready.bg };
+  if (song.clips.some((clip) => clip.status === 'processing')) return { label: 'Generating clip', bg: STATUS.processing.bg };
+  return { label: 'Add or repair a clip', bg: STATUS.ready.bg };
+}
+
 /** Admin → Music library: upload songs once, cut and approve gameplay clips, reuse them in every music game. */
 export function MusicLibrary() {
   const [data, setData] = useState<ListRes | null>(null);
@@ -27,8 +39,9 @@ export function MusicLibrary() {
   const [genre, setGenre] = useState('');
   const [night, setNight] = useState('');
   const [status, setStatus] = useState('');
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<AdminSong | null>(null);
   const [showUpload, setShowUpload] = useState(false);
+  const editor = useRef<HTMLDivElement>(null);
 
   const query = useMemo(() => new URLSearchParams({ q, genre, night, status }).toString(), [q, genre, night, status]);
   const load = useCallback(async () => {
@@ -47,8 +60,18 @@ export function MusicLibrary() {
     return () => clearInterval(t);
   }, [load, busy]);
 
-  const song = data?.songs.find((s) => s.id === selected) ?? null;
-  const replace = (s: AdminSong) => setData((d) => (d ? { ...d, songs: d.songs.map((x) => (x.id === s.id ? s : x)) } : d));
+  const song = data?.songs.find((s) => s.id === selected?.id) ?? selected;
+  const openSongId = song?.id;
+  useEffect(() => {
+    if (openSongId) {
+      editor.current?.focus({ preventScroll: true });
+      editor.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [openSongId]);
+  const replace = (s: AdminSong) => {
+    setSelected((current) => current?.id === s.id ? s : current);
+    setData((d) => (d ? { ...d, songs: d.songs.map((x) => (x.id === s.id ? s : x)) } : d));
+  };
 
   return (
     <div style={{ display: 'grid', gap: 24 }}>
@@ -63,14 +86,22 @@ export function MusicLibrary() {
           <div>
             <h2 className="display" style={{ fontSize: 26 }}>Songs</h2>
             <p style={{ ...hint, marginTop: 4 }}>
-              One upload works for every music game. {data ? `${data.total} in the library.` : ''}
+              Upload a song, review its clip, then enable it for games. {data ? `${data.total} songs in the library.` : ''}
               {busy && <strong style={{ color: '#1B6FD1' }}> Processing in the background…</strong>}
             </p>
           </div>
           <button className="btn btn-sun" onClick={() => setShowUpload((v) => !v)} style={{ minHeight: 44 }}>{showUpload ? 'Close upload' : 'Upload a song'}</button>
         </div>
 
-        {showUpload && data && <UploadForm maxMb={data.maxUploadMb} onDone={(s) => { setShowUpload(false); setSelected(s.id); load(); }} />}
+        {showUpload && data && <UploadForm maxMb={data.maxUploadMb} onDone={(s) => {
+          setShowUpload(false);
+          setSelected(s);
+          setQ('');
+          setGenre('');
+          setNight('');
+          setStatus('');
+          setData((current) => current && { ...current, total: current.total + 1, songs: [s, ...current.songs.filter((item) => item.id !== s.id)] });
+        }} />}
 
         <div style={{ padding: '14px 20px', display: 'flex', flexWrap: 'wrap', gap: 10, borderBottom: '1px solid var(--sand)' }}>
           <input className="input" type="search" placeholder="Search title, artist, album" aria-label="Search songs" value={q} onChange={(e) => setQ(e.target.value)} style={{ height: 44, width: 240 }} />
@@ -93,33 +124,30 @@ export function MusicLibrary() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--paper)', textAlign: 'left' }}>
-                {['Song', 'Genre', 'Nights', 'Status', 'Clips', 'In games', ''].map((h) => <th key={h} style={{ padding: '12px 14px', fontWeight: 700, whiteSpace: 'nowrap' }}>{h}</th>)}
+                {['Song', 'Nights', 'Game availability', ''].map((h) => <th key={h} style={{ padding: '12px 14px', fontWeight: 700, whiteSpace: 'nowrap' }}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
               {data?.songs.map((s) => {
                 const approved = s.clips.filter((c) => c.status === 'approved').length;
                 const waiting = s.clips.filter((c) => c.status === 'ready').length;
-                const inGame = Object.values(s.eligibleFor).some(Boolean);
+                const state = songState(s);
                 return (
-                  <tr key={s.id} style={{ borderTop: '1px solid var(--sand)', background: s.id === selected ? 'rgba(25,170,248,.08)' : undefined }}>
+                  <tr key={s.id} style={{ borderTop: '1px solid var(--sand)', background: s.id === selected?.id ? 'rgba(25,170,248,.08)' : undefined }}>
                     <td style={{ padding: '10px 14px' }}>
                       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                         {s.artworkUrl ? <img src={s.artworkUrl} alt="" width={40} height={40} style={{ borderRadius: 8, objectFit: 'cover', border: '1px solid var(--sand)' }} /> : <span aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 8, background: 'var(--ink)', flex: '0 0 auto' }} />}
                         <span><strong>{s.title}</strong><br /><span style={{ color: 'var(--muted)' }}>{s.artist}{s.album ? ` · ${s.album}` : ''}</span></span>
                       </div>
                     </td>
-                    <td style={{ padding: '10px 14px' }}>{s.genre}{s.popular && <><br /><small style={{ color: '#1B6FD1', fontWeight: 700 }}>Popular</small></>}</td>
                     <td style={{ padding: '10px 14px' }}>{s.nights.length ? s.nights.map((n) => `N${n}`).join(', ') : 'Any'}</td>
                     <td style={{ padding: '10px 14px' }}>
-                      {s.status === 'processing' ? <Chip bg="var(--gp)">Processing</Chip> : s.status === 'failed' ? <Chip bg="#FF9C8F">Failed</Chip> : s.enabled ? <Chip bg="var(--go)">Enabled</Chip> : <Chip bg="var(--sand)">Disabled</Chip>}
-                      {!s.rightsConfirmed && <><br /><small style={{ color: '#b42318', fontWeight: 700 }}>Rights not confirmed</small></>}
+                      <Chip bg={state.bg}>{state.label}</Chip>
+                      {waiting > 0 && <div style={hint}>{waiting} to review{approved > 0 ? ` · ${approved} approved` : ''}</div>}
                     </td>
-                    <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>{approved} approved{waiting ? <><br /><small style={{ color: '#8A4B00', fontWeight: 700 }}>{waiting} to review</small></> : null}</td>
-                    <td style={{ padding: '10px 14px' }}>{inGame ? <Chip bg="var(--go)">Live</Chip> : <span style={{ color: 'var(--muted)' }}>Not yet</span>}</td>
                     <td style={{ padding: '10px 14px', textAlign: 'right' }}>
-                      <button className="btn btn-ghost" onClick={() => setSelected(s.id === selected ? null : s.id)} style={{ minHeight: 40, padding: '0 14px', fontSize: 13 }} aria-expanded={s.id === selected}>
-                        {s.id === selected ? 'Close' : 'Manage'}
+                      <button className="btn btn-ghost" onClick={() => setSelected(s.id === selected?.id ? null : s)} style={{ minHeight: 40, padding: '0 14px', fontSize: 13 }} aria-expanded={s.id === selected?.id}>
+                        {s.id === selected?.id ? 'Close' : 'Manage'}
                       </button>
                     </td>
                   </tr>
@@ -133,7 +161,9 @@ export function MusicLibrary() {
         </div>
       </section>
 
-      {song && <SongEditor key={song.id} song={song} renditions={data!.renditionSeconds} onChange={replace} onDeleted={() => { setSelected(null); load(); }} />}
+      {song && <div ref={editor} tabIndex={-1} style={{ scrollMarginTop: 90 }}>
+        <SongEditor key={song.id} song={song} renditions={data!.renditionSeconds} onChange={replace} onClose={() => setSelected(null)} onDeleted={() => { setSelected(null); load(); }} />
+      </div>}
     </div>
   );
 }
@@ -236,7 +266,7 @@ function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: (s: AdminSong) =
 
 // ───────── song editor ─────────
 
-function SongEditor({ song: s, renditions, onChange, onDeleted }: { song: AdminSong; renditions: number[]; onChange: (s: AdminSong) => void; onDeleted: () => void }) {
+function SongEditor({ song: s, renditions, onChange, onClose, onDeleted }: { song: AdminSong; renditions: number[]; onChange: (s: AdminSong) => void; onClose: () => void; onDeleted: () => void }) {
   const [form, setForm] = useState({ title: s.title, artist: s.artist, genre: s.genre, album: s.album, rightsNote: s.rightsNote });
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
@@ -245,6 +275,8 @@ function SongEditor({ song: s, renditions, onChange, onDeleted }: { song: AdminS
   const [pos, setPos] = useState(0);
   const player = useRef<HTMLAudioElement>(null);
   const duration = s.meta?.durationSec ?? 0;
+  const state = songState(s);
+  const canEnable = s.status === 'ready' && s.rightsConfirmed && s.games.length > 0 && s.clips.some((clip) => clip.status === 'approved');
 
   async function run(fn: () => Promise<{ song?: AdminSong }>, ok = '') {
     setError('');
@@ -281,17 +313,13 @@ function SongEditor({ song: s, renditions, onChange, onDeleted }: { song: AdminS
       <div style={head}>
         <div>
           <h2 className="display" style={{ fontSize: 26 }}>{s.title}</h2>
-          <p style={{ ...hint, marginTop: 4 }}>
-            {s.original.name} · {fmtBytes(s.original.size)}
-            {s.meta && <> · {fmtSec(s.meta.durationSec)} · {s.meta.codec.toUpperCase()} · {Math.round(s.meta.bitRate / 1000)} kbps · {s.meta.sampleRate / 1000} kHz · {s.meta.channels === 1 ? 'mono' : 'stereo'}</>}
-          </p>
+          <div style={{ marginTop: 6 }}><Chip bg={state.bg}>{state.label}</Chip></div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className={`btn ${s.enabled ? 'btn-ghost' : 'btn-sun'}`} disabled={s.status !== 'ready'} onClick={() => patch({ enabled: !s.enabled }, s.enabled ? 'Disabled. It no longer appears in games.' : 'Enabled.')} style={{ minHeight: 44 }}>
-            {s.enabled ? 'Disable' : 'Enable'}
+          <button className={`btn ${s.enabled ? 'btn-ghost' : 'btn-sun'}`} disabled={!s.enabled && !canEnable} onClick={() => patch({ enabled: !s.enabled }, s.enabled ? 'Song disabled.' : 'Song enabled for games.')} style={{ minHeight: 44 }}>
+            {s.enabled ? 'Disable song' : 'Enable for games'}
           </button>
-          <button className="btn btn-ghost" onClick={() => { if (confirm(`Delete "${s.title}" and all its clips? Games in progress just skip it.`)) run(async () => { await adminApi(`/music/${s.id}`, { method: 'DELETE' }); onDeleted(); return {}; }); }}
-            style={{ minHeight: 44, color: '#b42318', borderColor: '#b42318' }}>Delete</button>
+          <button className="btn btn-ghost" onClick={onClose} style={{ minHeight: 44 }}>Close editor</button>
         </div>
       </div>
 
@@ -303,61 +331,19 @@ function SongEditor({ song: s, renditions, onChange, onDeleted }: { song: AdminS
             <button className="btn btn-ghost" onClick={() => run(() => adminApi(`/music/${s.id}/retry`, { body: {} }), 'Trying again…')} style={{ minHeight: 40 }}>Try again</button>
           </div>
         )}
-        {!s.rightsConfirmed && <p className="gts-note" style={{ margin: 0 }}>Rights not confirmed: this song can&apos;t be enabled or played in games until you tick the rights box below.</p>}
-
-        {/* Metadata */}
-        <form onSubmit={(e) => { e.preventDefault(); patch(form); }} style={{ display: 'grid', gap: 12 }}>
-          <div className="grid-auto" style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
-            <label className="field">Title<input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} style={{ height: 44 }} /></label>
-            <label className="field">Artist or band<input className="input" value={form.artist} onChange={(e) => setForm({ ...form, artist: e.target.value })} style={{ height: 44 }} /></label>
-            <label className="field">Genre<select className="input" value={form.genre} onChange={(e) => setForm({ ...form, genre: e.target.value })} style={{ height: 44 }}>{GENRES.map((g) => <option key={g}>{g}</option>)}</select></label>
-            <label className="field">Album<input className="input" value={form.album} onChange={(e) => setForm({ ...form, album: e.target.value })} style={{ height: 44 }} /></label>
-          </div>
-          <label className="field">Rights note<input className="input" value={form.rightsNote} onChange={(e) => setForm({ ...form, rightsNote: e.target.value })} style={{ height: 44 }} /></label>
-          <button className="btn btn-sun" type="submit" disabled={!dirty} style={{ justifySelf: 'start', minHeight: 44 }}>Save details</button>
-        </form>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center' }}>
-          <span style={{ fontSize: 14, fontWeight: 600 }}>Nights:</span>
-          {NIGHTS.map((n) => <label key={n} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={s.nights.includes(n)} onChange={() => patch({ nights: toggle(s.nights, n) })} /> Night {n}</label>)}
-          <span style={{ fontSize: 14, fontWeight: 600, marginLeft: 8 }}>Games:</span>
-          {LIBRARY_GAMES.map((g) => <label key={g.id} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={s.games.includes(g.id)} onChange={() => patch({ games: toggle(s.games, g.id) })} /> {g.label}</label>)}
-          <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={s.popular} onChange={() => patch({ popular: !s.popular })} /> Popular</label>
-          <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontWeight: 700 }}><input type="checkbox" checked={s.rightsConfirmed} onChange={() => patch({ rightsConfirmed: !s.rightsConfirmed })} /> Usage rights confirmed</label>
-        </div>
-        {s.rightsConfirmedAt && <p style={hint}>Rights confirmed {new Date(s.rightsConfirmedAt).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })}.</p>}
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-          {s.artworkUrl ? <img src={s.artworkUrl} alt="Album artwork" width={72} height={72} style={{ borderRadius: 12, objectFit: 'cover', border: '2px solid var(--ink)' }} /> : <span style={hint}>No artwork</span>}
-          <label className="btn btn-ghost" style={{ minHeight: 40, fontSize: 14, cursor: 'pointer' }}>
-            {s.artworkUrl ? 'Replace artwork' : 'Upload artwork'}
-            <input type="file" accept=".jpg,.jpeg,.png,.webp" hidden onChange={(e) => { uploadArt(e.target.files?.[0]); e.target.value = ''; }} />
-          </label>
-          {s.artworkUrl && <button className="btn btn-ghost" onClick={() => run(() => adminApi(`/music/${s.id}/artwork`, { method: 'DELETE' }))} style={{ minHeight: 40, fontSize: 14 }}>Remove</button>}
-          <span style={hint}>Shown to admins only; it would give the answer away in the game.</span>
-        </div>
-
+        {!s.enabled && <p style={hint}>Confirm usage rights, select a game, and approve a clip to enable this song.</p>}
         {(msg || error) && <p role={error ? 'alert' : 'status'} className={error ? 'error' : undefined} style={error ? undefined : { margin: 0, fontWeight: 600, color: '#1F7A45' }}>{error || msg}</p>}
+
+        <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+          <legend style={{ fontWeight: 700, marginBottom: 8 }}>Game setup</legend>
+          {LIBRARY_GAMES.map((g) => <label key={g.id}><input type="checkbox" checked={s.games.includes(g.id)} onChange={() => patch({ games: toggle(s.games, g.id) })} /> {g.label}</label>)}
+          <label><input type="checkbox" checked={s.rightsConfirmed} onChange={() => patch({ rightsConfirmed: !s.rightsConfirmed })} /> Usage rights confirmed</label>
+        </fieldset>
 
         {/* Player, waveform and clip picker */}
         {s.status === 'ready' && s.meta && (
           <div style={{ display: 'grid', gap: 12, borderTop: '2px solid var(--sand)', paddingTop: 18 }}>
             <h3 className="display" style={{ fontSize: 22 }}>Gameplay clips</h3>
-            <p style={hint}>Click the waveform (or play and press &quot;Use current position&quot;) to choose where a clip starts. Each approved clip is cut at {renditions.map((r) => `${r}s`).join(', ')} for the different difficulty levels. Several clips per song keep repeat games fresh.</p>
-            <audio ref={player} controls preload="metadata" src={s.original.url} onTimeUpdate={(e) => setPos(e.currentTarget.currentTime)} style={{ width: '100%' }} />
-            <Waveform peaks={s.peaks ?? []} duration={duration} pos={pos} start={start} len={len} clips={s.clips.map((c) => ({ start: c.startSec, len: c.lengthSec, status: c.status }))} onPick={seek} />
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
-              <label className="field">Start (seconds)
-                <input className="input" type="number" min={0} max={Math.max(0, duration - len)} step={0.1} value={start} onChange={(e) => setStart(Number(e.target.value))} style={{ height: 44, width: 140 }} />
-              </label>
-              <label className="field">Length (seconds)
-                <input className="input" type="number" min={1} max={30} step={0.5} value={len} onChange={(e) => setLen(Number(e.target.value))} style={{ height: 44, width: 120 }} />
-              </label>
-              <button className="btn btn-ghost" type="button" onClick={() => seek(pos)} style={{ minHeight: 44 }}>Use current position ({fmtSec(pos)})</button>
-              <button className="btn btn-ghost" type="button" onClick={() => { if (player.current) { player.current.currentTime = start; player.current.play(); setTimeout(() => player.current?.pause(), len * 1000); } }} style={{ minHeight: 44 }}>Listen to this part</button>
-              <button className="btn btn-sun" type="button" onClick={() => run(() => adminApi(`/music/${s.id}/clips`, { body: { startSec: start, lengthSec: len } }), 'Generating the clip…')} style={{ minHeight: 44 }}>Add clip</button>
-            </div>
-
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }}>
               {s.clips.map((c, i) => (
                 <li key={c.id} style={{ display: 'grid', gap: 8, padding: 14, borderRadius: 14, border: '2px solid var(--ink)', background: c.status === 'approved' ? 'rgba(61,220,132,.12)' : '#fff' }}>
@@ -369,7 +355,7 @@ function SongEditor({ song: s, renditions, onChange, onDeleted }: { song: AdminS
                   {c.previewUrl && c.status !== 'processing' && <audio controls preload="none" src={c.previewUrl} style={{ width: '100%' }} />}
                   <p style={hint}>Game versions: {c.renditions.length ? c.renditions.map((r) => `${r}s`).join(', ') : 'none yet'}{renditions.some((r) => !c.renditions.includes(r)) && c.status !== 'processing' ? ' · missing lengths are being generated' : ''}</p>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {c.status === 'ready' && <button className="btn btn-sun" onClick={() => clipAction(c.id, { action: 'approve' }, 'Clip approved. It can now be played.')} style={{ minHeight: 40, fontSize: 14 }}>Approve</button>}
+                    {c.status === 'ready' && <button className="btn btn-sun" onClick={() => clipAction(c.id, { action: 'approve' }, 'Clip approved.')} style={{ minHeight: 40, fontSize: 14 }}>Approve clip</button>}
                     {c.status === 'approved' && <button className="btn btn-ghost" onClick={() => clipAction(c.id, { action: 'unapprove' }, 'Clip unapproved.')} style={{ minHeight: 40, fontSize: 14 }}>Unapprove</button>}
                     <button className="btn btn-ghost" disabled={c.status === 'processing'} onClick={() => clipAction(c.id, { action: 'regenerate', startSec: start, lengthSec: len }, 'Re-cutting with the new start and length…')} style={{ minHeight: 40, fontSize: 14 }}>Re-cut at {fmtSec(start)}</button>
                     <button className="btn btn-ghost" disabled={c.status === 'processing'} onClick={() => clipAction(c.id, { action: 'regenerate' }, 'Regenerating…')} style={{ minHeight: 40, fontSize: 14 }}>Regenerate</button>
@@ -378,8 +364,70 @@ function SongEditor({ song: s, renditions, onChange, onDeleted }: { song: AdminS
                 </li>
               ))}
             </ul>
+            <details>
+              <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Create or edit clips</summary>
+              <div style={{ display: 'grid', gap: 12, paddingTop: 12 }}>
+                <p style={hint}>Click the waveform (or play and press &quot;Use current position&quot;) to choose where a clip starts. Each approved clip is cut at {renditions.map((r) => `${r}s`).join(', ')} for the different difficulty levels. Several clips per song keep repeat games fresh.</p>
+                <audio ref={player} controls preload="metadata" src={s.original.url} onTimeUpdate={(e) => setPos(e.currentTarget.currentTime)} style={{ width: '100%' }} />
+                <Waveform peaks={s.peaks ?? []} duration={duration} pos={pos} start={start} len={len} clips={s.clips.map((c) => ({ start: c.startSec, len: c.lengthSec, status: c.status }))} onPick={seek} />
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+                  <label className="field">Start (seconds)
+                    <input className="input" type="number" min={0} max={Math.max(0, duration - len)} step={0.1} value={start} onChange={(e) => setStart(Number(e.target.value))} style={{ height: 44, width: 140 }} />
+                  </label>
+                  <label className="field">Length (seconds)
+                    <input className="input" type="number" min={1} max={30} step={0.5} value={len} onChange={(e) => setLen(Number(e.target.value))} style={{ height: 44, width: 120 }} />
+                  </label>
+                  <button className="btn btn-ghost" type="button" onClick={() => seek(pos)} style={{ minHeight: 44 }}>Use current position ({fmtSec(pos)})</button>
+                  <button className="btn btn-ghost" type="button" onClick={() => { if (player.current) { player.current.currentTime = start; player.current.play(); setTimeout(() => player.current?.pause(), len * 1000); } }} style={{ minHeight: 44 }}>Listen to this part</button>
+                  <button className="btn btn-sun" type="button" onClick={() => run(() => adminApi(`/music/${s.id}/clips`, { body: { startSec: start, lengthSec: len } }), 'Generating the clip…')} style={{ minHeight: 44 }}>Add clip</button>
+                </div>
+              </div>
+            </details>
           </div>
         )}
+        <details>
+          <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Song details and artwork</summary>
+          <div style={{ display: 'grid', gap: 16, paddingTop: 12 }}>
+            <p style={hint}>{s.original.name} · {fmtBytes(s.original.size)}{s.meta && ` · ${fmtSec(s.meta.durationSec)} · ${s.meta.codec.toUpperCase()}`}</p>
+            {/* Metadata */}
+            <form onSubmit={(e) => { e.preventDefault(); patch(form); }} style={{ display: 'grid', gap: 12 }}>
+              <div className="grid-auto" style={{ gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))' }}>
+                <label className="field">Title<input className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} style={{ height: 44 }} /></label>
+                <label className="field">Artist or band<input className="input" value={form.artist} onChange={(e) => setForm({ ...form, artist: e.target.value })} style={{ height: 44 }} /></label>
+                <label className="field">Genre<select className="input" value={form.genre} onChange={(e) => setForm({ ...form, genre: e.target.value })} style={{ height: 44 }}>{GENRES.map((g) => <option key={g}>{g}</option>)}</select></label>
+                <label className="field">Album<input className="input" value={form.album} onChange={(e) => setForm({ ...form, album: e.target.value })} style={{ height: 44 }} /></label>
+              </div>
+              <label className="field">Rights note<input className="input" value={form.rightsNote} onChange={(e) => setForm({ ...form, rightsNote: e.target.value })} style={{ height: 44 }} /></label>
+              <button className="btn btn-sun" type="submit" disabled={!dirty} style={{ justifySelf: 'start', minHeight: 44 }}>Save details</button>
+            </form>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center' }}>
+              <span style={{ fontSize: 14, fontWeight: 600 }}>Nights:</span>
+              {NIGHTS.map((n) => <label key={n} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={s.nights.includes(n)} onChange={() => patch({ nights: toggle(s.nights, n) })} /> Night {n}</label>)}
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={s.popular} onChange={() => patch({ popular: !s.popular })} /> Popular</label>
+            </div>
+            {s.rightsConfirmedAt && <p style={hint}>Rights confirmed {new Date(s.rightsConfirmedAt).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })}.</p>}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+              {s.artworkUrl ? <img src={s.artworkUrl} alt="Album artwork" width={72} height={72} style={{ borderRadius: 12, objectFit: 'cover', border: '2px solid var(--ink)' }} /> : <span style={hint}>No artwork</span>}
+              <label className="btn btn-ghost" style={{ minHeight: 40, fontSize: 14, cursor: 'pointer' }}>
+                {s.artworkUrl ? 'Replace artwork' : 'Upload artwork'}
+                <input type="file" accept=".jpg,.jpeg,.png,.webp" hidden onChange={(e) => { uploadArt(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+              {s.artworkUrl && <button className="btn btn-ghost" onClick={() => run(() => adminApi(`/music/${s.id}/artwork`, { method: 'DELETE' }))} style={{ minHeight: 40, fontSize: 14 }}>Remove</button>}
+              <span style={hint}>Shown to admins only; it would give the answer away in the game.</span>
+            </div>
+            <button className="btn btn-ghost" onClick={() => {
+              if (confirm(`Delete "${s.title}" and all its clips?`)) {
+                void run(async () => {
+                  await adminApi(`/music/${s.id}`, { method: 'DELETE' });
+                  onDeleted();
+                  return {};
+                });
+              }
+            }} style={{ justifySelf: 'start', minHeight: 44, color: '#b42318' }}>Delete song</button>
+          </div>
+        </details>
       </div>
     </section>
   );
