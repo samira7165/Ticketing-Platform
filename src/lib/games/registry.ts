@@ -7,7 +7,8 @@ export type GameEntry = {
   title: string;
   tagline: string;
   href: string;
-  leaderboardHref: string;
+  leaderboardHref?: string; // leave out for games without a leaderboard
+
   bg: string;
   fg: string;
   accent: string;
@@ -32,6 +33,14 @@ export const GAMES: GameEntry[] = [
     href: '/game/finish-the-line',
     leaderboardHref: '/game/finish-the-line/leaderboard',
     bg: 'var(--indigo)', fg: 'var(--paper)', accent: 'var(--go)', badge: 'Daily',
+    status: 'live',
+  },
+  {
+    id: 'sing-the-note',
+    title: 'Sing the Note',
+    tagline: 'Sa, Re, Ga, Ma… sing the note on each wall and your voice moves the ball through the gap.',
+    href: '/game/sing-the-note',
+    bg: 'var(--night)', fg: 'var(--paper)', accent: 'var(--sun)', badge: 'Voice',
     status: 'live',
   },
   {

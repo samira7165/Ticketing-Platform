@@ -16,4 +16,4 @@ export async function handle(fn: () => unknown | Promise<unknown>) {
   }
 }
 
-export const readJson = (req: Request) => req.json().catch(() => ({})) as Promise<Record<string, unknown>>;
+export { readBody as readJson } from '../body';

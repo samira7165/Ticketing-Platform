@@ -1,6 +1,7 @@
+import { readBody } from '@/lib/body';
 import { NextResponse, type NextRequest } from 'next/server';
 import { randomBytes } from 'node:crypto';
-import { db, publicRequest, requestBoard, songKey, type SongRequest } from '@/lib/store';
+import { db, publicRequest, requestBoard, saveDb, songKey, type SongRequest } from '@/lib/store';
 import { BOARD_SIZE, MAX_PER_NIGHT, MAX_SUGGESTIONS, bad, cleanText, firstName, parseNight, passFrom, votedBy } from '@/lib/requests';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,7 @@ export function GET(req: NextRequest) {
 
 // POST { passId, gp, night, title, artist? } → suggest a song. If it's already on the board, this counts as a vote.
 export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => ({}));
+  const body = await readBody(req);
   const who = passFrom(body);
   if ('error' in who) return who.error;
   const { pass } = who;
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
   const existing = [...db.requests.values()].find((r) => r.night === pass.day && r.key === key);
   if (existing) {
     existing.voters.add(pass.id);
+    saveDb();
     return NextResponse.json({ ok: true, merged: true, request: publicRequest(existing), mine: votedBy(pass.id, pass.day) });
   }
 
@@ -49,5 +51,6 @@ export async function POST(req: NextRequest) {
     hidden: false,
   };
   db.requests.set(request.id, request);
+  saveDb();
   return NextResponse.json({ ok: true, merged: false, request: publicRequest(request), mine: votedBy(pass.id, pass.day) });
 }

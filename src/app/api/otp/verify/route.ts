@@ -1,15 +1,19 @@
+import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { DAYS } from '@/lib/event';
-import { db, dayStatus, type Pass } from '@/lib/store';
+import { db, dayStatus, saveDb, type Pass } from '@/lib/store';
+import { limit } from '@/lib/rate-limit';
 import { normaliseBdNumber } from '@/lib/validate';
 
 const MAX_ATTEMPTS = 5;
 
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
+  const body = await readBody(req);
   const gp = normaliseBdNumber(String(body.gp ?? ''));
   const code = String(body.code ?? '').replace(/\D/g, '');
+  const limited = limit(req, 'reg-verify', gp || 'none', 10, 10 * 60_000);
+  if (limited) return limited;
 
   const entry = db.otps.get(gp);
   if (!entry) return bad('No code was requested for this number. Start again.');
@@ -51,6 +55,7 @@ export async function POST(req: Request) {
   };
   db.passes.set(key, pass);
   db.otps.delete(gp);
+  saveDb(true);
   return NextResponse.json({ ok: true, pass });
 }
 

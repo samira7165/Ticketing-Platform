@@ -23,7 +23,8 @@ const rank = (rows: Omit<BoardRow, 'rank'>[]): BoardRow[] =>
   rows.sort((a, b) => b.points - a.points || b.correct - a.correct || a.lastPlayed - b.lastPlayed).map((r, i) => ({ ...r, rank: i + 1 }));
 
 export function dayBoard(date: string): BoardRow[] {
-  return rank([...db.gamePlays.values()].filter((p) => p.date === date).map((p) => ({
+  // A play exists from the moment a round starts; only list players who have answered something.
+  return rank([...db.gamePlays.values()].filter((p) => p.date === date && p.answers.some(Boolean)).map((p) => ({
     gp: p.gp,
     name: nameFor(p.gp),
     points: p.points,

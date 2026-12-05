@@ -1,8 +1,8 @@
 // Finish the Line: builds each day's rounds from the songs in content.ts (editable at /admin) and keeps the answers on the server.
 // Only import this from API routes. The client gets rounds through GET /api/game/daily, without answers.
 import { getContent, type SongInfo } from './content';
-import { db } from './store';
-import { OPTIONS, ROUNDS, type PublicRound, type Script } from './game';
+import { db, saveDb } from './store';
+import { OPTIONS, ROUNDS, type DailyRound, type PublicRound, type Script } from './game';
 
 type Ending = Script;
 type RoundDef = PublicRound & { answer: number };
@@ -139,12 +139,17 @@ export function dayStatus(date: string) {
 
 /** Admin: throw away today's plays (and the points they earned) and rebuild the rounds from the current songs. */
 export function restartDay(date: string) {
+  const affected = new Set<string>();
   for (const [key, p] of db.gamePlays) {
     if (p.date !== date) continue;
     const player = db.gamePlayers.get(p.gp);
     if (player) player.totalPoints = Math.max(0, player.totalPoints - p.points);
     db.gamePlays.delete(key);
+    affected.add(p.gp);
   }
+  // Today's answers are gone, so streaks built (or broken) by them go back to what the earlier days left.
+  for (const gp of affected) recomputeStreak(gp);
+  saveDb(true);
   days.delete(date);
   return day(date);
 }
@@ -183,4 +188,26 @@ function generate(SONGS: SongInfo[], date: string): RoundDef[] {
 
 export function publicRounds(date: string): PublicRound[] {
   return dailyRounds(date).map(({ answer: _answer, ...r }) => r);
+}
+
+/**
+ * The day's rounds for the list on the page: the lyric and options only for rounds this GP number has already started.
+ * Sending every round up front would let a player look the answers up before starting the clock.
+ */
+export function dailyFor(date: string, gp: string | null): DailyRound[] {
+  const starts = gp ? db.gamePlays.get(`${date}:${gp}`)?.starts ?? [] : [];
+  return publicRounds(date).map((r, i) => (starts[i] ? r : { round: r.round, title: r.title, band: r.band, night: r.night }));
+}
+
+/** Streak = correct answers in a row up to the latest one, across every day this GP number played. */
+export function recomputeStreak(gp: string) {
+  const player = db.gamePlayers.get(gp);
+  if (!player) return;
+  const answers = [...db.gamePlays.values()]
+    .filter((p) => p.gp === gp)
+    .flatMap((p) => p.answers.filter((a): a is NonNullable<typeof a> => !!a))
+    .sort((a, b) => a.at - b.at);
+  let streak = 0;
+  for (const a of answers) streak = a.correct ? streak + 1 : 0;
+  player.streak = streak;
 }

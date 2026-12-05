@@ -59,7 +59,7 @@ Set `ADMIN_PASSWORD` in `.env.local` and open `/admin`. Per day you can:
 Content is saved to `data/content.json` (or `CONTENT_FILE`), so it survives restarts, and goes live immediately.
 If people have already played today's game, today's rounds stay frozen; lyric changes reach the game the next day.
 
-Admin settings live in the same in-memory store, so they reset on restart like the passes do.
+Admin settings are saved with the passes in `data/store.json`, so they survive a restart.
 Admin endpoints (all need the admin session cookie): `POST /api/admin/login {password}`, `POST /api/admin/logout`,
 `GET /api/admin/overview`, `POST /api/admin/days {id, mode?, capacity?}` (`capacity: null` resets), `GET /api/admin/passes.csv?day=`,
 `GET /api/admin/content` → `{ content: { event, nights, songs, updatedAt }, gameRounds }`,
@@ -69,8 +69,8 @@ Shapes: `event { name, venue, gatesOpen, hotline }`, `nights [{ id, date, headli
 
 ## API (the contract your NestJS backend should copy)
 
-The app ships with mock routes in `src/app/api` and an in-memory store (`src/lib/store.ts`),
-which resets when the server restarts. To move to NestJS, build the same endpoints there,
+The app ships with mock routes in `src/app/api` and a small store (`src/lib/store.ts`) saved to `data/store.json`
+(OTP codes stay in memory only). To move to NestJS, build the same endpoints there,
 then set `NEXT_PUBLIC_API_BASE=http://your-nest-server` and delete `src/app/api`.
 
 - `GET /api/days` → `{ days: [{ id, label, concertDate, opensAt, closesAt, capacity, status, taken, left }] }`
@@ -83,16 +83,21 @@ then set `NEXT_PUBLIC_API_BASE=http://your-nest-server` and delete `src/app/api`
 
 Each day (Asia/Dhaka date) everyone gets the same 5 rounds, built from `SONGS` in `event.ts` with a seed of
 `GAME_SEED_SECRET` + the date. A round is one lyric line with its last 2–4 words hidden and 4 endings to pick from.
-Score is worked out on the server: correct = 100 + `msLeft / 100` (remaining seconds × 10, max 200), wrong or timeout = 0.
+Score is worked out on the server: correct = 100 + remaining seconds × 10 (max 200), wrong or timeout = 0.
+The clock starts on the server when a round is shown (`/api/game/start`), so the browser can't claim extra time.
 Each GP number can answer each round of a day once. The streak (correct answers in a row) carries across days.
 
 - `GET /api/game/daily?date=YYYY-MM-DD` (date optional, default today; future dates rejected)
-  → `{ ok, date, roundMs, rounds: [{ round, title, band, night, prompt: {bn, ro}, hidden: {bn, ro}, options: [{bn, ro}] × 4 }] }`
+  → `{ ok, date, version, roundMs, rounds: [{ round, title, band, night }] }` (song names only: no lyrics or options)
+- `POST /api/game/daily` `{ passId, gp, date? }` → the same, plus `prompt`, `hidden` and `options` for rounds this GP number already started
+- `POST /api/game/start` `{ passId, gp, date, version, round }` → `{ ok, msLeft, round: { …, prompt: {bn, ro}, hidden: {bn, ro}, options: [{bn, ro}] × 4 } }`
+  - starts the round's clock once (a reload keeps the same clock); today only; 409 if `version` is out of date (reload the rounds)
   - never includes the answer index
-- `POST /api/game/answer` `{ passId, gp, date, round, choice, msLeft }`
+- `POST /api/game/answer` `{ passId, gp, date, version, round, choice, msLeft }`
   → `{ ok, correct, correctAnswer: { choice, bn, ro }, points, dayPoints, totalPoints, streak, answered, rounds, done }`
-  - `choice` is 0–3, or `null` when the timer ran out; `msLeft` is clamped to 0–10000
-  - checks: pass exists for that `passId` + `gp` (403), `date` is today (or yesterday for 10 min after the last answer, so a game that crosses midnight can finish) (410), round exists, **round not already answered (409)**
+  - `choice` is 0–3, or `null` when the timer ran out; the time left comes from the server's round start (+1.5 s for the network);
+    the browser's `msLeft` can only lower it; an answer after that counts as a timeout
+  - checks: pass exists for that `passId` + `gp` (403), round was started (409), `date` is today (or yesterday for 10 min after the round started, so a game that crosses midnight can finish) (410), round exists, **round not already answered (409)**
 - `GET /api/game/leaderboard?date=YYYY-MM-DD` (default today)
   → `{ ok, date, players, rows: [{ rank, gp: "+88 017•••••123", points, correct, answered }] }` (top 20; ties → more correct, then earlier)
 
@@ -150,12 +155,12 @@ Errors always come back as `{ ok: false, error: "message for the user" }`.
 ## Before launch
 
 - Real database (Postgres for passes, Redis for OTPs) with a unique index on `(gp, day)`.
-- Rate-limit OTP sends per IP and per number; add a CAPTCHA if bots show up.
+- OTP sends and checks are rate-limited per number and per IP (in memory, one server); add a CAPTCHA if bots show up.
+  Set `TRUST_PROXY_HOPS` to the number of proxies in front of the app (default 1) so the real client IP is used.
 - Real QR (sign the pass id so it can't be forged) and a gate scanner app that marks check-ins.
 - Content: `data/content.json` needs a writable disk. On serverless hosting (e.g. Vercel), move content to the
   NestJS backend/database first. Consider an approval step before lyrics go live.
-- Game: set a long random `GAME_SEED_SECRET`; issue a signed round-start token from the server so the speed bonus
-  isn't based on the client's `msLeft`; check merch point unlocks on the server, not just on the device; add real (licensed) lyrics.
+- Game: set a long random `GAME_SEED_SECRET`; check merch point unlocks on the server, not just on the device; add real (licensed) lyrics.
 - Guess the Song: set `PLAYER_TOKEN_SECRET`; install FFmpeg on the server; move `data/` (library, sessions, players) to
   Postgres + object storage (S3) and the job queue to Redis/BullMQ before running more than one server; only upload songs
   you hold the rights to. See docs/games.md → "Before launch".

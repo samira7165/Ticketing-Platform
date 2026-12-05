@@ -19,8 +19,16 @@ export function allow(key: string, limit: number, windowMs: number) {
   return true;
 }
 
-export const clientIp = (req: Request) =>
-  req.headers.get('x-forwarded-for')?.split(',')[0].trim() || req.headers.get('x-real-ip') || 'local';
+// The first X-Forwarded-For entry is whatever the browser sent, so anyone can fake it and dodge the IP limits.
+// Each proxy appends the address it saw, so the trustworthy entry is the one added by our own outermost proxy:
+// counting from the right, TRUST_PROXY_HOPS entries in (default 1: one proxy such as nginx or the host's load balancer).
+const hops = () => Math.max(1, Math.floor(Number(process.env.TRUST_PROXY_HOPS)) || 1);
+
+export function clientIp(req: Request) {
+  const list = (req.headers.get('x-forwarded-for') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (list.length) return list[Math.max(0, list.length - hops())];
+  return req.headers.get('x-real-ip') || 'local';
+}
 
 /** Returns a 429 response when over the limit, otherwise null. */
 export function limit(req: Request, scope: string, who: string, max: number, windowMs: number) {

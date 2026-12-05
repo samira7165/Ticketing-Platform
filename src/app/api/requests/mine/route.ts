@@ -1,10 +1,11 @@
+import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/store';
 import { MAX_SUGGESTIONS, passFrom, votedBy } from '@/lib/requests';
 
 // POST { passId, gp, night } → which songs this pass has +1'd, and how many new suggestions it has left.
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
+  const body = await readBody(req);
   const who = passFrom(body);
   if ('error' in who) return who.error;
   const { pass } = who;

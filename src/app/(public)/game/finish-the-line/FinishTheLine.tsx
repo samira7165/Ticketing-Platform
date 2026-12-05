@@ -7,7 +7,8 @@ import type { Pass } from '@/lib/store';
 import { maskNumber } from '@/lib/validate';
 import {
   readLocalGame, writeLocalGame,
-  type AnswerResponse, type DailyResponse, type LeaderboardResponse, type LocalResult, type PublicRound,
+  isFullRound,
+  type AnswerResponse, type DailyResponse, type LeaderboardResponse, type LocalResult, type PublicRound, type StartResponse,
 } from '@/lib/game';
 
 type Phase = 'loading' | 'nopass' | 'ready' | 'question' | 'reveal' | 'done' | 'played' | 'error';
@@ -36,6 +37,8 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
   const [error, setError] = useState('');
   const [board, setBoard] = useState<LeaderboardResponse | null>(null);
   const [shared, setShared] = useState('');
+  // Lyric and options of rounds started in this visit (the daily list only has them for rounds started before a reload).
+  const [started, setStarted] = useState<Record<number, PublicRound>>({});
 
   const deadline = useRef(0);
   const answering = useRef(false);
@@ -45,7 +48,8 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
 
   const pass = passes.find((p) => p.gp === gp) ?? null;
   const rounds = daily?.rounds ?? [];
-  const round: PublicRound | undefined = rounds[idx];
+  const fullRound = (i: number): PublicRound | undefined => started[i] ?? (isFullRound(rounds[i]) ? rounds[i] : undefined);
+  const round = fullRound(idx);
   const roundMs = daily?.roundMs ?? 10_000;
 
   // Passes saved on this device at registration (same as /merch and /requests). One entry per GP number.
@@ -60,17 +64,20 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
   }, []);
 
   const loadDaily = useCallback(async () => {
+    if (!pass) return;
     setError('');
     setPhase('loading');
+    setStarted({});
     try {
-      setDaily(await api<DailyResponse>('/game/daily'));
+      // Sent with the pass so rounds this GP number already started come back with their lyrics.
+      setDaily(await api<DailyResponse>('/game/daily', { passId: pass.id, gp: pass.gp }));
     } catch (e) {
       setError((e as Error).message);
       setPhase('error');
     }
-  }, []);
+  }, [pass]);
 
-  useEffect(() => { if (gp) loadDaily(); }, [gp, loadDaily]);
+  useEffect(() => { loadDaily(); }, [loadDaily]);
 
   // Pick up where this GP number left off today (after a reload), or show today's result if already played.
   useEffect(() => {
@@ -110,15 +117,38 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
     writeLocalGame(all);
   }
 
-  const startRound = useCallback(() => {
-    answering.current = false;
+  // The server starts the round's clock and only then sends its lyric and options. After a reload the same clock
+  // keeps running, so the time shown is whatever the server says is left.
+  const startRound = useCallback(async (i: number) => {
+    if (!pass || !daily) return;
+    answering.current = true; // nothing can be answered until the round is on screen
     setPicked(null);
     setLive('');
     setError('');
-    setSecs(Math.ceil(roundMs / 1000));
-    deadline.current = performance.now() + roundMs;
-    setPhase('question');
-  }, [roundMs]);
+    setBusy(true);
+    try {
+      const r = await api<StartResponse>('/game/start', { passId: pass.id, gp: pass.gp, date: daily.date, version: daily.version, round: i });
+      setStarted((s) => ({ ...s, [i]: r.round }));
+      setIdx(i);
+      setSecs(Math.ceil(r.msLeft / 1000));
+      deadline.current = performance.now() + r.msLeft;
+      answering.current = false;
+      setPhase('question');
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (/already answered/i.test(msg)) {
+        setError("This GP number has already played today's challenge. Come back tomorrow for a new one.");
+        setPhase('played');
+      } else if (/just updated|has ended/i.test(msg)) {
+        loadDaily();
+      } else {
+        setError(msg);
+        setPhase('ready');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }, [pass, daily, loadDaily]);
 
   const submit = useCallback(async (choice: number | null) => {
     if (answering.current || !pass || !daily) return;
@@ -128,7 +158,7 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
     setBusy(true);
     setPhase('reveal');
     try {
-      const r = await api<AnswerResponse>('/game/answer', { passId: pass.id, gp: pass.gp, date: daily.date, round: idx, choice, msLeft: choice === null ? 0 : msLeft });
+      const r = await api<AnswerResponse>('/game/answer', { passId: pass.id, gp: pass.gp, date: daily.date, version: daily.version, round: idx, choice, msLeft: choice === null ? 0 : msLeft });
       const res: LocalResult = { choice, correct: r.correct, points: r.points, answer: r.correctAnswer.choice };
       const next = results.map((x, i) => (i === idx ? res : x));
       setResults(next);
@@ -146,6 +176,8 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
         setLive('');
         setError("This GP number has already played today's challenge. Come back tomorrow for a new one.");
         setPhase('played');
+      } else if (/just updated/i.test(msg)) {
+        loadDaily(); // an admin restarted today's game: start again on the new rounds
       } else {
         setError(msg);
         answering.current = false;
@@ -153,7 +185,7 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
     } finally {
       setBusy(false);
     }
-  }, [pass, daily, idx, results, lang]);
+  }, [pass, daily, idx, results, lang, loadDaily]);
 
   // Timer: the bar is moved directly (no re-render per frame); the seconds label updates once a second.
   useEffect(() => {
@@ -199,8 +231,7 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
 
   function next() {
     if (idx + 1 < rounds.length) {
-      setIdx(idx + 1);
-      startRound();
+      startRound(idx + 1);
     } else {
       setPhase('done');
     }
@@ -302,11 +333,12 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
           </ul>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-          <button className="btn btn-sun" onClick={startRound} style={{ minHeight: 56, fontSize: 18, paddingInline: 32 }}>
-            {resumed ? 'Carry on' : 'Start the challenge'}
+          <button className="btn btn-sun" onClick={() => startRound(idx)} disabled={busy} style={{ minHeight: 56, fontSize: 18, paddingInline: 32 }}>
+            {busy ? 'Starting…' : resumed ? 'Carry on' : 'Start the challenge'}
           </button>
           <Link className="btn btn-ghost-light" href="/game/finish-the-line/leaderboard">See the leaderboard</Link>
         </div>
+        {error && <p className="error" role="alert" style={{ margin: 0, color: '#FF9C8F' }}>{error}</p>}
       </div>
     );
   }
@@ -399,9 +431,10 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
 
         {!played && (
           <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }} aria-label="Your answers">
-            {rounds.map((r, i) => {
+            {rounds.map((_, i) => {
               const res = results[i];
-              if (!res) return null;
+              const r = fullRound(i);
+              if (!res || !r) return null;
               return (
                 <li key={i} style={{ borderTop: '1px solid #2A2F38', paddingTop: 10 }}>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--muted-dark)' }}>{i + 1}. {r.title} · {r.band}</p>

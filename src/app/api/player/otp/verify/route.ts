@@ -1,3 +1,4 @@
+import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { issueToken } from '@/lib/player-auth';
@@ -9,7 +10,7 @@ const MAX_ATTEMPTS = 5;
 
 // POST { gp, code } → { token, gp, name }
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
+  const body = await readBody(req);
   const gp = normaliseBdNumber(String(body.gp ?? ''));
   const code = String(body.code ?? '').replace(/\D/g, '');
   const limited = limit(req, 'player-verify', gp || 'none', 10, 10 * 60_000);

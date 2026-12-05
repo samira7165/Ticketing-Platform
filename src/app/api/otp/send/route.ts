@@ -1,9 +1,11 @@
+import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { createHash, randomInt } from 'node:crypto';
 import { DAYS } from '@/lib/event';
 import { db, dayStatus } from '@/lib/store';
 import { isBdMobile, isGpNumber, normaliseBdNumber } from '@/lib/validate';
 import { sendOtpSms } from '@/lib/sms';
+import { limit } from '@/lib/rate-limit';
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 45 * 1000;
@@ -11,7 +13,7 @@ const RESEND_COOLDOWN_MS = 45 * 1000;
 const hashOtp = (gp: string, code: string) => createHash('sha256').update(`${gp}:${code}`).digest('hex');
 
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
+  const body = await readBody(req);
   const name = String(body.name ?? '').trim();
   const phone = normaliseBdNumber(String(body.phone ?? ''));
   const gp = normaliseBdNumber(String(body.gp ?? ''));
@@ -20,6 +22,9 @@ export async function POST(req: Request) {
   if (name.length < 2 || name.length > 80) return bad('Please enter your full name.');
   if (!isBdMobile(phone)) return bad('Enter a valid 11-digit contact number.');
   if (!isGpNumber(gp)) return bad('Enter an 11-digit Grameenphone number starting 017 or 013.');
+  // Same limits as the game sign-in code: 5 codes per number and 25 per IP address every 10 minutes.
+  const limited = limit(req, 'reg-otp', gp, 5, 10 * 60_000);
+  if (limited) return limited;
 
   const day = DAYS.find((d) => d.id === dayId);
   if (!day) return bad('Pick a night.');

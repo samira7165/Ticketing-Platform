@@ -1,7 +1,8 @@
+import { readBody } from '@/lib/body';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { DAYS } from '@/lib/event';
-import { adminDays, daySettings, db, type DayMode } from '@/lib/store';
+import { adminDays, daySettings, db, saveDb, type DayMode } from '@/lib/store';
 
 const MODES: DayMode[] = ['auto', 'open', 'closed'];
 const MAX_CAPACITY = 1_000_000;
@@ -12,15 +13,15 @@ export async function POST(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
 
-  const body = await req.json().catch(() => ({}));
+  const body = await readBody(req);
   const day = DAYS.find((d) => d.id === Number(body.id));
   if (!day) return bad('Unknown day.');
 
   const next = { ...daySettings(day.id) };
 
   if (body.mode !== undefined) {
-    if (!MODES.includes(body.mode)) return bad('Mode must be auto, open or closed.');
-    next.mode = body.mode;
+    if (!MODES.includes(body.mode as DayMode)) return bad('Mode must be auto, open or closed.');
+    next.mode = body.mode as DayMode;
   }
 
   if (body.capacity === null) {
@@ -32,6 +33,7 @@ export async function POST(req: NextRequest) {
   }
 
   db.settings.set(day.id, next);
+  saveDb();
   return NextResponse.json({ ok: true, days: adminDays() });
 }
 

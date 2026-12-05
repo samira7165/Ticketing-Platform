@@ -30,7 +30,7 @@ export default function GamesHub() {
               {g.status === 'live' ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
                   <Link className="btn btn-sun" href={g.href}>Play now</Link>
-                  <Link className="btn" href={g.leaderboardHref} style={{ border: `2px solid ${g.fg}`, color: g.fg }}>Leaderboard</Link>
+                  {g.leaderboardHref && <Link className="btn" href={g.leaderboardHref} style={{ border: `2px solid ${g.fg}`, color: g.fg }}>Leaderboard</Link>}
                 </div>
               ) : (
                 <p style={{ margin: '8px 0 0', fontWeight: 700 }}>Coming soon</p>

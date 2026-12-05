@@ -53,7 +53,8 @@ with a rendition at the difficulty's length, and (if the game or the player pick
 - **Idempotent answers**: re-sending an answer returns the stored result; questions must be answered in order; one game at a
   time per player (starting a new one closes the old one as abandoned).
 - **Audio failures**: if a clip doesn't start within 7 s or errors, the browser calls `/void`; the question is dropped without
-  penalty and a reserve song replaces it (max 2 per game).
+  penalty and a reserve song replaces it (max 2 per game). The server only accepts a void before the clip has started and
+  within the 8 s load window, and closes a question whose time ran out as a timeout first, so `/void` can't skip a song the player heard.
 - **Limits**: daily attempt limit per GP number (default 5), rate limits on sign-in, game start, play and audio endpoints,
   admin flag for right answers under 0.4 s, admin invalidation that removes a game from every board.
 - **What can't be prevented**: a phone with a song-recognition app held to the speaker. Short clips (2–5 s), the time limit and

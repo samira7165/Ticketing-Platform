@@ -9,6 +9,20 @@ export function MusicArt({ variant, accent = 'var(--sun)' }: { variant: string; 
       </svg>
     );
   }
+  if (variant === 'sing-the-note') {
+    // A ball rising through the gap in a wall, over the sargam ladder.
+    return (
+      <svg viewBox="0 0 320 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="presentation">
+        <rect width="320" height="160" fill="var(--night)" />
+        {[28, 52, 76, 100, 124].map((y) => <line key={y} x1="0" x2="320" y1={y} y2={y} stroke="var(--paper)" strokeOpacity=".12" />)}
+        <rect x="196" y="-10" width="40" height="66" rx="8" fill="var(--sand)" />
+        <rect x="196" y="96" width="40" height="80" rx="8" fill="var(--sand)" />
+        <text x="216" y="44" textAnchor="middle" fontFamily="var(--display)" fontWeight="800" fontSize="16" fill="var(--ink)">Ga</text>
+        {[0, 1, 2, 3].map((i) => <circle key={i} cx={70 + i * 22} cy={120 - i * 12} r={6 + i * 2} fill={accent} opacity={0.2 + i * 0.2} />)}
+        <circle cx="150" cy="76" r="15" fill={accent} stroke="var(--ink)" strokeWidth="2" />
+      </svg>
+    );
+  }
   if (variant === 'beat-tap') {
     return (
       <svg viewBox="0 0 320 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="presentation">

@@ -2,6 +2,7 @@
 // Swap this for your NestJS API + a real database (Postgres/Redis) before launch.
 import { DAYS, type DayConfig } from './event';
 import { nightFor } from './content';
+import { jsonDoc } from './jsondb';
 
 export type DayStatus = 'open' | 'upcoming' | 'closed';
 
@@ -48,6 +49,7 @@ export type GamePlay = {
   gp: string;
   date: string; // YYYY-MM-DD, Asia/Dhaka
   answers: (GameAnswer | undefined)[]; // by round index; set once, never overwritten
+  starts?: (number | undefined)[]; // by round index: when the server showed the round (the clock runs from here)
   points: number;
   correct: number;
   startedAt: number;
@@ -64,12 +66,43 @@ type Db = {
   gamePlayers: Map<string, GamePlayer>; // key: gp
 };
 
+// Everything except OTP codes (short-lived on purpose) is saved to data/store.json, so passes, settings,
+// song requests and game plays survive a server restart, like players and Guess the Song games already do.
+type SavedRequest = Omit<SongRequest, 'voters'> & { voters: string[] };
+type Saved = { passes: Pass[]; settings: [number, DaySettings][]; requests: SavedRequest[]; gamePlays: GamePlay[]; gamePlayers: GamePlayer[] };
+const saved = jsonDoc<Saved | null>('store', () => null);
+
+function hydrate(): Db {
+  const s = saved.data;
+  return {
+    otps: new Map(),
+    passes: new Map((s?.passes ?? []).map((p) => [`${p.gp}:${p.day}`, p])),
+    settings: new Map(s?.settings ?? []),
+    requests: new Map((s?.requests ?? []).map((r) => [r.id, { ...r, voters: new Set(r.voters) }])),
+    gamePlays: new Map((s?.gamePlays ?? []).map((p) => [`${p.date}:${p.gp}`, { ...p, answers: p.answers.map((a) => a ?? undefined), starts: (p.starts ?? []).map((t) => t ?? undefined) }])),
+    gamePlayers: new Map((s?.gamePlayers ?? []).map((p) => [p.gp, p])),
+  };
+}
+
 const g = globalThis as unknown as { __gpCholoDb?: Db };
-export const db: Db = g.__gpCholoDb ?? (g.__gpCholoDb = { otps: new Map(), passes: new Map(), settings: new Map(), requests: new Map(), gamePlays: new Map(), gamePlayers: new Map() });
+export const db: Db = g.__gpCholoDb ?? (g.__gpCholoDb = hydrate());
 db.settings ??= new Map(); // older in-memory db from before admin settings existed
 db.requests ??= new Map(); // older in-memory db from before song requests existed
 db.gamePlays ??= new Map(); // older in-memory db from before the game existed
 db.gamePlayers ??= new Map();
+
+/** Call after changing anything in `db` (except OTPs). `now` writes before returning: use it when losing the change would matter. */
+export function saveDb(now = false) {
+  saved.data = {
+    passes: [...db.passes.values()],
+    settings: [...db.settings.entries()],
+    requests: [...db.requests.values()].map((r) => ({ ...r, voters: [...r.voters] })),
+    gamePlays: [...db.gamePlays.values()],
+    gamePlayers: [...db.gamePlayers.values()],
+  };
+  if (now) saved.flush();
+  else saved.save();
+}
 
 /** Looks up a pass from what the browser kept after registering. Null if it doesn't match. */
 export function findPass(passId: string, gp: string, night: number): Pass | null {

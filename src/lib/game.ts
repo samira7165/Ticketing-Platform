@@ -24,18 +24,32 @@ export function isIsoDate(v: unknown): v is string {
 
 export type Script = { bn: string; ro: string };
 
-/** One round as the player sees it: no answer index. */
-export type PublicRound = {
+/** What everyone can see about a round before playing it: the song, not the lyric or the options. */
+export type RoundTeaser = {
   round: number;
   title: string;
   band: string;
   night: number;
+};
+
+/** One round as the player sees it once its clock has started: no answer index. */
+export type PublicRound = RoundTeaser & {
   prompt: Script; // the line with its ending removed
   hidden: { bn: number; ro: number }; // how many words are missing in each script
   options: Script[];
 };
 
-export type DailyResponse = { ok: true; date: string; version: string; roundMs: number; rounds: PublicRound[] };
+/** A round in the daily list: full only when this GP number has already started it (POST /api/game/daily). */
+export type DailyRound = RoundTeaser | PublicRound;
+export const isFullRound = (r: DailyRound | undefined): r is PublicRound => !!r && 'options' in r;
+
+export type DailyResponse = { ok: true; date: string; version: string; roundMs: number; rounds: DailyRound[] };
+
+/** Extra time allowed for the answer to travel back to the server. The server's clock decides the score. */
+export const NETWORK_TOLERANCE_MS = 1500;
+
+/** POST /api/game/start: the server starts this round's clock (once; a reload keeps the same clock). */
+export type StartResponse = { ok: true; msLeft: number; round: PublicRound };
 
 export type AnswerResponse = {
   ok: true;

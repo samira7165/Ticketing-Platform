@@ -1,3 +1,4 @@
+import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { issueToken } from '@/lib/player-auth';
 import { limit } from '@/lib/rate-limit';
@@ -6,7 +7,7 @@ import { normaliseBdNumber } from '@/lib/validate';
 
 // POST { passId, gp } → { token, gp, name }. Pass holders are already OTP-verified, so their pass signs them in.
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
+  const body = await readBody(req);
   const gp = normaliseBdNumber(String(body.gp ?? ''));
   const limited = limit(req, 'player-session', gp || 'none', 20, 60_000);
   if (limited) return limited;

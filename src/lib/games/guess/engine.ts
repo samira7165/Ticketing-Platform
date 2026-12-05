@@ -334,8 +334,15 @@ function answerResult(s: Session, q: QState) {
 /** The clip didn't load: drop the question without penalty and move to a reserve one. */
 export function voidQuestion(s: Session, qid: unknown, reason: unknown) {
   assertActive(s);
+  const now = Date.now();
+  expire(s, now); // a question whose time ran out is a timeout, not a failed clip
   const q = s.questions.find((x) => x.id === qid);
   if (!q || q.status !== 'issued') throw new GameError('That question is not open.', 409);
+  // Only a clip that never started can fail to load: once it played, or once the load window passed, the question stands.
+  // (Without this, a player could hear a clip, not know it, and "void" it for a free swap.)
+  if (q.startedAt || now > (q.issuedAt ?? now) + LOAD_GRACE_MS + NETWORK_TOLERANCE_MS) {
+    throw new GameError('That clip already started, so it counts. Answer it or let the timer run out.', 409);
+  }
   if (s.voids >= MAX_VOIDS) throw new GameError("We're having trouble playing audio. Check your connection and try again later.", 409, { tooManyFailures: true });
   q.status = 'voided';
   q.voidReason = String(reason ?? 'audio failed').slice(0, 80);
