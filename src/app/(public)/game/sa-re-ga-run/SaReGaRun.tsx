@@ -9,6 +9,8 @@ import styles from './run.module.css';
 const lanes = NOTES.slice(0, 4);
 const colors = ['#dcff79', '#72efd2', '#9ad0ff', '#ffc996'];
 const bestKey = 'gpc-sa-re-ga-run-best';
+const maxSaHz = 1000;
+const maxNoteHz = Math.ceil(maxSaHz * 2 ** (lanes[lanes.length - 1].semi / 12)) + 60;
 const gateTime = (cleared: number) => Math.max(1.65, 3.6 - cleared * 0.12);
 const trackRibs = Array.from({ length: 7 }, (_, index) => index);
 type Phase = 'idle' | 'permission' | 'calibrate' | 'ready' | 'running' | 'paused' | 'over';
@@ -19,7 +21,10 @@ type Mic = {
   samples: Float32Array<ArrayBuffer>;
   half: Float32Array<ArrayBuffer>;
 };
-const newRun = () => ({ score: 0, lives: 3, combo: 0, target: 0, lane: 0, position: 0, progress: 0, gates: 0, feedback: '' });
+const newRun = () => ({
+  score: 0, lives: 3, combo: 0, target: 0, lane: 0, position: 0, progress: 0,
+  gates: 0, feedback: '', outcome: null as 'clear' | 'miss' | null,
+});
 
 function sungLane(hz: number, sa: number) {
   return lanes.findIndex(({ semi }) => Math.abs(semitonesNear(hz, sa, semi) - semi) <= 0.48);
@@ -37,6 +42,7 @@ export function SaReGaRun() {
   const [view, setView] = useState(newRun);
   const run = useRef(newRun());
   const mic = useRef<Mic | null>(null);
+  const pendingContext = useRef<AudioContext | null>(null);
   const request = useRef(0);
   const voiceAt = useRef(-Infinity);
   const referenceTone = useRef<{ context: AudioContext; timer: ReturnType<typeof setTimeout> } | null>(null);
@@ -79,9 +85,19 @@ export function SaReGaRun() {
   function releaseMic() {
     request.current++;
     const audio = mic.current;
+    const pending = pendingContext.current;
     mic.current = null;
+    pendingContext.current = null;
     audio?.stream.getTracks().forEach((track) => track.stop());
     void audio?.context.close().catch(() => {});
+    void pending?.close().catch(() => {});
+  }
+
+  function resumeRun() {
+    voiceAt.current = -Infinity;
+    setDetected(-1);
+    void mic.current?.context.resume().catch(() => {});
+    setPhase('running');
   }
 
   useEffect(() => {
@@ -104,6 +120,7 @@ export function SaReGaRun() {
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('Open the game over HTTPS or localhost to use voice controls.');
       context = new AudioContext();
+      pendingContext.current = context;
       void context.resume().catch(() => {});
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } });
       if (request.current !== attempt) return;
@@ -111,6 +128,16 @@ export function SaReGaRun() {
       analyser.fftSize = 2048;
       context.createMediaStreamSource(stream).connect(analyser);
       mic.current = { context, stream, analyser, samples: new Float32Array(2048), half: new Float32Array(1024) };
+      pendingContext.current = null;
+      stream.getAudioTracks().forEach((track) => {
+        track.addEventListener('ended', () => {
+          if (request.current !== attempt) return;
+          releaseMic();
+          setDetected(-1);
+          setError('Microphone disconnected. Reconnect it to play with voice or choose practice.');
+          setPhase('idle');
+        }, { once: true });
+      });
       setMode('voice');
       setSa(0);
       setCalibration(0);
@@ -126,7 +153,10 @@ export function SaReGaRun() {
       }
     } finally {
       stream?.getTracks().forEach((track) => track.stop());
-      void context?.close().catch(() => {});
+      if (context && pendingContext.current === context) {
+        pendingContext.current = null;
+        void context.close().catch(() => {});
+      }
     }
   }
 
@@ -162,9 +192,10 @@ export function SaReGaRun() {
         const { analyser, samples, half, context } = audio;
         analyser.getFloatTimeDomainData(samples);
         const reading = rms(samples) >= 0.004
-          ? detectPitch(decimate(samples, half), context.sampleRate / 2)
+          ? detectPitch(decimate(samples, half), context.sampleRate / 2, { maxHz: maxNoteHz })
           : null;
-        const hz = reading && reading.clarity >= 0.75 && reading.hz >= 70 && reading.hz <= 1000 ? reading.hz : 0;
+        const ceiling = phase === 'calibrate' ? maxSaHz : maxNoteHz;
+        const hz = reading && reading.clarity >= 0.75 && reading.hz >= 70 && reading.hz <= ceiling ? reading.hz : 0;
         if (phase === 'calibrate') {
           if (!hz || (held.length && Math.abs(12 * Math.log2(hz / held[0])) > 0.8)) held.length = 0;
           if (hz) held.push(hz);
@@ -196,6 +227,7 @@ export function SaReGaRun() {
           const cleared = Math.abs(current.position - current.target) < 0.35
             && (mode === 'practice' || now - voiceAt.current <= 240);
           if (cleared) {
+            current.outcome = 'clear';
             current.score++;
             current.combo++;
             current.feedback = `Gate cleared. ${current.combo} in a row.`;
@@ -208,6 +240,7 @@ export function SaReGaRun() {
               } catch {}
             }
           } else {
+            current.outcome = 'miss';
             current.lives--;
             current.combo = 0;
             current.feedback = `Missed ${lanes[current.target].name}. ${current.lives} lives left.`;
@@ -240,7 +273,8 @@ export function SaReGaRun() {
     function onKey(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
       if (event.key === 'Escape' && (phase === 'running' || phase === 'paused')) {
-        setPhase(phase === 'running' ? 'paused' : 'running');
+        if (phase === 'running') setPhase('paused');
+        else resumeRun();
       }
       if (phase === 'running' && mode === 'practice' && /^[1-4]$/.test(event.key)) {
         run.current.lane = Number(event.key) - 1;
@@ -256,28 +290,55 @@ export function SaReGaRun() {
 
   const playing = phase === 'running' || phase === 'paused';
   const preview = !playing && phase !== 'over';
-  const target = preview ? 2 : view.target;
+  const target = preview ? (phase === 'ready' ? 0 : 2) : view.target;
   const depth = preview ? 0.48 : view.progress;
   const active = mode === 'voice' ? detected : view.lane;
   const canHearNotes = phase === 'idle' || phase === 'ready' || phase === 'over';
-  const ballPosition = preview ? 2 : view.position;
+  const ballPosition = preview ? (previewNote >= 0 ? previewNote : target) : view.position;
   const ballColor = colors[Math.round(ballPosition)];
 
   return (
     <section className={styles.page}>
       <div className={styles.shell}>
-        <Link href="/game" className={styles.back}>← Music games</Link>
         <header className={styles.heading}>
-          <h1>Sa Re Ga <em>Run</em></h1>
-          <p>Sing your way through the gates. Each note sends the ball into a different lane.</p>
+          <Link href="/game" className={styles.back}><span aria-hidden="true">‹</span> Music games</Link>
+          <h1>Sa Re Ga <em>Run<span>.</span></em></h1>
+          <p>Sing Sa, Re, Ga or Ma to steer the ball through the open lane.</p>
         </header>
+
+        <div className={styles.controls}>
+          {error && <p role="alert">{error}</p>}
+          {phase === 'idle' && (
+            <button className={styles.primary} onClick={() => void enableVoice()}>
+              <span className={styles.micIcon} aria-hidden="true" /> Play with voice
+            </button>
+          )}
+          {phase === 'permission' && <p role="status">Allow microphone access to continue.</p>}
+          {phase === 'calibrate' && (
+            <div className={styles.setup}>
+              <strong>Hold a comfortable “Saaa” for one second.</strong>
+              <progress aria-label="Sa calibration" max={1} value={calibration} />
+              <button className={styles.secondary} onClick={() => void mic.current?.context.resume().catch(() => {})}>Resume microphone</button>
+            </div>
+          )}
+          {phase === 'ready' && <><p>Your Sa is set to {Math.round(sa)} Hz.</p><button className={styles.primary} onClick={() => start()}>Start run</button></>}
+          {phase === 'over' && <><p role="status">Run complete. {view.score} {view.score === 1 ? 'gate' : 'gates'} cleared.</p><button className={styles.primary} onClick={() => start()}>Play again</button></>}
+          {phase === 'over' && mode === 'practice' && <button className={styles.secondary} onClick={() => void enableVoice()}>Play with voice</button>}
+          {!playing && !(phase === 'over' && mode === 'practice') && <button className={styles.secondary} onClick={() => start('practice')}>Practice mode</button>}
+          {playing && <button className={styles.secondary} onClick={() => { releaseMic(); setPhase('idle'); setView(newRun()); }}>End run</button>}
+        </div>
 
         <div className={styles.console}>
           <div className={styles.hud}>
             <div><span>Gates cleared</span><strong>{view.score}</strong></div>
             <div><span>Voice best</span><strong>{best}</strong></div>
-            <div><span>Lives</span><strong aria-label={`${view.lives} lives`} className={styles.lives}>{'●'.repeat(view.lives)}{'○'.repeat(3 - view.lives)}</strong></div>
-            {playing && <button className={styles.secondary} onClick={() => setPhase(phase === 'paused' ? 'running' : 'paused')}>{phase === 'paused' ? 'Resume' : 'Pause'}</button>}
+            <div>
+              <span>Lives</span>
+              <strong className={styles.lives} aria-label={`${view.lives} of 3 lives`}>
+                {lanes.slice(0, 3).map(({ id }, index) => <i key={id} data-remaining={index < view.lives} aria-hidden="true" />)}
+              </strong>
+            </div>
+            {playing && <button className={styles.secondary} onClick={() => phase === 'paused' ? resumeRun() : setPhase('paused')}>{phase === 'paused' ? 'Resume' : 'Pause'}</button>}
           </div>
 
           <div className={styles.arena} aria-hidden="true">
@@ -286,6 +347,9 @@ export function SaReGaRun() {
             <div className={styles.leftWall} />
             <div className={styles.rightWall} />
             <div className={styles.road} />
+            {view.outcome && (
+              <div key={view.gates + (phase === 'over' ? 1 : 0)} className={styles.impact} data-outcome={view.outcome} />
+            )}
             <div className={styles.openLane} style={{
               '--start': `${40 + target * 5}%`,
               '--end': `${-5.13 + target * 27.565}%`,
@@ -324,8 +388,10 @@ export function SaReGaRun() {
           </div>
 
           <div className={styles.readout}>
-            <strong aria-live="polite" style={{ color: playing ? colors[target] : undefined }}>{playing ? `${mode === 'voice' ? 'Sing' : 'Choose'} ${lanes[target].name}` : 'Four notes. Four lanes.'}</strong>
-            <span role="status">{playing ? view.feedback || (mode === 'voice' ? 'Hold the note as you pass the gate.' : 'Press 1–4 or tap a lane.') : ''}</span>
+            <strong aria-live="polite" style={{ color: playing ? colors[target] : undefined }}>
+              {playing ? `${mode === 'voice' ? 'Sing' : 'Choose'} ${lanes[target].name}` : phase === 'over' ? 'Run finished' : 'Ready when you are'}
+            </strong>
+            <span role="status">{playing ? view.feedback || (mode === 'voice' ? 'Hold the note through the gate.' : 'Press 1–4 or tap a key.') : phase === 'over' ? view.feedback : ''}</span>
           </div>
 
           <div className={styles.instrument}>
@@ -353,23 +419,6 @@ export function SaReGaRun() {
           </div>
         </div>
 
-        <div className={styles.controls}>
-          {error && <p role="alert">{error}</p>}
-          {phase === 'idle' && <button className={styles.primary} onClick={() => void enableVoice()}>Play with my voice</button>}
-          {phase === 'permission' && <p role="status">Allow microphone access to continue.</p>}
-          {phase === 'calibrate' && (
-            <div className={styles.setup}>
-              <strong>Hold a comfortable “Saaa” for one second.</strong>
-              <progress aria-label="Sa calibration" max={1} value={calibration} />
-              <button className={styles.secondary} onClick={() => void mic.current?.context.resume().catch(() => {})}>Resume microphone</button>
-            </div>
-          )}
-          {phase === 'ready' && <><p>Your Sa is set to {Math.round(sa)} Hz.</p><button className={styles.primary} onClick={() => start()}>Start run</button></>}
-          {phase === 'over' && <><p role="status">Run complete. {view.score} {view.score === 1 ? 'gate' : 'gates'} cleared.</p><button className={styles.primary} onClick={() => start()}>Play again</button></>}
-          {phase === 'over' && mode === 'practice' && <button className={styles.secondary} onClick={() => void enableVoice()}>Play with my voice</button>}
-          {!playing && !(phase === 'over' && mode === 'practice') && <button className={styles.secondary} onClick={() => start('practice')}>Practise without a mic</button>}
-          {playing && <button className={styles.secondary} onClick={() => { releaseMic(); setPhase('idle'); setView(newRun()); }}>End run</button>}
-        </div>
         <p className={styles.privacy}>Pitch is analysed on your device. Your voice is never recorded or uploaded.</p>
       </div>
     </section>

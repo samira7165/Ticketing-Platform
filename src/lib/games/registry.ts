@@ -36,14 +36,6 @@ export const GAMES: GameEntry[] = [
     status: 'live',
   },
   {
-    id: 'sing-the-note',
-    title: 'Sing the Note',
-    tagline: 'Sa, Re, Ga, Ma… sing the note on each wall and your voice moves the ball through the gap.',
-    href: '/game/sing-the-note',
-    bg: 'var(--night)', fg: 'var(--paper)', accent: 'var(--sun)', badge: 'Voice',
-    status: 'live',
-  },
-  {
     id: 'sa-re-ga-run',
     title: 'Sa Re Ga Run',
     tagline: 'Sing Sa, Re, Ga or Ma to steer a rolling ball through four lanes of obstacles.',
