@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { createHash, randomInt } from 'node:crypto';
@@ -11,7 +12,7 @@ import { isGpNumber, normaliseBdNumber } from '@/lib/validate';
 const OTP_TTL_MS = 5 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 45 * 1000;
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await readBody(req);
   const name = String(body.name ?? '').replace(/\s+/g, ' ').trim();
   const gp = normaliseBdNumber(String(body.gp ?? ''));
@@ -42,3 +43,5 @@ export async function POST(req: Request) {
 function bad(error: string, status = 400) {
   return NextResponse.json({ ok: false, error }, { status });
 }
+
+export const POST = databaseRoute(handlePOST, true);

@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { csvResponse } from '@/lib/csv';
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 // GET ?from=YYYY-MM-DD&to=YYYY-MM-DD&night=all|1|2|3 → metrics, daily trend and per-song answer rates.
 // &format=csv&section=daily|songs downloads that table.
-export function GET(req: NextRequest) {
+function handleGET(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const sp = req.nextUrl.searchParams;
@@ -29,3 +30,5 @@ export function GET(req: NextRequest) {
   }
   return handle(() => ({ from, to, night, ...data }));
 }
+
+export const GET = databaseRoute(handleGET, false);

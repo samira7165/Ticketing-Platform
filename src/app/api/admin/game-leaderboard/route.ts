@@ -2,12 +2,13 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { dhakaDate, isIsoDate } from '@/lib/game';
 import { allTimeBoard, dayBoard } from '@/lib/leaderboard';
+import { databaseRoute } from '@/lib/mysql';
 
 export const dynamic = 'force-dynamic';
 
 // GET ?scope=day&date=YYYY-MM-DD | ?scope=all → every player with full GP number and name (for contacting winners).
 // Add &format=csv to download it.
-export function GET(req: NextRequest) {
+function handleGET(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const sp = req.nextUrl.searchParams;
@@ -35,3 +36,5 @@ export function GET(req: NextRequest) {
     },
   });
 }
+
+export const GET = databaseRoute(handleGET, false);

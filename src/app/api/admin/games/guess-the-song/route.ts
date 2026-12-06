@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { getConfig, libraryReadiness, saveConfig, scheduleState } from '@/lib/games/guess/engine';
@@ -19,14 +20,14 @@ const view = async () => {
 };
 
 // GET → settings, whether the library can fill a game for each mode/night, FFmpeg and job queue health.
-export function GET(req: NextRequest) {
+function handleGET(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   return handle(view);
 }
 
 // PUT { ...settings } → validated and saved. New clip lengths are generated for approved clips in the background.
-export async function PUT(req: NextRequest) {
+async function handlePUT(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const body = await readJson(req);
@@ -39,3 +40,6 @@ export async function PUT(req: NextRequest) {
     return view();
   });
 }
+
+export const GET = databaseRoute(handleGET, false);
+export const PUT = databaseRoute(handlePUT, true);

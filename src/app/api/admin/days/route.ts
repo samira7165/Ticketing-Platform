@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { readBody } from '@/lib/body';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
@@ -9,7 +10,7 @@ const MAX_CAPACITY = 1_000_000;
 
 // POST { id, mode?: 'auto' | 'open' | 'closed', capacity?: number | null }
 // capacity: null resets to the default from event.ts.
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
 
@@ -40,3 +41,5 @@ export async function POST(req: NextRequest) {
 function bad(error: string, status = 400) {
   return NextResponse.json({ ok: false, error }, { status });
 }
+
+export const POST = databaseRoute(handlePOST, true);

@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { readBody } from '@/lib/body';
 import { NextResponse, type NextRequest } from 'next/server';
 import { randomBytes } from 'node:crypto';
@@ -7,7 +8,7 @@ import { BOARD_SIZE, MAX_PER_NIGHT, MAX_SUGGESTIONS, bad, cleanText, firstName, 
 export const dynamic = 'force-dynamic';
 
 // GET ?night=1 → the public board for that night, most-voted first.
-export function GET(req: NextRequest) {
+function handleGET(req: NextRequest) {
   const night = parseNight(req.nextUrl.searchParams.get('night'));
   if (!night) return bad('Pick a night.');
   const board = requestBoard(night);
@@ -15,7 +16,7 @@ export function GET(req: NextRequest) {
 }
 
 // POST { passId, gp, night, title, artist? } → suggest a song. If it's already on the board, this counts as a vote.
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await readBody(req);
   const who = passFrom(body);
   if ('error' in who) return who.error;
@@ -54,3 +55,6 @@ export async function POST(req: NextRequest) {
   saveDb();
   return NextResponse.json({ ok: true, merged: false, request: publicRequest(request), mine: votedBy(pass.id, pass.day) });
 }
+
+export const GET = databaseRoute(handleGET, false);
+export const POST = databaseRoute(handlePOST, true);

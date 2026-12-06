@@ -5,6 +5,7 @@ import { mkdirSync, statSync, unlinkSync, createReadStream, writeFileSync } from
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { DATA_DIR } from '../jsondb';
+import { databaseScope } from '../mysql';
 
 export type Bucket = 'originals' | 'clips' | 'art' | 'games' | 'contest';
 // Runtime data folder (not part of the build): tell Turbopack not to trace it.
@@ -22,11 +23,18 @@ export function saveFile(bucket: Bucket, ext: string, data: Buffer) {
   mkdirSync(dir(bucket), { recursive: true });
   const name = randomName(ext);
   writeFileSync(pathFor(bucket, name), data);
+  databaseScope()?.afterRollback.push(() => unlinkIfPresent(bucket, name));
   return name;
 }
 
 export function removeFile(bucket: Bucket, name: string | undefined) {
   if (!name) return;
+  const scope = databaseScope();
+  if (scope) scope.afterCommit.push(() => unlinkIfPresent(bucket, name));
+  else unlinkIfPresent(bucket, name);
+}
+
+function unlinkIfPresent(bucket: Bucket, name: string) {
   try { unlinkSync(pathFor(bucket, name)); } catch {}
 }
 

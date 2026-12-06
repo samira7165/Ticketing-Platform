@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { handle } from '@/lib/games/http';
@@ -6,7 +7,7 @@ import { sendFile } from '@/lib/music/files';
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(req: NextRequest, { params }: Ctx) {
+async function handleGET(req: NextRequest, { params }: Ctx) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const s = getSong((await params).id);
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 }
 
 // POST multipart: file (JPG/PNG/WebP, max 5 MB)
-export async function POST(req: NextRequest, { params }: Ctx) {
+async function handlePOST(req: NextRequest, { params }: Ctx) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const { id } = await params;
@@ -25,9 +26,13 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   });
 }
 
-export async function DELETE(req: NextRequest, { params }: Ctx) {
+async function handleDELETE(req: NextRequest, { params }: Ctx) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const { id } = await params;
   return handle(() => ({ song: toAdmin(removeArtwork(id)) }));
 }
+
+export const GET = databaseRoute(handleGET, false);
+export const POST = databaseRoute(handlePOST, true);
+export const DELETE = databaseRoute(handleDELETE, true);

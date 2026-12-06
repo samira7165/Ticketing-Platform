@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -9,7 +10,7 @@ import { normaliseBdNumber } from '@/lib/validate';
 const MAX_ATTEMPTS = 5;
 
 // POST { gp, code } → { token, gp, name }
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await readBody(req);
   const gp = normaliseBdNumber(String(body.gp ?? ''));
   const code = String(body.code ?? '').replace(/\D/g, '');
@@ -43,3 +44,5 @@ export async function POST(req: Request) {
 function bad(error: string, status = 400) {
   return NextResponse.json({ ok: false, error }, { status });
 }
+
+export const POST = databaseRoute(handlePOST, true);

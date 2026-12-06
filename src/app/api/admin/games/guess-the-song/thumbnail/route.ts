@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { getConfig, setThumbnail } from '@/lib/games/guess/engine';
@@ -6,7 +7,7 @@ import { LibraryError } from '@/lib/music/library';
 import { removeFile, saveFile, sniffImage } from '@/lib/music/files';
 
 // POST multipart: file (JPG/PNG/WebP, max 3 MB) → new game thumbnail. DELETE → back to the built-in illustration.
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   return handle(async () => {
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
   });
 }
 
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   return handle(() => {
@@ -34,3 +35,6 @@ export async function DELETE(req: NextRequest) {
     return {};
   });
 }
+
+export const POST = databaseRoute(handlePOST, true);
+export const DELETE = databaseRoute(handleDELETE, true);

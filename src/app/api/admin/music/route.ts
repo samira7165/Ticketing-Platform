@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { handle } from '@/lib/games/http';
@@ -8,7 +9,7 @@ import { MAX_UPLOAD_MB, renditionSeconds, songs, toAdmin, uploadSong } from '@/l
 export const dynamic = 'force-dynamic';
 
 // GET ?q=&genre=&night=&status=&game= → the library (newest first) with processing state and FFmpeg health.
-export function GET(req: NextRequest) {
+function handleGET(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   return handle(async () => {
@@ -39,7 +40,7 @@ export function GET(req: NextRequest) {
 
 // POST multipart: file, title, artist, genre, album?, nights (comma list), games, popular, rightsConfirmed, rightsNote
 // → the new song (status "processing"; FFmpeg probes it and cuts a suggested clip in the background).
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   return handle(async () => {
@@ -50,3 +51,6 @@ export async function POST(req: NextRequest) {
     return { song: toAdmin(song) };
   });
 }
+
+export const GET = databaseRoute(handleGET, false);
+export const POST = databaseRoute(handlePOST, true);

@@ -41,6 +41,7 @@ export type MusicSong = {
   rightsNote: string;
   rightsConfirmedAt?: number;
   status: SongStatus; // processing = probing the upload; failed = unusable file
+  processingJob?: string;
   error?: string;
   original: { file: string; name: string; size: number; mime: string };
   artwork?: string; // file name in data/music/art
@@ -52,7 +53,7 @@ export type MusicSong = {
 };
 
 /** What the admin API sends: no file names, URLs instead. */
-export type AdminSong = Omit<MusicSong, 'original' | 'artwork' | 'clips'> & {
+export type AdminSong = Omit<MusicSong, 'original' | 'artwork' | 'clips' | 'processingJob'> & {
   original: { name: string; size: number; mime: string; url: string };
   artworkUrl?: string;
   clips: (Omit<MusicClip, 'renditions'> & { renditions: number[]; previewUrl?: string })[];

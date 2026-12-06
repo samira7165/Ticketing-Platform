@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { DAYS } from '../event';
 import { enqueue } from '../jobs';
 import { jsonDoc } from '../jsondb';
+import { withDatabase } from '../mysql';
 import { ffmpegAvailable, peaks, probe, renderClip } from './ffmpeg';
 import { fileExists, pathFor, removeFile, saveFile, sniffAudio, sniffImage } from './files';
 import { ART_EXTENSIONS, AUDIO_EXTENSIONS, GENRES, LIBRARY_GAMES, type AdminSong, type MusicClip, type MusicSong } from './types';
@@ -14,8 +15,8 @@ export const CLIP_MIN = 1;
 export const CLIP_MAX = 30;
 
 type Library = { songs: MusicSong[]; renditionSeconds: number[] };
-const lib = jsonDoc<Library>('music-library', () => ({ songs: [], renditionSeconds: [2, 5, 8] }));
-lib.data.renditionSeconds ??= [2, 5, 8];
+const defaultRenditions = [2, 5, 8];
+const lib = jsonDoc<Library>('music-library', () => ({ songs: [], renditionSeconds: [...defaultRenditions] }));
 
 const id = (prefix: string) => `${prefix}_${randomBytes(6).toString('hex')}`;
 const text = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -27,7 +28,7 @@ export class LibraryError extends Error {
 
 export const songs = () => lib.data.songs;
 export const getSong = (songId: string) => lib.data.songs.find((s) => s.id === songId) ?? null;
-export const renditionSeconds = () => lib.data.renditionSeconds;
+export const renditionSeconds = () => lib.data.renditionSeconds ?? [...defaultRenditions];
 
 function mustGet(songId: string) {
   const s = getSong(songId);
@@ -100,29 +101,49 @@ export async function uploadSong(file: File | null, fields: Record<string, unkno
 }
 
 function queueProcessing(songId: string) {
+  const target = getSong(songId);
+  if (!target) return;
+  const token = id('process');
+  target.processingJob = token;
+  lib.save();
+  const current = () => {
+    const song = getSong(songId);
+    return song?.processingJob === token ? song : null;
+  };
   enqueue(`process ${songId}`, async () => {
-    const s = getSong(songId);
-    if (!s) return;
+    const source = await withDatabase(() => current()?.original.file);
+    if (!source) return;
     try {
-      const path = pathFor('originals', s.original.file);
+      const path = pathFor('originals', source);
       const meta = await probe(path);
       if (meta.durationSec < 3) throw new Error('This file is shorter than 3 seconds.');
-      s.meta = meta;
-      s.peaks = await peaks(path);
-      s.status = 'ready';
-      s.error = undefined;
-      // Suggest a first clip about a third of the way in (usually past the intro). The admin previews and approves it.
-      if (!s.clips.length) {
-        const len = 5;
-        const start = Math.max(0, Math.min(Math.round(meta.durationSec * 0.33), meta.durationSec - Math.max(len, ...renditionSeconds())));
-        s.clips.push(newClip(start, len));
-      }
-      touch(s);
-      for (const c of s.clips) if (c.status === 'processing') queueRender(s.id, c.id, false);
+      const waveform = await peaks(path);
+      await withDatabase(() => {
+        const s = current();
+        if (!s) return;
+        s.meta = meta;
+        s.peaks = waveform;
+        s.status = 'ready';
+        s.error = undefined;
+        delete s.processingJob;
+        // Suggest a clip after the intro for the admin to preview.
+        if (!s.clips.length) {
+          const len = 5;
+          const start = Math.max(0, Math.min(Math.round(meta.durationSec * 0.33), meta.durationSec - Math.max(len, ...renditionSeconds())));
+          s.clips.push(newClip(start, len));
+        }
+        touch(s);
+        for (const c of s.clips) if (c.status === 'processing') queueRender(s.id, c.id, false);
+      }, true);
     } catch (e) {
-      s.status = 'failed';
-      s.error = (e as Error).message;
-      touch(s);
+      await withDatabase(() => {
+        const s = current();
+        if (!s) return;
+        s.status = 'failed';
+        s.error = (e as Error).message;
+        delete s.processingJob;
+        touch(s);
+      }, true);
       throw e;
     }
   });
@@ -261,41 +282,67 @@ function queueRender(songId: string, clipId: string, keepApproval: boolean) {
   const token = randomBytes(6).toString('hex');
   const target = getSong(songId)?.clips.find((x) => x.id === clipId);
   if (target) target.job = token;
+  const current = () => {
+    const song = getSong(songId);
+    const clip = song?.clips.find((item) => item.id === clipId);
+    return song && clip?.job === token ? { song, clip } : null;
+  };
   enqueue(`clip ${clipId}`, async () => {
-    const s = getSong(songId);
-    const c = s?.clips.find((x) => x.id === clipId);
-    if (!s || !c || !s.meta || c.job !== token) return;
-    const wanted = [...new Set([...renditionSeconds(), c.lengthSec])];
+    const source = await withDatabase(() => {
+      const active = current();
+      if (!active) return null;
+      const { song, clip } = active;
+      if (!song.meta) return null;
+      return {
+        file: song.original.file,
+        duration: song.meta.durationSec,
+        start: clip.startSec,
+        renditions: { ...clip.renditions },
+        wanted: [...new Set([...renditionSeconds(), clip.lengthSec])],
+      };
+    });
+    if (!source) return;
     const made: Record<string, string> = {};
+    const generated: string[] = [];
     try {
-      const src = pathFor('originals', s.original.file);
-      for (const sec of wanted) {
+      const src = pathFor('originals', source.file);
+      for (const sec of source.wanted) {
         const key = String(sec);
-        if (keepApproval && c.renditions[key] && fileExists('clips', c.renditions[key])) { made[key] = c.renditions[key]; continue; }
+        if (keepApproval && source.renditions[key] && fileExists('clips', source.renditions[key])) {
+          made[key] = source.renditions[key];
+          continue;
+        }
         // Longer renditions that would run past the end start a little earlier instead.
-        const start = Math.max(0, Math.min(c.startSec, s.meta.durationSec - sec));
+        const start = Math.max(0, Math.min(source.start, source.duration - sec));
         const name = saveFile('clips', 'mp3', Buffer.alloc(0));
-        await renderClip(src, pathFor('clips', name), start, Math.min(sec, s.meta.durationSec));
+        generated.push(name);
+        await renderClip(src, pathFor('clips', name), start, Math.min(sec, source.duration));
         made[key] = name;
       }
-      // The clip may have been deleted or re-cut while this ran.
-      const now = getSong(songId)?.clips.find((x) => x.id === clipId);
-      if (!now || now !== c || c.job !== token) {
-        for (const [k, f] of Object.entries(made)) if (c.renditions[k] !== f) removeFile('clips', f);
-        return;
-      }
-      for (const [k, f] of Object.entries(c.renditions)) if (made[k] !== f) removeFile('clips', f);
-      c.renditions = made;
-      if (!keepApproval) c.status = 'ready';
-      c.error = undefined;
-      c.updatedAt = Date.now();
-      touch(s);
+      const published = await withDatabase(() => {
+        const active = current();
+        if (!active) return false;
+        const { song, clip } = active;
+        for (const [key, file] of Object.entries(clip.renditions)) if (made[key] !== file) removeFile('clips', file);
+        clip.renditions = made;
+        if (!keepApproval) clip.status = 'ready';
+        clip.error = undefined;
+        clip.updatedAt = Date.now();
+        touch(song);
+        return true;
+      }, true);
+      if (!published) for (const file of generated) removeFile('clips', file);
     } catch (e) {
-      for (const [k, f] of Object.entries(made)) if (c.renditions[k] !== f) removeFile('clips', f);
-      if (!keepApproval) c.status = 'failed';
-      c.error = (e as Error).message;
-      c.updatedAt = Date.now();
-      touch(s);
+      for (const file of generated) removeFile('clips', file);
+      await withDatabase(() => {
+        const active = current();
+        if (!active) return;
+        const { song, clip } = active;
+        if (!keepApproval) clip.status = 'failed';
+        clip.error = (e as Error).message;
+        clip.updatedAt = Date.now();
+        touch(song);
+      }, true);
       throw e;
     }
   });
@@ -331,11 +378,12 @@ export function playableSongs(gameId: string, seconds: number, nights: number[] 
 // ───────── admin view ─────────
 
 export function toAdmin(s: MusicSong): AdminSong {
+  const { processingJob: _processingJob, ...visible } = s;
   const base = `/api/admin/music/${s.id}`;
   const eligibleFor = Object.fromEntries(LIBRARY_GAMES.map((g) => [g.id,
     s.enabled && s.rightsConfirmed && s.status === 'ready' && s.games.includes(g.id) && s.clips.some((c) => c.status === 'approved')]));
   return {
-    ...s,
+    ...visible,
     original: { name: s.original.name, size: s.original.size, mime: s.original.mime, url: `${base}/original` },
     artworkUrl: s.artwork ? `${base}/artwork?v=${s.updatedAt}` : undefined,
     clips: s.clips.map(({ renditions, ...c }) => ({

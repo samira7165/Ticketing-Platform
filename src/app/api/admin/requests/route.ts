@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { readBody } from '@/lib/body';
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
@@ -10,14 +11,14 @@ const adminList = () =>
   DAYS.flatMap((d) => requestBoard(d.id, true).map((r) => ({ ...publicRequest(r), hidden: r.hidden })));
 
 // GET → every request on every night, hidden ones included.
-export function GET(req: NextRequest) {
+function handleGET(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   return NextResponse.json({ ok: true, requests: adminList() });
 }
 
 // POST { id, hidden } → hide a request from the public board (or bring it back).
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const body = await readBody(req);
@@ -27,3 +28,6 @@ export async function POST(req: NextRequest) {
   saveDb();
   return NextResponse.json({ ok: true, requests: adminList() });
 }
+
+export const GET = databaseRoute(handleGET, false);
+export const POST = databaseRoute(handlePOST, true);

@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { handle, readJson } from '@/lib/games/http';
@@ -6,7 +7,7 @@ import { LibraryError, deleteSong, getSong, toAdmin, updateSong } from '@/lib/mu
 export const dynamic = 'force-dynamic';
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(req: NextRequest, { params }: Ctx) {
+async function handleGET(req: NextRequest, { params }: Ctx) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const { id } = await params;
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
 }
 
 // PATCH { title?, artist?, genre?, album?, nights?, games?, enabled?, popular?, rightsConfirmed?, rightsNote? }
-export async function PATCH(req: NextRequest, { params }: Ctx) {
+async function handlePATCH(req: NextRequest, { params }: Ctx) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const { id } = await params;
@@ -27,9 +28,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 }
 
 // DELETE → removes the song, its original, artwork and every clip file.
-export async function DELETE(req: NextRequest, { params }: Ctx) {
+async function handleDELETE(req: NextRequest, { params }: Ctx) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const { id } = await params;
   return handle(() => { deleteSong(id); return {}; });
 }
+
+export const GET = databaseRoute(handleGET, false);
+export const PATCH = databaseRoute(handlePATCH, true);
+export const DELETE = databaseRoute(handleDELETE, true);

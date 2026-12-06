@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { issueToken } from '@/lib/player-auth';
@@ -6,7 +7,7 @@ import { findAnyPass } from '@/lib/store';
 import { normaliseBdNumber } from '@/lib/validate';
 
 // POST { passId, gp } → { token, gp, name }. Pass holders are already OTP-verified, so their pass signs them in.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await readBody(req);
   const gp = normaliseBdNumber(String(body.gp ?? ''));
   const limited = limit(req, 'player-session', gp || 'none', 20, 60_000);
@@ -19,3 +20,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }
 }
+
+export const POST = databaseRoute(handlePOST, true);

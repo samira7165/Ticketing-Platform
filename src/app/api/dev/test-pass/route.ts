@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { randomInt } from 'node:crypto';
@@ -8,7 +9,7 @@ import { isGpNumber, normaliseBdNumber } from '@/lib/validate';
 
 // DEV ONLY. POST { gp? } → { ok, passes } — a test pass for every night, without OTP.
 // Same gp → same passes (so they survive a server restart); no gp → a new random test number.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   if (!devSkipRegistration()) return NextResponse.json({ ok: false, error: 'Not found.' }, { status: 404 });
   const body = await readBody(req);
   const asked = normaliseBdNumber(String(body.gp ?? ''));
@@ -24,3 +25,5 @@ export async function POST(req: Request) {
   saveDb();
   return NextResponse.json({ ok: true, passes });
 }
+
+export const POST = databaseRoute(handlePOST, true);

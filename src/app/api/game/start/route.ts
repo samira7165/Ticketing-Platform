@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { NextResponse } from 'next/server';
 import { readBody } from '@/lib/body';
 import { ROUND_MS, dhakaDate, isIsoDate } from '@/lib/game';
@@ -10,7 +11,7 @@ import { normaliseBdNumber } from '@/lib/validate';
 // POST { passId, gp, date, version, round } → { msLeft }.
 // Sent when a round appears. The server records the time once, and /api/game/answer scores from it,
 // so the score no longer depends on how much time the browser says was left.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await readBody(req);
   const gp = normaliseBdNumber(String(body.gp ?? ''));
   if (!findAnyPass(String(body.passId ?? ''), gp)) return bad("We couldn't find your pass. Register for a night first.", 403);
@@ -39,3 +40,5 @@ export async function POST(req: Request) {
   saveDb();
   return NextResponse.json({ ok: true, msLeft: Math.max(0, ROUND_MS - (now - play.starts[round]!)), round: publicRounds(date)[round] });
 }
+
+export const POST = databaseRoute(handlePOST, true);

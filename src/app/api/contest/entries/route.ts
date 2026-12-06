@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { submitEntry } from '@/lib/contest';
 import { handle } from '@/lib/games/http';
 import { requirePlayer } from '@/lib/player-auth';
@@ -5,7 +6,7 @@ import { limit } from '@/lib/rate-limit';
 
 // POST multipart (player token): file, title, sunoUrl?, story?, agree=true → { entry }.
 // The song is saved under data/music/contest and shows up in Admin → Music contest.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const who = requirePlayer(req);
   if ('error' in who) return who.error;
   const limited = limit(req, 'contest-upload', who.player.gp, 15, 10 * 60_000);
@@ -18,3 +19,5 @@ export async function POST(req: Request) {
     return { entry: await submitEntry(who.player, file instanceof File ? file : null, fields) };
   });
 }
+
+export const POST = databaseRoute(handlePOST, true);

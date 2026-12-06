@@ -1,3 +1,5 @@
+import { databaseScope } from './mysql';
+
 // Tiny in-process background queue: jobs run one at a time, after the HTTP response has gone out.
 // Good enough for one server; with several servers or heavy uploads move this to a real queue
 // (BullMQ/Redis or the NestJS backend's queue). Each job records its own status on the item it works on,
@@ -8,6 +10,11 @@ const g = globalThis as unknown as { __gpCholoJobs?: { queue: Job[]; running: bo
 const state = (g.__gpCholoJobs ??= { queue: [], running: false, recent: [] });
 
 export function enqueue(label: string, run: () => Promise<void>) {
+  const scope = databaseScope();
+  if (scope) {
+    scope.afterCommit.push(() => enqueue(label, run));
+    return;
+  }
   state.queue.push({ label, run });
   if (!state.running) void drain();
 }

@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { contestState, getContestConfig, playerEntries, publicWinners, AUDIO_TYPES } from '@/lib/contest';
 import { handle } from '@/lib/games/http';
 import { firstName, playerFromToken } from '@/lib/player-auth';
@@ -7,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 // GET → the contest (rules, whether it's open, announced winners), plus the player's own entries
 // when an Authorization: Bearer <player token> header is sent.
-export function GET(req: Request) {
+function handleGET(req: Request) {
   return handle(() => {
     const cfg = getContestConfig();
     const auth = req.headers.get('authorization') || '';
@@ -29,3 +30,5 @@ export function GET(req: Request) {
     };
   });
 }
+
+export const GET = databaseRoute(handleGET, false);

@@ -1,6 +1,7 @@
+import { withDatabase } from '@/lib/mysql';
 import { getContent } from '@/lib/content';
 
-export function Footer() {
+function renderFooter() {
   const EVENT = getContent().event;
   return (
     <footer style={{ background: 'var(--ink)', color: 'var(--muted-dark)' }}>
@@ -18,4 +19,8 @@ export function Footer() {
       </div>
     </footer>
   );
+}
+
+export async function Footer() {
+  return withDatabase(renderFooter);
 }

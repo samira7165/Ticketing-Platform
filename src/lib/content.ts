@@ -4,6 +4,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { DAYS, EVENT, NIGHTS, SONGS } from './event';
+import { jsonDoc } from './jsondb';
+import { databaseScope, mysqlEnabled } from './mysql';
 
 export type EventInfo = { name: string; venue: string; gatesOpen: string; hotline: string };
 export type NightInfo = { id: number; date: string; headliner: string; bands: string[] };
@@ -31,8 +33,17 @@ function defaults(): Content {
 }
 
 const g = globalThis as unknown as { __gpCholoContent?: Content };
+const contentDoc = jsonDoc<Content>('content', defaults);
 
 export function getContent(): Content {
+  if (mysqlEnabled()) {
+    const scope = databaseScope();
+    const existing = scope?.values.get('content') as Content | undefined;
+    if (existing) return existing;
+    const content = clean(contentDoc.data, defaults());
+    scope?.values.set('content', content);
+    return content;
+  }
   if (g.__gpCholoContent) return g.__gpCholoContent;
   let c = defaults();
   try {
@@ -47,6 +58,12 @@ export function getContent(): Content {
 export function saveContent(patch: Partial<Content>) {
   const next = clean({ ...getContent(), ...patch }, getContent());
   next.updatedAt = Date.now();
+  if (mysqlEnabled()) {
+    contentDoc.data = next;
+    contentDoc.flush();
+    databaseScope()?.values.set('content', next);
+    return next;
+  }
   try {
     mkdirSync(dirname(FILE), { recursive: true });
     writeFileSync(`${FILE}.tmp`, JSON.stringify(next, null, 2));

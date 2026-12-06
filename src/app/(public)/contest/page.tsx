@@ -1,10 +1,11 @@
+import { withDatabase } from '@/lib/mysql';
 import { getContestConfig } from '@/lib/contest';
 import { MusicContest } from './MusicContest';
 
 export const metadata = { title: 'Music contest: make a song, win — Cholo Bangladesh' };
 export const dynamic = 'force-dynamic';
 
-export default function ContestPage() {
+function renderContestPage() {
   const c = getContestConfig();
   return (
     <>
@@ -22,4 +23,8 @@ export default function ContestPage() {
       </section>
     </>
   );
+}
+
+export default async function ContestPage() {
+  return withDatabase(renderContestPage);
 }

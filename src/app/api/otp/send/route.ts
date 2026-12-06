@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { createHash, randomInt } from 'node:crypto';
@@ -12,7 +13,7 @@ const RESEND_COOLDOWN_MS = 45 * 1000;
 
 const hashOtp = (gp: string, code: string) => createHash('sha256').update(`${gp}:${code}`).digest('hex');
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await readBody(req);
   const name = String(body.name ?? '').trim();
   const phone = normaliseBdNumber(String(body.phone ?? ''));
@@ -56,3 +57,5 @@ export async function POST(req: Request) {
 function bad(error: string, status = 400) {
   return NextResponse.json({ ok: false, error }, { status });
 }
+
+export const POST = databaseRoute(handlePOST, true);

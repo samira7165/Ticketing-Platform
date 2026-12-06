@@ -1,10 +1,11 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { adminAudio } from '@/lib/contest';
 import { sendFile } from '@/lib/music/files';
 
 // GET → the entry's audio for listening in the dashboard (?download=1 to save it).
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function handleGET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const { id } = await params;
@@ -16,3 +17,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     'Content-Disposition': `${download ? 'attachment' : 'inline'}; filename="contest-${id}.${file.split('.').pop()}"`,
   });
 }
+
+export const GET = databaseRoute(handleGET, false);

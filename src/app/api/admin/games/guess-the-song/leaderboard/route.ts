@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { csvResponse } from '@/lib/csv';
@@ -11,7 +12,7 @@ import { isIsoDate } from '@/lib/game';
 export const dynamic = 'force-dynamic';
 
 // GET ?board=&difficulty=&date=&night=&format=csv → every ranked player with full number and name (for prizes).
-export function GET(req: NextRequest) {
+function handleGET(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const sp = req.nextUrl.searchParams;
@@ -28,3 +29,5 @@ export function GET(req: NextRequest) {
   }
   return handle(() => ({ rows }));
 }
+
+export const GET = databaseRoute(handleGET, false);

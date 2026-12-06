@@ -1,8 +1,8 @@
-// In-memory mock "database" so the app runs with no backend.
-// Swap this for your NestJS API + a real database (Postgres/Redis) before launch.
+// Registration and game collections, hydrated from the active data source.
 import { DAYS, type DayConfig } from './event';
 import { nightFor } from './content';
 import { jsonDoc } from './jsondb';
+import { databaseScope } from './mysql';
 
 export type DayStatus = 'open' | 'upcoming' | 'closed';
 
@@ -66,11 +66,11 @@ type Db = {
   gamePlayers: Map<string, GamePlayer>; // key: gp
 };
 
-// Everything except OTP codes (short-lived on purpose) is saved to data/store.json, so passes, settings,
-// song requests and game plays survive a server restart, like players and Guess the Song games already do.
+// OTPs use a separate expiring collection in MySQL and stay in memory in standalone development.
 type SavedRequest = Omit<SongRequest, 'voters'> & { voters: string[] };
 type Saved = { passes: Pass[]; settings: [number, DaySettings][]; requests: SavedRequest[]; gamePlays: GamePlay[]; gamePlayers: GamePlayer[] };
 const saved = jsonDoc<Saved | null>('store', () => null);
+const otpDoc = jsonDoc<[string, OtpEntry][]>('otps', () => []);
 
 function hydrate(): Db {
   const s = saved.data;
@@ -85,11 +85,44 @@ function hydrate(): Db {
 }
 
 const g = globalThis as unknown as { __gpCholoDb?: Db };
-export const db: Db = g.__gpCholoDb ?? (g.__gpCholoDb = hydrate());
-db.settings ??= new Map(); // older in-memory db from before admin settings existed
-db.requests ??= new Map(); // older in-memory db from before song requests existed
-db.gamePlays ??= new Map(); // older in-memory db from before the game existed
-db.gamePlayers ??= new Map();
+
+function currentDb(): Db {
+  const scope = databaseScope();
+  if (!scope) return g.__gpCholoDb ??= hydrate();
+  const existing = scope.values.get('store') as Db | undefined;
+  if (existing) return existing;
+  const current = hydrate();
+  scope.values.set('store', current);
+  return current;
+}
+
+export const db: Db = {
+  get otps() {
+    const scope = databaseScope();
+    const current = currentDb();
+    if (scope && !scope.values.has('otps')) {
+      const original = otpDoc.data;
+      current.otps = new Map(original);
+      scope.values.set('otps', true);
+      if (scope.writable) {
+        const previous = JSON.stringify(original);
+        scope.beforeCommit.push(() => {
+          const next = [...current.otps].filter(([, entry]) => entry.expiresAt > Date.now());
+          if (JSON.stringify(next) !== previous) {
+            otpDoc.data = next;
+            otpDoc.save();
+          }
+        });
+      }
+    }
+    return current.otps;
+  },
+  get passes() { return currentDb().passes; },
+  get settings() { return currentDb().settings; },
+  get requests() { return currentDb().requests; },
+  get gamePlays() { return currentDb().gamePlays; },
+  get gamePlayers() { return currentDb().gamePlayers; },
+};
 
 /** Call after changing anything in `db` (except OTPs). `now` writes before returning: use it when losing the change would matter. */
 export function saveDb(now = false) {

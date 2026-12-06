@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { DAYS } from '../../event';
 import { jsonDoc } from '../../jsondb';
+import { mysqlEnabled } from '../../mysql';
 import { playableSongs, setRenditionSeconds, songs as librarySongs } from '../../music/library';
 import { firstName, getPlayer, hasPass, type Player } from '../../player-auth';
 import { maskNumber } from '../../validate';
@@ -127,8 +128,9 @@ export type Session = {
 
 const sessionsDoc = jsonDoc<{ sessions: Session[] }>('guess-sessions', () => ({ sessions: [] }));
 const byId = () => {
-  const g = globalThis as unknown as { __gpCholoGuessIdx?: { n: number; map: Map<string, Session> } };
   const list = sessionsDoc.data.sessions;
+  if (mysqlEnabled()) return new Map(list.map((s) => [s.id, s]));
+  const g = globalThis as unknown as { __gpCholoGuessIdx?: { n: number; map: Map<string, Session> } };
   if (!g.__gpCholoGuessIdx || g.__gpCholoGuessIdx.n !== list.length) g.__gpCholoGuessIdx = { n: list.length, map: new Map(list.map((s) => [s.id, s])) };
   return g.__gpCholoGuessIdx.map;
 };
@@ -388,7 +390,7 @@ const BOARD_TTL_MS = 15_000;
 export function leaderboard(kind: BoardKind, difficulty: Difficulty, opts: { night?: number | null; date?: string } = {}) {
   const cfg = getConfig();
   const key = `${kind}|${difficulty}|${opts.night ?? ''}|${opts.date ?? ''}|${cfg.leaderboardReset}`;
-  const hit = boardCache.get(key);
+  const hit = mysqlEnabled() ? undefined : boardCache.get(key);
   if (hit && Date.now() - hit.at < BOARD_TTL_MS) return hit.rows;
   const since = periodStart(cfg.leaderboardReset);
   const entries = allSessions()
@@ -405,7 +407,7 @@ export function leaderboard(kind: BoardKind, difficulty: Difficulty, opts: { nig
     avgResponseMs: r.entry.avgResponseMs,
     games: r.games,
   }));
-  boardCache.set(key, { at: Date.now(), rows });
+  if (!mysqlEnabled()) boardCache.set(key, { at: Date.now(), rows });
   return rows;
 }
 

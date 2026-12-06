@@ -13,6 +13,18 @@ npm run dev
 
 Open http://localhost:3000. With `OTP_DEV_MODE=true` (dev only) the OTP is shown on screen, so you can test without SMS.
 
+## Use MySQL
+
+The admin dashboard and public routes use the same data source. Set the server-only `MYSQL_URL` in `.env.local` to use MySQL for registrations, OTPs, song requests, content, game data, music metadata and contest entries.
+
+1. Create an empty MySQL database with the `utf8mb4` character set. Keep the existing `DATA_DIR` and `CONTENT_FILE` settings if you are migrating an existing installation.
+2. Stop the app that writes the JSON files and back up the data directory and any custom content file. Set `MYSQL_URL`, then run `npm run db:migrate`. The migration creates the schema and imports existing collections. Running it again leaves collections already in MySQL intact.
+3. Start the app and check `/admin`. Keep the audio and artwork under `DATA_DIR/music` available to the new instance. MySQL holds their metadata and filenames.
+
+Leaving `MYSQL_URL` empty enables local JSON storage for development. When MySQL is configured, database errors fail the request instead of writing to JSON.
+
+MySQL transactions serialize writes to preserve existing registration limits and other business rules. This is a compatibility migration that keeps the existing data collections as JSON documents in MySQL. Load-test the intended traffic before launch. Multiple app instances also need shared audio storage and shared rate limiting. The media-processing queue currently runs inside the app process.
+
 ## Pages
 
 | Route | What it does |
@@ -170,15 +182,14 @@ Songs are saved under `data/music/contest`, entries in `data/contest.json`. Admi
 
 ## Before launch
 
-- Real database (Postgres for passes, Redis for OTPs) with a unique index on `(gp, day)`.
+- Configure MySQL for persistent data and load-test registration and game traffic.
 - OTP sends and checks are rate-limited per number and per IP (in memory, one server); add a CAPTCHA if bots show up.
   Set `TRUST_PROXY_HOPS` to the number of proxies in front of the app (default 1) so the real client IP is used.
 - Real QR (sign the pass id so it can't be forged) and a gate scanner app that marks check-ins.
-- Content: `data/content.json` needs a writable disk. On serverless hosting (e.g. Vercel), move content to the
-  NestJS backend/database first. Consider an approval step before lyrics go live.
+- Content needs persistent writable storage in JSON mode. Consider an approval step before lyrics go live.
 - Game: set a long random `GAME_SEED_SECRET`; check merch point unlocks on the server, not just on the device; add real (licensed) lyrics.
-- Guess the Song: set `PLAYER_TOKEN_SECRET`; install FFmpeg on the server; move `data/` (library, sessions, players) to
-  Postgres + object storage (S3) and the job queue to Redis/BullMQ before running more than one server; only upload songs
+- Guess the Song: set `PLAYER_TOKEN_SECRET`; install FFmpeg on the server; use shared object storage (S3)
+  and a durable job queue before running more than one server; only upload songs
   you hold the rights to. See docs/games.md → "Before launch".
 - Music contest: agree the contest terms with legal. Songs made on Suno's free plan can't be used commercially, so ask
   entrants to use a paid Suno plan (or license the winner) before playing it at the concert.

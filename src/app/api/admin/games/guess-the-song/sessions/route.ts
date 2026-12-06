@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { csvResponse } from '@/lib/csv';
@@ -7,7 +8,7 @@ import { handle, readJson } from '@/lib/games/http';
 export const dynamic = 'force-dynamic';
 
 // GET ?date=&status=&q=&suspicious=1&format=csv → player participation, newest first (500 max on screen).
-export function GET(req: NextRequest) {
+function handleGET(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const sp = req.nextUrl.searchParams;
@@ -26,9 +27,12 @@ export function GET(req: NextRequest) {
 }
 
 // POST { id, invalid: true, reason } → removes the game from every leaderboard. { id, invalid: false } restores it.
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const body = await readJson(req);
   return handle(() => ({ session: adminSessionRow(invalidateSession(String(body.id ?? ''), String(body.reason ?? ''), body.invalid === false)) }));
 }
+
+export const GET = databaseRoute(handleGET, false);
+export const POST = databaseRoute(handlePOST, true);

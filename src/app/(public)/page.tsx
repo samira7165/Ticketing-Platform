@@ -1,3 +1,4 @@
+import { withDatabase } from '@/lib/mysql';
 import Link from 'next/link';
 import { getContent, type EventInfo } from '@/lib/content';
 import { daysWithStatus, type DayWithStatus } from '@/lib/store';
@@ -16,7 +17,7 @@ const statusStyle = {
   closed: { bg: 'var(--sand)', fg: 'var(--muted)', track: '#CFC9BB', bar: '#6A707A', label: 'Closed' },
 } as const;
 
-export default function Home() {
+function renderHome() {
   const days = daysWithStatus();
   const { event, nights } = getContent();
   const openDay = days.find((d) => d.status === 'open');
@@ -239,4 +240,8 @@ function HeroTicket({ event: EVENT, date }: { event: EventInfo; date: string }) 
       </div>
     </div>
   );
+}
+
+export default async function Home() {
+  return withDatabase(renderHome);
 }

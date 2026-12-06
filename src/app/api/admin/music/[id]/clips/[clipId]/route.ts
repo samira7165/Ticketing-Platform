@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { handle, readJson } from '@/lib/games/http';
@@ -6,7 +7,7 @@ import { LibraryError, approveClip, deleteClip, regenerateClip, toAdmin } from '
 type Ctx = { params: Promise<{ id: string; clipId: string }> };
 
 // PATCH { action: 'approve' | 'unapprove' | 'regenerate', startSec?, lengthSec? }
-export async function PATCH(req: NextRequest, { params }: Ctx) {
+async function handlePATCH(req: NextRequest, { params }: Ctx) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const { id, clipId } = await params;
@@ -22,9 +23,12 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   });
 }
 
-export async function DELETE(req: NextRequest, { params }: Ctx) {
+async function handleDELETE(req: NextRequest, { params }: Ctx) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   const { id, clipId } = await params;
   return handle(() => ({ song: toAdmin(deleteClip(id, clipId)) }));
 }
+
+export const PATCH = databaseRoute(handlePATCH, true);
+export const DELETE = databaseRoute(handleDELETE, true);

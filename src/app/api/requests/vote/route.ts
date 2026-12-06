@@ -1,10 +1,11 @@
+import { databaseRoute } from '@/lib/mysql';
 import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { db, publicRequest, saveDb } from '@/lib/store';
 import { bad, passFrom, votedBy } from '@/lib/requests';
 
 // POST { passId, gp, night, id } → toggles this pass's +1 on a request.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await readBody(req);
   const who = passFrom(body);
   if ('error' in who) return who.error;
@@ -18,3 +19,5 @@ export async function POST(req: Request) {
   saveDb();
   return NextResponse.json({ ok: true, voted: r.voters.has(pass.id), request: publicRequest(r), mine: votedBy(pass.id, pass.day) });
 }
+
+export const POST = databaseRoute(handlePOST, true);

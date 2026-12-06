@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { DAYS } from '@/lib/event';
 import { getConfig, enabledDifficulties, libraryReadiness, playerStats, scheduleState } from '@/lib/games/guess/engine';
 import { handle } from '@/lib/games/http';
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 // GET → everything the landing page needs (rules, modes, nights that can be played), plus the player's
 // stats when an Authorization: Bearer <player token> header is sent. Never includes songs or answers.
-export function GET(req: Request) {
+function handleGET(req: Request) {
   return handle(() => {
     const cfg = getConfig();
     const ready = libraryReadiness(cfg);
@@ -51,3 +52,5 @@ export function GET(req: Request) {
     };
   });
 }
+
+export const GET = databaseRoute(handleGET, false);

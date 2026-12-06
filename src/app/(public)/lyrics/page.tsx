@@ -1,10 +1,11 @@
+import { withDatabase } from '@/lib/mysql';
 import { getContent } from '@/lib/content';
 import { LyricsReader } from './LyricsReader';
 
 export const metadata = { title: 'Lyrics songbook — Cholo Bangladesh' };
 export const dynamic = 'force-dynamic';
 
-export default function LyricsPage() {
+function renderLyricsPage() {
   const { songs } = getContent();
   return (
     <div style={{ background: 'var(--night)', color: 'var(--paper)', minHeight: 'calc(100vh - 72px)' }}>
@@ -19,4 +20,8 @@ export default function LyricsPage() {
       )}
     </div>
   );
+}
+
+export default async function LyricsPage() {
+  return withDatabase(renderLyricsPage);
 }

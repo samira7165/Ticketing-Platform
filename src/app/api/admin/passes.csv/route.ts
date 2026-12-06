@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { db } from '@/lib/store';
@@ -5,7 +6,7 @@ import { db } from '@/lib/store';
 export const dynamic = 'force-dynamic';
 
 // GET /api/admin/passes.csv?day=1  (omit day for all nights)
-export function GET(req: NextRequest) {
+function handleGET(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
 
@@ -32,3 +33,5 @@ export function GET(req: NextRequest) {
     },
   });
 }
+
+export const GET = databaseRoute(handleGET, false);

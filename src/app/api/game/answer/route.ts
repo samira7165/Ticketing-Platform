@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { NextResponse } from 'next/server';
 import { readBody } from '@/lib/body';
 import { NETWORK_TOLERANCE_MS, OPTIONS, ROUND_MS, clampMs, dhakaDate, isIsoDate, scoreFor } from '@/lib/game';
@@ -14,7 +15,7 @@ const LATE_GRACE_MS = 10 * 60_000;
 // choice: 0–3, or null when the timer ran out. The round must have been started with POST /api/game/start:
 // the time left is worked out from that start on the server. The browser's msLeft can only lower it
 // (it may be a little behind because of the network), never raise it.
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await readBody(req);
   const gp = normaliseBdNumber(String(body.gp ?? ''));
   if (!findAnyPass(String(body.passId ?? ''), gp)) return bad("We couldn't find your pass. Register for a night first.", 403);
@@ -76,3 +77,5 @@ export async function POST(req: Request) {
     done: answered === rounds.length,
   });
 }
+
+export const POST = databaseRoute(handlePOST, true);

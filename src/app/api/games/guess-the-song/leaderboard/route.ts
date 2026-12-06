@@ -1,3 +1,4 @@
+import { databaseRoute } from '@/lib/mysql';
 import { NextResponse, type NextRequest } from 'next/server';
 import { DAYS } from '@/lib/event';
 import { getConfig, leaderboard, type BoardKind } from '@/lib/games/guess/engine';
@@ -12,7 +13,7 @@ const TOP = 50;
 
 // GET ?board=overall|daily|concert &difficulty=medium &date=YYYY-MM-DD (daily) &night=1 (concert)
 // → top 50, best game per player (scores never add up), masked numbers. With a player token, `me` is that player's row.
-export function GET(req: NextRequest) {
+function handleGET(req: NextRequest) {
   const limited = limit(req, 'guess-board', 'public', 120, 60_000);
   if (limited) return limited;
   const cfg = getConfig();
@@ -34,3 +35,5 @@ export function GET(req: NextRequest) {
     { headers: { 'Cache-Control': player ? 'private, no-store' : 'public, max-age=15' } },
   );
 }
+
+export const GET = databaseRoute(handleGET, false);
