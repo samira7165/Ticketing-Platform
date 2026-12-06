@@ -508,3 +508,17 @@ body { -webkit-tap-highlight-color: transparent; }
 .sing-prompt { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(26px, 6vw, 40px); line-height: 1; letter-spacing: -.02em; color: var(--muted-dark); }
 .sing-prompt strong { color: var(--sun); }
 .sing-prompt .bn { font-weight: 700; color: var(--paper); }
+
+/* Music contest (/contest) */
+.contest-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 12px; }
+.contest-steps li { counter-increment: step; display: grid; gap: 6px; justify-items: start; padding: 16px 16px 16px 60px; position: relative; border-radius: 18px; background: #1C2029; line-height: 1.5; }
+.contest-steps li::before { content: counter(step); position: absolute; left: 16px; top: 16px; width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; background: var(--sun); color: var(--ink); font-family: var(--display); font-weight: 800; }
+.contest-steps strong { font-size: 18px; }
+.contest-steps span { color: var(--muted-dark); }
+.contest-steps .btn { min-height: 44px; margin-top: 4px; }
+.contest-entry { display: grid; gap: 10px; padding: 16px; border-radius: 18px; background: #1C2029; }
+.contest-file { height: auto; padding: 10px; color: var(--ink); }
+.sing-video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sing-stage { position: relative; }
+.sing-level { height: 12px; border-radius: 999px; background: #2A2F38; overflow: hidden; }
+.sing-level > div { height: 100%; transform-origin: 0 50%; background: linear-gradient(90deg, #3ddc84, #d8f25a 70%, #ffd23f); transition: transform .08s linear; }

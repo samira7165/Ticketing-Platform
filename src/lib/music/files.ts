@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { DATA_DIR } from '../jsondb';
 
-export type Bucket = 'originals' | 'clips' | 'art' | 'games';
+export type Bucket = 'originals' | 'clips' | 'art' | 'games' | 'contest';
 // Runtime data folder (not part of the build): tell Turbopack not to trace it.
 const dir = (b: Bucket) => join(/* turbopackIgnore: true */ DATA_DIR, 'music', b);
 

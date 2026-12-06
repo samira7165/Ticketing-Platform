@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { AdminDay, DayMode, Pass, PublicRequest } from '@/lib/store';
 import { ContentEditor } from './ContentEditor';
 import { MusicLibrary } from './MusicLibrary';
+import { ContestAdmin } from './ContestAdmin';
 import { GameManagement, GuessLeaderboard, Sessions } from './GameManagement';
 import { adminSections, type AdminSection } from './sections';
 
@@ -117,6 +118,7 @@ export function AdminDashboard({ view }: { view: AdminSection }) {
       </header>
 
       {view === 'content' && <ContentEditor call={call} />}
+      {view === 'contest' && <ContestAdmin />}
       {view === 'music' && <MusicLibrary />}
       {view === 'games' && <GameManagement />}
       {view === 'leaderboards' && <><GuessLeaderboard /><GameLeaderboard call={call} /></>}

@@ -51,7 +51,7 @@ async function waitFor(what, check, timeoutMs = 120_000) {
 const created = { songs: [], sessions: [] };
 let originalConfig = null;
 
-async function main() {
+async function main(dir) {
   console.log(`Guess the Song end-to-end test against ${BASE}${KEEP ? ' (keeping seed songs)' : ''}\n`);
   assert.ok(ADMIN_PASSWORD, 'Set ADMIN_PASSWORD (in .env.local) to run this test.');
 
@@ -73,7 +73,6 @@ async function main() {
     cookie = saved;
   });
 
-  const dir = mkdtempSync(join(tmpdir(), 'gts-e2e-'));
   const tones = [
     ['Tone Alpha', 'E2E Band One', 'Rock', 330], ['Tone Bravo', 'E2E Band One', 'Rock', 392], ['Tone Charlie', 'E2E Band Two', 'Pop', 440],
     ['Tone Delta', 'E2E Band Two', 'Pop', 494], ['Tone Echo', 'E2E Band Three', 'Folk', 523], ['Tone Foxtrot', 'E2E Band Three', 'Folk', 587],
@@ -325,7 +324,15 @@ async function main() {
     assert.equal(b.me, null, 'invalidated score still on the board');
   });
 
-  rmSync(dir, { recursive: true, force: true });
+}
+
+async function run() {
+  const dir = mkdtempSync(join(tmpdir(), 'gts-e2e-'));
+  try {
+    await main(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 async function cleanup() {
@@ -334,7 +341,7 @@ async function cleanup() {
   if (!KEEP) for (const id of created.songs) await http(`/api/admin/music/${id}`, { method: 'DELETE' }).catch(() => {});
 }
 
-main()
+run()
   .then(async () => {
     await cleanup();
     console.log(`\nAll ${passed} checks passed.${KEEP ? ' Test songs kept as seed data ("[E2E]" in the Music library).' : ' Test songs removed; test games marked invalid.'}`);

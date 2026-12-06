@@ -44,6 +44,14 @@ export const GAMES: GameEntry[] = [
     status: 'live',
   },
   {
+    id: 'sa-re-ga-run',
+    title: 'Sa Re Ga Run',
+    tagline: 'Sing Sa, Re, Ga or Ma to steer a rolling ball through four lanes of obstacles.',
+    href: '/game/sa-re-ga-run',
+    bg: '#102c29', fg: '#f5fff1', accent: '#dcff79', badge: 'Voice',
+    status: 'live',
+  },
+  {
     id: 'beat-tap',
     title: 'Beat Tap',
     tagline: 'Tap along to the beat of the line-up. Coming soon.',

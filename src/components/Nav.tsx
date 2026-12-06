@@ -14,6 +14,7 @@ export function Nav() {
           <Link className="link" href="/merch">Merch</Link>
           <Link className="link" href="/lyrics">Lyrics</Link>
           <Link className="link" href="/game">Game</Link>
+          <Link className="link" href="/contest">Contest</Link>
           <Link className="link" href="/requests">Request a song</Link>
         </div>
         <Link className="btn btn-sun nav-cta" href="/register">Get your pass</Link>

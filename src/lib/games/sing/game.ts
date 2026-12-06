@@ -35,7 +35,7 @@ export const TOL = 0.8; // how far from the note (in semitones) still fits throu
 export const LIVES = 3;
 export const BALL_X = 0.3;
 export const BALL_R = 0.022;
-export const WALL_W = 0.11;
+export const WALL_W = 0.07; // how much of the track a wall takes up (also its depth in the 3D view)
 
 export type Wall = { x: number; note: number; state: 'coming' | 'inside' | 'passed' | 'hit'; dev: number; samples: number; flash: number };
 export type Game = {

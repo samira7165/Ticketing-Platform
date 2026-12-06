@@ -152,6 +152,22 @@ Uploads are analysed and clips are cut with FFmpeg on the server (no paid or thi
 
 Errors always come back as `{ ok: false, error: "message for the user" }`.
 
+### Music contest (/contest)
+
+People make a song with Suno (or any music tool), then upload it here. Suno has no public API yet, so songs come in as
+files; a future Suno integration only needs to save its audio through `lib/contest.ts` with `source: 'suno-api'`.
+Entering needs a verified GP number (the same OTP sign-in as Guess the Song; pass holders are signed in automatically).
+Songs are saved under `data/music/contest`, entries in `data/contest.json`. Admins listen, shortlist and mark winners in
+**Admin → Music contest**, then tick "Announce the winners" to show them on the contest page.
+
+- `GET /api/contest` → rules, `state` (open/upcoming/closed/off), announced `winners`, and with a player token the player's own entries
+- `POST /api/contest/entries` multipart `file, title, sunoUrl?, story?, agree=true` (player token) → `{ entry }`
+  - MP3/M4A/WAV/OGG checked by content, size limit and songs per number from the settings (default 30 MB, 3 songs); Suno links must be suno.com/song/… or suno.com/s/…
+- `DELETE /api/contest/entries/:id` (player token) → withdraw while entries are open and the song isn't being judged
+- `GET /api/contest/audio/:id?k=<listen key>` → the song (the owner's own entries, and announced winners)
+- Admin: `GET|PUT /api/admin/contest` (entries, counts, settings) · `PATCH|DELETE /api/admin/contest/entries/:id` (`status`: submitted, shortlisted, winner, rejected; `adminNote`)
+  · `GET /api/admin/contest/entries/:id/audio[?download=1]` · `GET /api/admin/contest.csv`
+
 ## Before launch
 
 - Real database (Postgres for passes, Redis for OTPs) with a unique index on `(gp, day)`.
@@ -164,4 +180,6 @@ Errors always come back as `{ ok: false, error: "message for the user" }`.
 - Guess the Song: set `PLAYER_TOKEN_SECRET`; install FFmpeg on the server; move `data/` (library, sessions, players) to
   Postgres + object storage (S3) and the job queue to Redis/BullMQ before running more than one server; only upload songs
   you hold the rights to. See docs/games.md → "Before launch".
+- Music contest: agree the contest terms with legal. Songs made on Suno's free plan can't be used commercially, so ask
+  entrants to use a paid Suno plan (or license the winner) before playing it at the concert.
 - Confirm with GP how to check a number is really on their network (prefix check alone isn't proof, because of number porting).
