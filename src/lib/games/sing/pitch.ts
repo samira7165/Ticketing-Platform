@@ -4,6 +4,17 @@
 
 export type Reading = { hz: number; clarity: number };
 
+/** Separate room noise from periodic input. A held note needs less signal to stay locked. */
+export function runnerVoiceGate(power: number, noise: number, normal: number, sensitivity: number, tracking: boolean) {
+  const gain = Math.max(0.5, sensitivity);
+  const floor = Math.max(0.00065, noise * 1.35, Math.min(normal * 0.045, noise + 0.0012)) / gain;
+  return {
+    audible: power >= floor * (tracking ? 0.7 : 1),
+    floor,
+    clarity: tracking ? 0.59 : 0.68,
+  };
+}
+
 /** Loudness of a buffer (root mean square, 0–1). */
 export function rms(buf: ArrayLike<number>) {
   let s = 0;

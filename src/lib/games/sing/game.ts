@@ -121,27 +121,106 @@ export function step(g: Game, dt: number, input: { semi: number | null; gravity:
 export const runNotes = NOTES.slice(0, 4);
 export const ballX = 18;
 export const gateWidth = 11;
-export const gapHeight = 22;
 const ballRadiusX = 3;
 const ballRadiusY = 5;
-const spacing = 27;
+export const groundY = 100 - ballRadiusY;
 const gateExit = ballX - ballRadiusX;
+const firstGateDistance = 34;
+const gateDistances = [35, 43, 38, 49, 40];
+const gateOffsets = [0];
+for (const distance of gateDistances) gateOffsets.push(gateOffsets[gateOffsets.length - 1] + distance);
+const distancePerCycle = gateOffsets[gateDistances.length];
+const openingHeights = [25, 21, 24, 19, 23];
+const openingOffsets = [0, -2, 3, -2, 2];
 const gapCenters = [74, 58, 42, 26];
 export const gateY = (note: number) => gapCenters[note];
-export const gateX = (progress: number, offset: number) => gateExit - gateWidth / 2 + (1 - progress + offset) * spacing;
+export const runnerDifficulties = {
+  beginner: { label: 'Beginner', speed: 1, complexity: 0, padding: 3 },
+  intermediate: { label: 'Intermediate', speed: 1.2, complexity: 2, padding: 0 },
+  expert: { label: 'Expert', speed: 1.42, complexity: 4, padding: -1 },
+};
+export type RunnerDifficulty = keyof typeof runnerDifficulties;
+const obstacleTypes = ['static', 'moving', 'narrow', 'rotating', 'musical'] as const;
+const powerTypes = ['shield', 'slow', 'double', 'magnet'] as const;
+export type RunnerPower = typeof powerTypes[number];
+export const runnerPowerLabels: Record<RunnerPower, string> = {
+  shield: 'Shield', slow: 'Slow motion', double: 'Double points', magnet: 'Magnet',
+};
+const powerDuration: Record<RunnerPower, number> = { shield: 12, slow: 8, double: 10, magnet: 12 };
+export const runnerMeters = (travel: number) => Math.floor(travel / 4);
+export const runnerCombo = (streak: number) => Math.min(5, 1 + Math.floor(streak / 3));
+
+function gateDistance(index: number) {
+  if (index < 0) return 0;
+  const cycles = Math.floor(index / gateDistances.length);
+  const remaining = index % gateDistances.length;
+  return firstGateDistance + cycles * distancePerCycle + gateOffsets[remaining];
+}
+
+export function runTravel(progress: number, index: number) {
+  const previous = gateDistance(index - 1);
+  return previous + progress * (gateDistance(index) - previous);
+}
+
+export function gateX(progress: number, offset: number, index = 0) {
+  return gateExit - gateWidth / 2 + gateDistance(index + offset) - runTravel(progress, index);
+}
+
+export function gateOpening(note: number, index: number, clock = 0, difficulty: RunnerDifficulty = 'beginner') {
+  const pattern = index % openingHeights.length;
+  const rules = runnerDifficulties[difficulty];
+  const unlocked = Math.min(obstacleTypes.length, 1 + rules.complexity + Math.floor(index / 3));
+  const kind = obstacleTypes[index % unlocked];
+  const angle = clock * 2.3 + index;
+  const sweep = kind === 'moving' ? Math.sin(angle) * 4 : 0;
+  const shutter = kind === 'rotating' ? Math.abs(Math.cos(angle)) * 2.4 : 0;
+  const center = gateY(note) + openingOffsets[pattern] + sweep;
+  const halfHeight = (openingHeights[pattern] + rules.padding - (kind === 'narrow' || kind === 'musical' ? 3 : 0)) / 2;
+  return { top: center - halfHeight + shutter, bottom: center + halfHeight - shutter, kind, angle };
+}
+
+export function runnerPickup(note: number, index: number, collected: boolean) {
+  const power = index % 3 === 2 ? powerTypes[Math.floor(index / 3) % powerTypes.length] : null;
+  return { note, power: collected ? power : null, x: gateX(0, index) - (collected ? 7 : 15), y: gateY(note) };
+}
+
+export function runnerNotePosition(note: number, index: number, travel: number, ballY: number, magnet: boolean) {
+  const pickup = runnerPickup(note, index, false);
+  const x = pickup.x - travel;
+  const proximity = magnet && Math.abs(ballY - pickup.y) <= 34
+    ? Math.max(0, 1 - Math.abs(x - ballX) / 22) : 0;
+  return { x: x + (ballX - x) * proximity, y: pickup.y + (ballY - pickup.y) * proximity };
+}
 
 export function pitchY(semitones: number) {
   const upper = runNotes.findIndex((note) => note.semi > semitones);
-  if (upper === 0) return Math.min(91, gateY(0) - semitones * 8);
+  if (upper === 0) return Math.min(groundY, gateY(0) - semitones * 8);
   if (upper < 0) return Math.max(9, gateY(3) - (semitones - runNotes[3].semi) * 16);
   const lower = upper - 1;
   const ratio = (semitones - runNotes[lower].semi) / (runNotes[upper].semi - runNotes[lower].semi);
   return gateY(lower) - ratio * (gateY(lower) - gateY(upper));
 }
 
-export function newSideRun() {
+export function runnerPitchY(semitones: number) {
+  const stable = runNotes.find(({ semi }) => Math.abs(semitones - semi) <= 0.65);
+  return pitchY(stable?.semi ?? semitones);
+}
+
+export function runnerVoiceY(semitones: number, loudnessRatio: number) {
+  const lift = Math.min(34, Math.max(0, loudnessRatio - 1.12) * 54);
+  return Math.max(9, runnerPitchY(semitones) - lift);
+}
+
+type RunnerEvent = { label: string; points: number; note: number; sound: 'note' | 'clear' | 'power' | 'miss' };
+
+export function newSideRun(difficulty: RunnerDifficulty = 'beginner') {
   return {
-    score: 0, inputNote: 0, y: gateY(0), progress: 0,
+    difficulty, score: 0, points: 0, meters: 0, speed: 1, streak: 0, bestStreak: 0,
+    collected: 0, perfect: 0, nearMisses: 0, avoided: 0, clock: 0,
+    noteTaken: false, powerTaken: false, shieldedGate: false, clearance: Infinity,
+    powers: { shield: 0, slow: 0, double: 0, magnet: 0 },
+    event: null as RunnerEvent | null,
+    inputNote: 0, y: groundY, progress: 0,
     queue: [0, 1, 2, 3], previous: null as number | null,
     feedback: '', outcome: null as 'clear' | 'miss' | null,
   };
@@ -152,27 +231,84 @@ export function advanceSideRun(
   dt: number,
   inputY: number,
   random = Math.random,
+  // undefined is keyboard practice; null is a voice run without a held note.
+  volume?: number | null,
+  sungNote?: number,
 ) {
   if (run.outcome === 'miss') return;
-  run.y += (inputY - run.y) * (1 - Math.exp(-dt * 19));
-  run.progress += dt / Math.max(1.65, 3.6 - run.score * 0.12);
-  const x = gateX(run.progress, 0);
+  run.clock += dt;
+  const active = (power: RunnerPower) => run.powers[power] > run.clock;
+  const award = (label: string, base: number, note: number, sound: RunnerEvent['sound']) => {
+    const points = base * runnerCombo(run.streak) * (active('double') ? 2 : 1);
+    run.points += points;
+    run.event = { label, points, note, sound };
+    run.feedback = label;
+  };
+  run.y += (inputY - run.y) * (1 - Math.exp(-dt * 12));
+  if (Math.abs(inputY - run.y) < 0.05) run.y = inputY;
+  const distance = gateDistance(run.score) - gateDistance(run.score - 1);
+  const intensity = volume === null ? 0 : volume === undefined ? 1 : 0.7 + 0.65 * Math.min(1, Math.max(0, volume));
+  const pace = 3.6 / Math.max(1.65, 3.6 - run.score * 0.12);
+  run.speed = runnerDifficulties[run.difficulty].speed * intensity * pace * (active('slow') ? 0.62 : 1);
+  run.progress += (dt * firstGateDistance * run.speed) / (distance * 3.6);
+  const travel = runTravel(run.progress, run.score);
+  const meters = runnerMeters(travel);
+  run.points += meters - run.meters;
+  run.meters = meters;
+  const x = gateX(run.progress, 0, run.score);
   const note = run.queue[0];
+  const pickup = runnerNotePosition(note, run.score, travel, run.y, active('magnet'));
+  if (!run.noteTaken && Math.abs(pickup.x - ballX) <= 3.5 && Math.abs(run.y - pickup.y) <= 9) {
+    run.noteTaken = true;
+    run.collected++;
+    award(`${runNotes[note].name} collected`, 40, note, 'note');
+  }
+  const bonus = runnerPickup(note, run.score, true);
+  if (!run.powerTaken && bonus.power && Math.abs(bonus.x - travel - ballX) <= 4 && Math.abs(run.y - bonus.y) <= 11) {
+    run.powerTaken = true;
+    run.powers[bonus.power] = run.clock + powerDuration[bonus.power];
+    award(runnerPowerLabels[bonus.power], 0, note, 'power');
+  }
+  const opening = gateOpening(note, run.score, run.clock, run.difficulty);
   const distanceX = Math.max(0, Math.abs(x - ballX) - gateWidth / 2);
-  const distanceY = Math.max(0, gapHeight / 2 - Math.abs(run.y - gateY(note)));
-  if ((distanceX / ballRadiusX) ** 2 + (distanceY / ballRadiusY) ** 2 <= 1) {
-    run.outcome = 'miss';
-    run.feedback = `Hit the ${runNotes[note].name} gate.`;
-    return;
+  const distanceY = Math.max(0, Math.min(run.y - opening.top, opening.bottom - run.y));
+  if (distanceX === 0) run.clearance = Math.min(run.clearance, distanceY);
+  const wrongNote = run.progress >= 1 && sungNote !== undefined && sungNote !== note;
+  const hitWall = (distanceX / ballRadiusX) ** 2 + (distanceY / ballRadiusY) ** 2 <= 1;
+  if (!run.shieldedGate && (hitWall || wrongNote)) {
+    if (active('shield')) {
+      run.powers.shield = 0;
+      run.shieldedGate = true;
+      run.streak = 0;
+      award('Shield absorbed the hit', 0, note, 'power');
+    } else {
+      run.outcome = 'miss';
+      award(wrongNote ? `Miss · hold ${runNotes[note].name} through its gate` : `Miss · hit the ${runNotes[note].name} gate`, 0, note, 'miss');
+      return;
+    }
   }
   if (run.progress < 1) return;
 
   run.score++;
   run.outcome = 'clear';
-  run.feedback = `Gate cleared. ${run.score} in a row.`;
+  if (!run.shieldedGate) {
+    run.avoided++;
+    run.streak++;
+    run.bestStreak = Math.max(run.bestStreak, run.streak);
+    const centered = Math.abs(run.y - (opening.top + opening.bottom) / 2) <= 2.5;
+    const nearMiss = run.clearance < ballRadiusY + 2;
+    if (nearMiss) run.nearMisses++;
+    else if (centered) run.perfect++;
+    award(nearMiss ? 'Near miss' : centered ? 'Perfect' : 'Great', nearMiss ? 90 : centered ? 100 : 75, note, 'clear');
+  }
 
   const last = run.queue[run.queue.length - 1];
   run.previous = note;
   run.queue = [...run.queue.slice(1), (last + 1 + Math.floor(random() * (runNotes.length - 1))) % runNotes.length];
-  run.progress -= 1;
+  const nextDistance = gateDistance(run.score) - gateDistance(run.score - 1);
+  run.progress = (travel - gateDistance(run.score - 1)) / nextDistance;
+  run.noteTaken = false;
+  run.powerTaken = false;
+  run.shieldedGate = false;
+  run.clearance = Infinity;
 }

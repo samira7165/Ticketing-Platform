@@ -1,272 +1,422 @@
 'use client';
 
 import { useEffect, useRef, type RefObject } from 'react';
-import { ballX, gateX, gateY, runNotes } from '@/lib/games/sing/game';
+import {
+  ballX, gateOpening, gateWidth, gateX, gateY, newSideRun, runnerNotePosition,
+  runnerPickup, runNotes, runTravel, type RunnerDifficulty, type RunnerPower,
+} from '@/lib/games/sing/game';
+import styles from './run.module.css';
 
-/** Live state the game writes every frame. The field only reads it. */
-export type FieldSignal = {
-  /** Ball height, percent of the arena. */
-  y: number;
-  /** Voice loudness 0–1 (practice mode uses a steady value). */
-  level: number;
-  /** Note the player is on, or -1 when between notes or silent. */
-  note: number;
-  /** Whether a pitch is currently being held. */
-  voiced: boolean;
-  /** Note the next gate asks for, or -1. */
-  target: number;
-  /** Distance travelled, in arena percent. */
-  world: number;
-  /** True while a run is in progress (records the pitch trace). */
-  live: boolean;
-  /** True while paused: keep the trace on screen without recording. */
-  held: boolean;
+type Run = ReturnType<typeof newSideRun>;
+export type ArcadeEffects = {
   bursts: { kind: 'clear' | 'miss'; note: number }[];
-  plucks: number[];
+  previewNote: number;
 };
+type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string };
+const stars = Array.from({ length: 48 }, (_, index) => ({
+  x: ((index * 97 + 19) % 487) / 487,
+  y: ((index * 37 + 7) % 251) / 251,
+  depth: (index % 3 + 1) / 3,
+}));
+const powerMarks: Record<RunnerPower, string> = { shield: '⬡', slow: '◷', double: '×2', magnet: '∩' };
+const wrap = (x: number, size: number) => ((x % size) + size) % size;
 
-export const newFieldSignal = (): FieldSignal => ({
-  y: gateY(0), level: 0, note: -1, voiced: false, target: -1, world: 0, live: false, held: false, bursts: [], plucks: [],
-});
-
-export const gateSpacing = gateX(0, 1) - gateX(0, 0);
-
-// Tuned constants. Strings are modelled as fixed-end standing waves; each partial
-// decays faster than the one below it, so a pluck starts bright and settles warm.
-const SEED = 16; // one teental cycle
-const PARTIALS = [1, 0.42, 0.24, 0.12, 0.07];
-const DECAYS = [2.1, 3.4, 5, 7, 9];
-const TRACE_POINTS = 260;
-const MISS = '#fb705d';
-
-function hash(x: number, y: number) {
-  let h = (x * 374761393 + y * 668265263 + SEED * 1442695041) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-function noise(x: number, y: number) {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  const u = (x - xi) ** 2 * (3 - 2 * (x - xi)), v = (y - yi) ** 2 * (3 - 2 * (y - yi));
-  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-function mulberry(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-type Mote = { x: number; y: number; vx: number; vy: number; life: number; age: number; size: number; color: string; fall: boolean };
-
-export function RunField({ signal, colors, interactive, onStringPress }: {
-  signal: RefObject<FieldSignal>;
-  colors: string[];
-  interactive: boolean;
-  onStringPress?: (note: number) => void;
+export function RunField({ run, effects, colors, phase, difficulty, onLane }: {
+  run: RefObject<Run>;
+  effects: RefObject<ArcadeEffects>;
+  colors: readonly string[];
+  phase: 'preview' | 'playing' | 'paused' | 'over';
+  difficulty: RunnerDifficulty;
+  onLane?: (note: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const strings = useRef(runNotes.map(() => ({ drive: 0, partials: PARTIALS.map(() => 0) })));
-  const pointerY = useRef<number | null>(null);
-  const press = useRef(onStringPress);
-  useEffect(() => { press.current = onStringPress; });
+  const phaseRef = useRef(phase);
+  useEffect(() => { phaseRef.current = phase; }, [phase]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const context = canvas?.getContext('2d');
     if (!canvas || !context) return;
     const pen: CanvasRenderingContext2D = context;
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const random = mulberry(SEED);
-    const trace: { w: number; y: number; level: number; note: number }[] = [];
-    const motes: Mote[] = [];
-    let width = 0, height = 0, ratio = 1, frame = 0, previous = 0, fade = 1;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let width = 1, height = 1, ratio = 1, frame = 0, previous = 0;
+    const previewRun = newSideRun(difficulty);
+    let lastRun: Run | null = null;
+    let track: { x: number; y: number }[] = [];
+    const sparks: Spark[] = [];
+    let lastPhase = phaseRef.current;
+    let shake = 0;
+    let groundGlow: CanvasGradient;
+    let haze: CanvasGradient;
 
     const resize = () => {
-      ratio = Math.min(2, window.devicePixelRatio || 1);
-      width = canvas.clientWidth;
-      height = canvas.clientHeight;
+      width = Math.max(1, canvas.clientWidth);
+      height = Math.max(1, canvas.clientHeight);
+      ratio = Math.min(2, devicePixelRatio || 1);
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
+      haze = pen.createRadialGradient(width * .68, height * .52, 0, width * .68, height * .52, width * .61);
+      haze.addColorStop(0, '#402076');
+      haze.addColorStop(.58, '#1b123d');
+      haze.addColorStop(1, '#100b23');
+      groundGlow = pen.createLinearGradient(0, height * .7, 0, height);
+      groundGlow.addColorStop(0, '#19103200');
+      groundGlow.addColorStop(1, '#813de154');
+      track = [];
     };
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
 
-    function pluck(index: number, strength = 1) {
-      const string = strings.current[index];
-      if (string) string.partials = string.partials.map((value, n) => Math.max(value, PARTIALS[n] * strength));
+    function drawWorld(scroll: number, time: number) {
+      pen.fillStyle = haze;
+      pen.fillRect(0, 0, width, height);
+      pen.fillStyle = '#d9c9ff';
+      for (const star of stars) {
+        const x = wrap(star.x * width - scroll * star.depth * .14, width);
+        pen.globalAlpha = (.12 + .35 * star.depth) * (.8 + Math.sin(time * 1.6 + star.x * 16) * .2);
+        pen.fillRect(x, star.y * height * .89, star.depth + .5, star.depth + .5);
+      }
+      pen.globalAlpha = 1;
+      const horizon = height * .71;
+      const span = Math.max(66, width * .125);
+      for (let i = -1; i < width / span + 1; i++) {
+        const x = i * span - wrap(scroll * .27, span);
+        const peak = height * (.19 + ((i + Math.floor(scroll * .27 / span) + 20) % 4) * .065);
+        pen.fillStyle = '#231443';
+        pen.strokeStyle = '#ab6bff22';
+        pen.beginPath();
+        pen.moveTo(x, horizon);
+        pen.lineTo(x + span * .25, horizon - peak);
+        pen.lineTo(x + span * .68, horizon - peak);
+        pen.lineTo(x + span, horizon);
+        pen.closePath();
+        pen.fill();
+        pen.stroke();
+      }
+      pen.fillStyle = groundGlow;
+      pen.fillRect(0, horizon, width, height - horizon);
+      pen.strokeStyle = '#a971f632';
+      pen.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const y = horizon + (height - horizon) * (i / 8) ** 2;
+        pen.moveTo(0, y);
+        pen.lineTo(width, y);
+      }
+      const gridStep = Math.max(32, width * .075);
+      const drift = wrap(scroll * .62, gridStep);
+      for (let i = -2; i < width / gridStep + 2; i++) {
+        const x = i * gridStep - drift;
+        pen.moveTo(width * .56 + (x - width * .56) * .37, horizon);
+        pen.lineTo(x, height);
+      }
+      pen.stroke();
+      pen.fillStyle = '#c796ff55';
+      pen.fillRect(0, 0, width, 1);
+      pen.fillRect(0, height * .975, width, 1);
     }
 
-    function burst(kind: 'clear' | 'miss', note: number, scroll: number) {
-      if (still.matches) return;
-      const px = (ballX / 100) * width + scroll;
-      const py = (kind === 'clear' ? gateY(note) : signal.current.y) / 100 * height;
-      const count = kind === 'clear' ? 34 : 16;
-      for (let i = 0; i < count; i++) {
-        const angle = kind === 'clear' ? (random() - 0.5) * Math.PI * 1.4 : -Math.PI / 2 + (random() - 0.5) * 2.2;
-        const speed = (kind === 'clear' ? 40 : 70) + random() * 90;
-        motes.push({
-          x: px, y: py + (random() - 0.5) * height * 0.06,
-          vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-          life: 0.8 + random() * 0.9, age: 0, size: 0.8 + random() * 1.6,
-          color: kind === 'clear' ? colors[note] : MISS, fall: kind === 'miss',
-        });
+    function gateBlock(x: number, y: number, w: number, h: number, color: string, bottomLip: boolean, kind: string, angle: number) {
+      if (h <= 0) return;
+      const bevel = Math.min(w * (kind === 'narrow' ? .42 : .24), h * .24, 18);
+      const lip = bottomLip ? y + h : y;
+      const far = bottomLip ? y : y + h;
+      const direction = bottomLip ? -1 : 1;
+      const core = x + w / 2;
+      const shoulder = lip + direction * Math.min(h * .53, w * .82);
+      const neck = lip + direction * Math.min(h * .82, w * 1.28);
+      const inset = w * (kind === 'musical' ? .13 : .23);
+      pen.fillStyle = color + '1c';
+      pen.fillRect(x, y, w, h);
+      const body = pen.createLinearGradient(x, 0, x + w, 0);
+      body.addColorStop(0, '#170e2d');
+      body.addColorStop(.19, color + '98');
+      body.addColorStop(.22, '#2a1a48');
+      body.addColorStop(.78, '#211536');
+      body.addColorStop(1, color + '76');
+      pen.beginPath();
+      pen.moveTo(x + inset, far);
+      pen.lineTo(x + inset, neck);
+      if (kind === 'moving') {
+        pen.bezierCurveTo(core - w * .11, shoulder, x, shoulder, x, lip + bevel * direction * 2);
+        pen.quadraticCurveTo(x, lip, x + bevel, lip);
+      } else if (kind === 'rotating') {
+        pen.lineTo(x, shoulder);
+        pen.lineTo(x, lip + bevel * direction * 2);
+        pen.quadraticCurveTo(x, lip, x + bevel, lip);
+      } else {
+        pen.lineTo(x, shoulder);
+        pen.lineTo(x, lip + bevel * direction);
+        pen.lineTo(x + bevel, lip);
       }
-      if (motes.length > 400) motes.splice(0, motes.length - 400);
+      pen.lineTo(x + w - bevel, lip);
+      if (kind === 'moving') {
+        pen.quadraticCurveTo(x + w, lip, x + w, lip + bevel * direction * 2);
+        pen.bezierCurveTo(x + w, shoulder, core + w * .11, shoulder, x + w - inset, neck);
+      } else if (kind === 'rotating') {
+        pen.quadraticCurveTo(x + w, lip, x + w, lip + bevel * direction * 2);
+        pen.lineTo(x + w, shoulder);
+      } else {
+        pen.lineTo(x + w, lip + bevel * direction);
+        pen.lineTo(x + w, shoulder);
+      }
+      pen.lineTo(x + w - inset, neck);
+      pen.lineTo(x + w - inset, far);
+      pen.closePath();
+      pen.fillStyle = body;
+      pen.fill();
+      pen.strokeStyle = color + 'd9';
+      pen.lineWidth = 1.1;
+      pen.stroke();
+      pen.save();
+      pen.clip();
+      pen.strokeStyle = color + '36';
+      for (let row = 0; row < h; row += kind === 'musical' ? 9 : 15) {
+        const line = far - direction * row;
+        pen.beginPath();
+        pen.moveTo(x + w * .25, line);
+        pen.lineTo(x + w * .77, line + direction * 4);
+        pen.stroke();
+      }
+      if (kind === 'rotating') {
+        const rotor = Math.min(w * .36, h * .3);
+        pen.translate(x + w / 2, lip + direction * (rotor + bevel));
+        pen.rotate(angle);
+        pen.strokeStyle = color;
+        pen.beginPath();
+        pen.arc(0, 0, rotor, 0, Math.PI * 2);
+        pen.moveTo(-rotor, 0);
+        pen.lineTo(rotor, 0);
+        pen.moveTo(0, -rotor);
+        pen.lineTo(0, rotor);
+        pen.stroke();
+      }
+      pen.restore();
+      pen.strokeStyle = color;
+      pen.shadowColor = color;
+      pen.shadowBlur = 13;
+      pen.lineWidth = kind === 'musical' ? 4 : 2;
+      pen.beginPath();
+      pen.moveTo(x + bevel, lip);
+      pen.lineTo(x + w - bevel, lip);
+      pen.stroke();
+      pen.shadowBlur = 0;
+    }
+
+    function token(x: number, y: number, color: string, symbol: string, size: number, pulse: number) {
+      pen.save();
+      pen.translate(x, y + pulse);
+      pen.strokeStyle = color;
+      pen.fillStyle = '#17112c';
+      pen.shadowColor = color;
+      pen.shadowBlur = 12;
+      pen.lineWidth = 1.3;
+      pen.beginPath();
+      pen.moveTo(0, -size);
+      pen.lineTo(size, 0);
+      pen.lineTo(0, size);
+      pen.lineTo(-size, 0);
+      pen.closePath();
+      pen.fill();
+      pen.stroke();
+      pen.shadowBlur = 0;
+      pen.fillStyle = color;
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      pen.font = '700 ' + Math.round(size * 1.13) + 'px system-ui';
+      pen.fillText(symbol, 0, -.3);
+      pen.restore();
     }
 
     function draw(now: number) {
       frame = requestAnimationFrame(draw);
-      const dt = previous ? Math.min(0.05, (now - previous) / 1000) : 0;
+      const dt = previous ? Math.min(.045, (now - previous) / 1000) : 0;
       previous = now;
-      const t = now / 1000;
-      const s = signal.current;
-      const scroll = (s.world / 100) * width;
-      const calm = still.matches;
-
-      for (const index of s.plucks.splice(0)) pluck(index);
-      for (const event of s.bursts.splice(0)) {
-        burst(event.kind, event.note, scroll);
-        if (event.kind === 'clear') pluck(event.note, 0.8);
+      const phase = phaseRef.current;
+      const preview = phase === 'preview';
+      if (phase !== lastPhase || run.current !== lastRun) {
+        if (lastPhase !== 'playing' || preview) track = [];
+        lastPhase = phase;
+        lastRun = run.current;
       }
-
-      // Record the sung contour while a run is live; let it fade out afterwards.
-      if (trace.length && s.world < trace[trace.length - 1].w) trace.length = 0; // a new run began
-      if (s.live) {
-        fade = 1;
-        const last = trace[trace.length - 1];
-        if (!last || s.world - last.w > 0.12) {
-          trace.push({ w: s.world, y: s.voiced ? s.y : NaN, level: s.level, note: s.note });
-          if (trace.length > TRACE_POINTS) trace.shift();
-        }
-      } else if (!s.held) {
-        fade = Math.max(0, fade - dt * 0.6);
-        if (!fade) trace.length = 0;
-      }
+      const current = preview ? previewRun : run.current;
+      const seconds = reduced.matches ? 0 : now / 1000;
+      const travel = runTravel(current.progress, current.score);
+      const scroll = travel * width / 100;
+      const demoInset = preview && width > 650 ? .40 : 0;
+      const scale = demoInset ? .47 : 1;
+      const project = (x: number) => (demoInset + x / 100 * scale) * width;
+      const px = project(ballX);
+      const selected = effects.current.previewNote;
+      const py = (preview && selected >= 0 ? gateY(selected) : current.y) * height / 100;
+      const color = colors[preview && selected >= 0 ? selected : current.queue[0]];
+      const radius = Math.max(8, Math.min(width * .025, height * .035, 15));
 
       pen.setTransform(ratio, 0, 0, ratio, 0, 0);
-      pen.clearRect(0, 0, width, height);
-      pen.lineCap = 'round';
-      pen.lineJoin = 'round';
-
-      // Strings. The note you hold drives its string by sympathy; others ring down.
-      strings.current.forEach((string, index) => {
-        const resonant = s.voiced && s.note === index;
-        const goal = resonant ? 0.25 + s.level * 0.75 : 0;
-        string.drive += (goal - string.drive) * (1 - Math.exp(-dt * (goal > string.drive ? 12 : 3)));
-        string.partials = string.partials.map((value, n) =>
-          Math.max(value * Math.exp(-dt * DECAYS[n]), string.drive * PARTIALS[n] * 0.7));
-        const energy = string.partials.reduce((sum, value, n) => sum + value / PARTIALS[n], 0) / PARTIALS.length;
-        const base = (gateY(index) / 100) * height;
-        const isTarget = s.target === index;
-        const omega = 7 * 2 ** (runNotes[index].semi / 12);
-        pen.strokeStyle = colors[index];
-        pen.globalAlpha = Math.min(0.95, 0.16 + (isTarget ? 0.2 : 0) + energy * 0.6);
-        pen.lineWidth = 1 + energy * 1.2;
-        pen.beginPath();
-        const steps = calm ? 1 : 72;
-        for (let step = 0; step <= steps; step++) {
-          const u = step / steps;
-          let y = 0;
-          if (!calm) {
-            for (let n = 0; n < PARTIALS.length; n++) {
-              y += string.partials[n] * Math.sin((n + 1) * Math.PI * u) * Math.cos((n + 1) * omega * t + n * 1.3);
-            }
-            // Jawari: the bridge end buzzes a little when the string is excited.
-            y += energy * 0.35 * (noise(u * 40, t * 30) - 0.5) * Math.max(0, 1 - u * 8);
-          }
-          const x = u * width;
-          const py = base + y * height * 0.022;
-          if (step) pen.lineTo(x, py); else pen.moveTo(x, py);
+      drawWorld(scroll, seconds);
+      for (const event of effects.current.bursts.splice(0)) {
+        if (reduced.matches) continue;
+        if (event.kind === 'miss') shake = .24;
+        for (let i = 0; i < 18; i++) {
+          const a = i * 2.4;
+          sparks.push({ x: px, y: py, vx: Math.cos(a) * (36 + i * 5), vy: Math.sin(a) * (44 + i * 4),
+            life: .38 + i * .018, color: event.kind === 'miss' ? '#ff86bd' : colors[event.note] });
         }
-        pen.stroke();
-      });
-
-      // Meend trace: the pitch actually sung, scrolling away with the gates.
-      const ballPx = (ballX / 100) * width;
-      pen.globalAlpha = 1;
-      for (let i = 1; i < trace.length; i++) {
-        const a = trace[i - 1], b = trace[i];
-        if (Number.isNaN(a.y) || Number.isNaN(b.y)) continue;
-        const xb = ballPx - ((s.world - b.w) / 100) * width;
-        if (xb < 0) continue;
-        const xa = ballPx - ((s.world - a.w) / 100) * width;
-        pen.globalAlpha = fade * (0.12 + 0.7 * (xb / ballPx) ** 1.6);
-        pen.strokeStyle = b.note >= 0 ? colors[b.note] : '#e8f3ec';
-        pen.lineWidth = 1.2 + b.level * 4.5;
-        pen.beginPath();
-        pen.moveTo(xa, (a.y / 100) * height);
-        pen.lineTo(xb, (b.y / 100) * height);
-        pen.stroke();
+      }
+      pen.save();
+      if (shake > 0) {
+        shake = Math.max(0, shake - dt);
+        pen.translate(Math.sin(now * .12) * shake * 23, 0);
+      }
+      const gates = [current.previous, ...current.queue];
+      for (let index = 0; index < gates.length; index++) {
+        const note = gates[index];
+        if (note == null) continue;
+        const offset = index - 1;
+        const number = current.score + offset;
+        const x = project(gateX(current.progress, offset, current.score));
+        const w = gateWidth * width * scale / 100;
+        if (x + w < 0 || x - w > width) continue;
+        const opening = gateOpening(note, number, current.clock, current.difficulty);
+        const top = opening.top * height / 100;
+        const bottom = opening.bottom * height / 100;
+        gateBlock(x - w / 2, 0, w, top, colors[note], true, opening.kind, opening.angle);
+        gateBlock(x - w / 2, bottom, w, height - bottom, colors[note], false, opening.kind, opening.angle);
+        pen.fillStyle = colors[note];
+        pen.textAlign = 'center';
+        pen.textBaseline = 'bottom';
+        pen.font = '800 ' + Math.min(15, Math.max(10, w * .27)) + 'px system-ui';
+        pen.fillText(runNotes[note].name, x, top - 7);
+        if (offset < 0) continue;
+        const bob = Math.sin(seconds * 4 + number) * 3;
+        const size = Math.min(14, Math.max(9, width * .017));
+        if (offset > 0 || !current.noteTaken) {
+          const p = runnerNotePosition(note, number, travel, current.y, current.powers.magnet > current.clock);
+          const pickupX = project(p.x);
+          if (pickupX > 0 && pickupX < width) token(pickupX, p.y * height / 100, colors[note], '♪', size, bob);
+        }
+        const bonus = runnerPickup(note, number, true);
+        if (bonus.power && (offset > 0 || !current.powerTaken)) {
+          const pickupX = project(bonus.x - travel);
+          if (pickupX > 0 && pickupX < width) token(pickupX, bonus.y * height / 100, '#e8adff', powerMarks[bonus.power], size * .9, -bob);
+        }
       }
 
-      // Motes ride a noise flow field and the world scroll.
-      for (let i = motes.length - 1; i >= 0; i--) {
-        const mote = motes[i];
-        mote.age += dt;
-        if (mote.age >= mote.life) { motes.splice(i, 1); continue; }
-        const angle = noise(mote.x * 0.012, mote.y * 0.012 + t * 0.4) * Math.PI * 4;
-        mote.vx += Math.cos(angle) * 60 * dt;
-        mote.vy += (mote.fall ? 260 : Math.sin(angle) * 60) * dt;
-        mote.vx *= 1 - dt * 2.2;
-        mote.vy *= 1 - dt * (mote.fall ? 0.8 : 2.2);
-        mote.x += mote.vx * dt;
-        mote.y += mote.vy * dt;
-        const k = 1 - mote.age / mote.life;
-        pen.globalAlpha = k * k;
-        pen.fillStyle = mote.color;
+      if (!reduced.matches && phase === 'playing' && current.speed > 0) {
+        const stride = Math.max(1, width * dt * (.16 + current.speed * .06));
+        track = track.map(point => ({ x: point.x - stride, y: point.y }));
+        track.push({ x: px, y: py });
+        if (track.length > 26) track.shift();
+      } else if (phase === 'playing') {
+        track.shift();
+      }
+      const last = track.length - 1;
+      if (last > 0) {
+        pen.lineCap = 'round';
+        pen.shadowColor = color;
+        pen.shadowBlur = 10;
+        for (let i = 1; i <= last; i++) {
+          const t = i / last;
+          pen.globalAlpha = t * t * .66;
+          pen.strokeStyle = color;
+          pen.lineWidth = radius * t * .85;
+          pen.beginPath();
+          pen.moveTo(track[i - 1].x, track[i - 1].y);
+          pen.lineTo(track[i].x, track[i].y);
+          pen.stroke();
+        }
+        pen.globalAlpha = 1;
+        pen.shadowBlur = 0;
+      }
+      const orb = pen.createRadialGradient(px - radius * .34, py - radius * .39, 0, px, py, radius);
+      orb.addColorStop(0, '#fff');
+      orb.addColorStop(.43, '#f3eaff');
+      orb.addColorStop(.72, color);
+      orb.addColorStop(1, '#8154e0');
+      pen.fillStyle = orb;
+      pen.shadowColor = color;
+      pen.shadowBlur = 24;
+      pen.beginPath();
+      pen.arc(px, py, radius, 0, Math.PI * 2);
+      pen.fill();
+      pen.shadowBlur = 0;
+      if (current.powers.shield > current.clock) {
+        pen.strokeStyle = '#78f7e8';
+        pen.lineWidth = 1.5;
         pen.beginPath();
-        pen.arc(mote.x - scroll, mote.y, mote.size * (0.6 + k * 0.6), 0, Math.PI * 2);
-        pen.fill();
+        pen.arc(px, py, radius + 6, 0, Math.PI * 2);
+        pen.stroke();
+      }
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const spark = sparks[i];
+        spark.life -= dt;
+        if (spark.life <= 0) { sparks.splice(i, 1); continue; }
+        spark.x += spark.vx * dt;
+        spark.y += spark.vy * dt;
+        pen.globalAlpha = Math.min(1, spark.life * 2);
+        pen.fillStyle = spark.color;
+        pen.fillRect(spark.x, spark.y, 2.2, 2.2);
       }
       pen.globalAlpha = 1;
+      pen.restore();
     }
 
     frame = requestAnimationFrame(draw);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+  }, [colors, difficulty, effects, run]);
+
+  return <canvas ref={canvasRef} className={styles.gameCanvas} aria-hidden="true" onPointerDown={onLane ? (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const y = (event.clientY - rect.top) * 100 / rect.height;
+    const closest = runNotes.reduce((best, _, index) => Math.abs(gateY(index) - y) < Math.abs(gateY(best) - y) ? index : best, 0);
+    onLane(closest);
+  } : undefined} />;
+}
+
+export function VoiceWaveform({ samples, active }: { samples: RefObject<Float32Array>; active: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const context = canvas?.getContext('2d');
+    if (!canvas || !context) return;
+    const pen: CanvasRenderingContext2D = context;
+    let frame = 0, width = 0, height = 0, ratio = 1;
+    let gradient: CanvasGradient;
+    const resize = () => {
+      ratio = Math.min(2, devicePixelRatio || 1);
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      gradient = pen.createLinearGradient(0, 0, width, 0);
+      gradient.addColorStop(0, '#a47aff');
+      gradient.addColorStop(.5, '#6cf5cf');
+      gradient.addColorStop(1, '#9bbdff');
+      if (!active) paint();
     };
-  }, [colors, signal]);
+    function paint() {
+      pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+      pen.clearRect(0, 0, width, height);
+      pen.strokeStyle = active ? gradient : '#79668e';
+      pen.lineWidth = 1.5;
+      pen.beginPath();
+      for (let index = 0; index < samples.current.length; index++) {
+        const x = index * width / (samples.current.length - 1);
+        const y = height / 2 - (active ? Math.max(-.46, Math.min(.46, samples.current[index] * 4)) * height : 0);
+        if (index) pen.lineTo(x, y); else pen.moveTo(x, y);
+      }
+      pen.stroke();
+    }
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+    const draw = () => {
+      paint();
+      frame = requestAnimationFrame(draw);
+    };
+    if (active) draw();
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+  }, [active, samples]);
 
-  function nearest(event: React.PointerEvent<HTMLCanvasElement>) {
-    const box = event.currentTarget.getBoundingClientRect();
-    const y = ((event.clientY - box.top) / box.height) * 100;
-    let best = -1, distance = 7;
-    runNotes.forEach((_, index) => {
-      const d = Math.abs(gateY(index) - y);
-      if (d < distance) { distance = d; best = index; }
-    });
-    return { y, best };
-  }
-
-  return (
-    <canvas
-      ref={canvasRef}
-      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', touchAction: 'none', cursor: interactive ? 'pointer' : 'default' }}
-      onPointerMove={(event) => {
-        // Strum: crossing a string plucks it softly.
-        const { y } = nearest(event);
-        const last = pointerY.current;
-        pointerY.current = y;
-        if (last === null) return;
-        runNotes.forEach((_, index) => {
-          const line = gateY(index);
-          if ((last - line) * (y - line) < 0) {
-            const string = strings.current[index];
-            string.partials = string.partials.map((value, n) => Math.max(value, PARTIALS[n] * 0.55));
-          }
-        });
-      }}
-      onPointerLeave={() => { pointerY.current = null; }}
-      onPointerDown={(event) => {
-        if (!interactive) return;
-        const { best } = nearest(event);
-        if (best >= 0) press.current?.(best);
-      }}
-    />
-  );
+  return <canvas ref={ref} className={styles.waveform} aria-hidden="true" />;
 }

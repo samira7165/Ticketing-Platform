@@ -37,7 +37,7 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: 'sa-re-ga-run',
-    title: 'Sa Re Ga Run',
+    title: 'Sargam Beat',
     tagline: 'Sing Sa, Re, Ga or Ma to raise and lower a ball through gaps in a scrolling obstacle course.',
     href: '/game/sa-re-ga-run',
     bg: '#102c29', fg: '#f5fff1', accent: '#dcff79', badge: 'Voice',
