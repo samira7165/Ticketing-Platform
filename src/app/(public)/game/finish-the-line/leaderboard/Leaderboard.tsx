@@ -62,11 +62,11 @@ export function Leaderboard() {
           ))}
         </div>
         {scope === 'day' && (
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <div className="lb-date-controls">
             <button className="btn btn-ghost lb-step" onClick={() => setDate(shiftDate(date, -1))} aria-label="Previous day">&lsaquo;</button>
             <label>
               <span className="sr-only">Pick a day</span>
-              <input className="input" type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ height: 48, width: 170 }} />
+              <input className="input" type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
             </label>
             <button className="btn btn-ghost lb-step" onClick={() => setDate(shiftDate(date, 1))} disabled={date >= today} aria-label="Next day">&rsaquo;</button>
           </div>

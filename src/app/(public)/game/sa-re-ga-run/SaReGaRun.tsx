@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { decimate, detectPitch, median, rms, runnerVoiceGate } from '@/lib/games/sing/pitch';
-import { advanceSideRun, gateY, groundY, newSideRun, runnerCombo, runnerDifficulties, runnerPowerLabels, runnerVoiceY, runNotes as notes, type RunnerDifficulty, type RunnerPower } from '@/lib/games/sing/game';
+import { advanceSideRun, gateY, groundY, newSideRun, runnerCombo, runnerDifficulties, runnerPitchY, runnerPowerLabels, runNotes as notes, type RunnerDifficulty, type RunnerPower } from '@/lib/games/sing/game';
 import { RunField, VoiceWaveform, type ArcadeEffects } from './RunField';
 import styles from './run.module.css';
 
@@ -11,11 +11,10 @@ const colors = ['#ffdc63', '#62efd0', '#a8bbff', '#ff91cc'];
 const bestKey = 'gpc-sa-re-ga-side-run-best';
 const pointsKey = 'gpc-sa-re-ga-arcade-best';
 const powerSymbolsForHud: Record<RunnerPower, string> = { shield: '⬡', slow: '◷', double: '×2', magnet: '∩' };
-const maxSaHz = 1000;
-const voiceReleaseMs = 140;
+const voiceReleaseMs = 250;
 /** Maps microphone RMS (about 0.004 quiet to 0.16 loud) onto 0–1. */
 const loudness = (value: number) => Math.min(1, Math.max(0, (Math.log10(Math.max(value, 1e-6)) + 2.4) / 1.6));
-const maxNoteHz = Math.ceil(maxSaHz * 2 ** (notes[notes.length - 1].semi / 12)) + 60;
+const maxNoteHz = 2000;
 type Phase = 'idle' | 'permission' | 'running' | 'paused' | 'over';
 type Mic = {
   context: AudioContext;
@@ -44,7 +43,6 @@ export function SaReGaRun() {
   const waveform = useRef(new Float32Array(112));
   const effects = useRef<ArcadeEffects>({ bursts: [], previewNote: -1 });
   const soundContext = useRef<AudioContext | null>(null);
-  const soundTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mutedRef = useRef(false);
   const voiceRange = useRef({ noise: 0.001, normal: 0.025 });
   const mic = useRef<Mic | null>(null);
@@ -62,8 +60,6 @@ export function SaReGaRun() {
   }
 
   function closeSounds() {
-    if (soundTimeout.current !== null) clearTimeout(soundTimeout.current);
-    soundTimeout.current = null;
     const context = soundContext.current;
     soundContext.current = null;
     void context?.close().catch(() => {});
@@ -167,7 +163,7 @@ export function SaReGaRun() {
       context = new AudioContext();
       pendingContext.current = context;
       void context.resume().catch(() => {});
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, autoGainControl: false, noiseSuppression: true } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, autoGainControl: false, noiseSuppression: false } });
       if (request.current !== attempt) return;
       const analyser = context.createAnalyser();
       analyser.fftSize = context.sampleRate > 64000 ? 4096 : 2048;
@@ -246,7 +242,6 @@ export function SaReGaRun() {
     let latestHz = 0;
     let latestPitch = 0;
     let inputLevel = 0;
-    let voiceStrength = 1;
     let powerAtLastSample = 0;
     const recentPitches: number[] = [];
     let displayedNote = -1;
@@ -255,7 +250,7 @@ export function SaReGaRun() {
       const dt = previous ? Math.min(0.045, (now - previous) / 1000) : 0;
       previous = now;
       const audio = mic.current;
-      if (audio && now - sampled >= 35) {
+      if (audio && now - sampled >= 25) {
         sampled = now;
         const { analyser, samples, half, context } = audio;
         analyser.getFloatTimeDomainData(samples);
@@ -294,9 +289,7 @@ export function SaReGaRun() {
           const smoothed = median(recentPitches);
           latestHz = hz;
           latestPitch = smoothed;
-          const strength = power / Math.max(range.normal, 0.001);
-          voiceStrength = tracking ? voiceStrength + (strength - voiceStrength) * 0.36 : strength;
-          voiceY = runnerVoiceY(smoothed, voiceStrength);
+          voiceY = runnerPitchY(smoothed);
           voiceAt.current = now;
           const note = notes.findIndex(({ semi }) => Math.abs(smoothed - semi) <= 0.8);
           if (note !== displayedNote) {
@@ -315,24 +308,18 @@ export function SaReGaRun() {
 
       const current = run.current;
       const previousScore = current.score;
-      const previousOutcome = current.outcome;
+      const previousAvoided = current.avoided;
       const previousEvent = current.event;
-      const gateNote = current.queue[0];
       const hasPitch = mode === 'practice' || now - voiceAt.current <= voiceReleaseMs;
       advanceSideRun(current, dt, mode === 'practice' ? gateY(current.inputNote) : hasPitch ? voiceY : groundY,
         Math.random, mode === 'practice' ? undefined : hasPitch ? inputLevel : null,
         mode === 'voice' ? displayedNote : undefined);
-      if (current.outcome && (current.outcome !== previousOutcome || current.score > previousScore)) {
-        effects.current.bursts.push({ kind: current.outcome, note: gateNote });
-      }
       if (current.event && current.event !== previousEvent) {
         playEffect(current.event);
-        if (current.event.sound === 'note' || current.event.sound === 'power') {
-          effects.current.bursts.push({ kind: 'clear', note: current.event.note });
-        }
+        effects.current.bursts.push({ kind: current.event.sound === 'miss' ? 'miss' : 'clear', note: current.event.note });
       }
-      if (mode === 'voice' && current.score > previousScore) {
-        const score = current.score;
+      if (mode === 'voice' && current.avoided > previousAvoided) {
+        const score = current.avoided;
         setBest((record) => Math.max(record, score));
         try {
           if (score > (Number(localStorage.getItem(bestKey)) || 0)) localStorage.setItem(bestKey, String(score));
@@ -342,19 +329,6 @@ export function SaReGaRun() {
         hudAt = now;
         setView({ ...current, powers: { ...current.powers } });
         if (mode === 'voice') setVoice({ hz: latestHz, pitch: latestPitch, level: loudness(powerAtLastSample) });
-      }
-      if (current.outcome === 'miss') {
-        setDetected(-1);
-        if (mode === 'voice') {
-          setBestPoints((record) => Math.max(record, current.points));
-          try {
-            if (current.points > (Number(localStorage.getItem(pointsKey)) || 0)) localStorage.setItem(pointsKey, String(current.points));
-          } catch {}
-        }
-        releaseMic();
-        soundTimeout.current = setTimeout(closeSounds, 240);
-        setPhase('over');
-        return;
       }
       frame = requestAnimationFrame(update);
     }
@@ -412,10 +386,18 @@ export function SaReGaRun() {
   const micLabel = phase === 'permission' ? 'Permission pending' : micSuspended ? 'Mic suspended' : voiceActive ? 'Mic active' : error ? 'Mic unavailable' : 'Mic off';
 
   function endRun() {
+    const current = run.current;
+    if (mode === 'voice') {
+      setBestPoints((record) => Math.max(record, current.points));
+      try {
+        if (current.points > (Number(localStorage.getItem(pointsKey)) || 0)) localStorage.setItem(pointsKey, String(current.points));
+      } catch {}
+    }
     releaseMic();
     closeSounds();
-    setPhase('idle');
-    setView(newSideRun(difficulty));
+    setDetected(-1);
+    setView({ ...current });
+    setPhase('over');
   }
 
   return (
@@ -443,7 +425,7 @@ export function SaReGaRun() {
             onLane={phase === 'running' && mode === 'practice' ? pressString : undefined} />
           {preview && <section className={styles.launch} aria-label="Start game">
             <h1>SARGAM <em>BEAT</em></h1>
-            <p>Sing in your own voice. Hold each gate’s note as you reach it. Sing louder to lift, and stop singing to land.</p>
+            <p>Hold “Saaa” to float. Glide your pitch higher to rise or lower to descend. If you hit a gate, line up with its opening to retry.</p>
             {error && <p role="alert" className={styles.error}>{error}</p>}
             {phase === 'permission' && <p role="status">Allow microphone access to continue.</p>}
             {phase === 'idle' && <label className={styles.difficulty}><span>Difficulty</span>
@@ -482,13 +464,12 @@ export function SaReGaRun() {
             <section className={styles.results} aria-label="Run results">
               <h2>Run complete</h2>
               <div className={styles.finalScore}><span>Final score</span><strong>{view.points}</strong><small>Voice best {bestPoints}</small></div>
-              <p role="status">{view.feedback}</p>
               <dl>
                 <div><dt>Distance</dt><dd>{view.meters} m</dd></div>
                 <div><dt>Notes</dt><dd>{view.collected}</dd></div>
                 <div><dt>Gates avoided</dt><dd>{view.avoided}</dd></div>
                 <div><dt>Highest combo</dt><dd>{runnerCombo(view.bestStreak)}×</dd></div>
-                <div><dt>Gate accuracy</dt><dd>{Math.round(100 * view.avoided / (view.score + 1))}%</dd></div>
+                <div><dt>Gate accuracy</dt><dd>{view.score ? Math.round(100 * view.avoided / view.score) : 0}%</dd></div>
                 <div><dt>Perfect gates</dt><dd>{view.perfect}</dd></div>
               </dl>
               <details className={styles.records}><summary>Run details</summary><p>Best streak {view.bestStreak} · Voice gate record {best}</p></details>
@@ -533,7 +514,7 @@ export function SaReGaRun() {
             </> : <>
               <strong>{micSuspended ? 'Microphone audio is paused' : playing ? pitchPrompt : 'Voice controls'}</strong>
               <span>↑ Higher pitch <b>↓ Lower pitch</b></span>
-              <span>+ Louder lifts and speeds up <b>Silence drops</b></span>
+              <span>Hold a note to float <b>Silence lands</b></span>
               {voiceActive && !voice.hz && !micSuspended && <span>{voice.level > .03 ? 'Sound detected. Hold a steady sung note.' : 'Waiting for your voice.'}</span>}
             </>}
             {micSuspended && <button className={styles.utility} onClick={() => void mic.current?.context.resume().catch(() => {})}>Resume microphone</button>}

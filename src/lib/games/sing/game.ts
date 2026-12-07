@@ -202,13 +202,7 @@ export function pitchY(semitones: number) {
 }
 
 export function runnerPitchY(semitones: number) {
-  const stable = runNotes.find(({ semi }) => Math.abs(semitones - semi) <= 0.65);
-  return pitchY(stable?.semi ?? semitones);
-}
-
-export function runnerVoiceY(semitones: number, loudnessRatio: number) {
-  const lift = Math.min(34, Math.max(0, loudnessRatio - 1.12) * 54);
-  return Math.max(9, runnerPitchY(semitones) - lift);
+  return Math.min(groundY - 4, pitchY(semitones));
 }
 
 type RunnerEvent = { label: string; points: number; note: number; sound: 'note' | 'clear' | 'power' | 'miss' };
@@ -217,12 +211,12 @@ export function newSideRun(difficulty: RunnerDifficulty = 'beginner') {
   return {
     difficulty, score: 0, points: 0, meters: 0, speed: 1, streak: 0, bestStreak: 0,
     collected: 0, perfect: 0, nearMisses: 0, avoided: 0, clock: 0,
-    noteTaken: false, powerTaken: false, shieldedGate: false, clearance: Infinity,
+    noteTaken: false, powerTaken: false, gateMissed: false, clearance: Infinity,
+    blocked: false, fallUntil: 0,
     powers: { shield: 0, slow: 0, double: 0, magnet: 0 },
     event: null as RunnerEvent | null,
     inputNote: 0, y: groundY, progress: 0,
     queue: [0, 1, 2, 3], previous: null as number | null,
-    feedback: '', outcome: null as 'clear' | 'miss' | null,
   };
 }
 
@@ -235,28 +229,60 @@ export function advanceSideRun(
   volume?: number | null,
   sungNote?: number,
 ) {
-  if (run.outcome === 'miss') return;
   run.clock += dt;
   const active = (power: RunnerPower) => run.powers[power] > run.clock;
   const award = (label: string, base: number, note: number, sound: RunnerEvent['sound']) => {
     const points = base * runnerCombo(run.streak) * (active('double') ? 2 : 1);
     run.points += points;
     run.event = { label, points, note, sound };
-    run.feedback = label;
   };
-  run.y += (inputY - run.y) * (1 - Math.exp(-dt * 12));
-  if (Math.abs(inputY - run.y) < 0.05) run.y = inputY;
   const distance = gateDistance(run.score) - gateDistance(run.score - 1);
+  const note = run.queue[0];
+  const opening = gateOpening(note, run.score, run.clock, run.difficulty);
+  const clearanceAt = (y: number) => Math.min(y - opening.top, opening.bottom - y);
+  const matchingNote = sungNote === undefined || sungNote === note;
+  const falling = run.clock < run.fallUntil;
+  const aimingAtGap = matchingNote && clearanceAt(inputY) > ballRadiusY;
+  const targetY = falling ? groundY : inputY;
+  run.y += (targetY - run.y) * (1 - Math.exp(-dt * (falling ? 16 : 12)));
+  if (Math.abs(targetY - run.y) < 0.05) run.y = targetY;
+  if (run.blocked && !falling && aimingAtGap && clearanceAt(run.y) > ballRadiusY) run.blocked = false;
+
   const intensity = volume === null ? 0 : volume === undefined ? 1 : 0.7 + 0.65 * Math.min(1, Math.max(0, volume));
   const pace = 3.6 / Math.max(1.65, 3.6 - run.score * 0.12);
   run.speed = runnerDifficulties[run.difficulty].speed * intensity * pace * (active('slow') ? 0.62 : 1);
-  run.progress += (dt * firstGateDistance * run.speed) / (distance * 3.6);
+  if (run.blocked) run.speed = 0;
+  else {
+    const nextProgress = run.progress + (dt * firstGateDistance * run.speed) / (distance * 3.6);
+    const entryProgress = 1 - (gateWidth + 2 * ballRadiusX) / distance;
+    const centerProgress = 1 - (gateWidth / 2 + ballRadiusX) / distance;
+    const closest = Math.max(run.progress, Math.min(nextProgress, centerProgress));
+    const distanceX = Math.max(0, Math.abs(gateX(closest, 0, run.score) - ballX) - gateWidth / 2);
+    const distanceY = Math.max(0, clearanceAt(run.y));
+    if (distanceX === 0) run.clearance = Math.min(run.clearance, distanceY);
+    const hitWall = nextProgress > entryProgress && (distanceX / ballRadiusX) ** 2 + (distanceY / ballRadiusY) ** 2 <= 1;
+    if (hitWall || (nextProgress >= 1 && !matchingNote)) {
+      run.progress = entryProgress;
+      run.speed = 0;
+      run.blocked = true;
+      run.gateMissed = true;
+      run.fallUntil = run.clock + 0.55;
+      if (active('shield')) {
+        run.powers.shield = 0;
+        award('Shield saved your combo', 0, note, 'power');
+      } else {
+        run.streak = 0;
+        award(`Hit · line up with ${runNotes[note].name} to retry`, 0, note, 'miss');
+      }
+      return;
+    }
+    run.progress = nextProgress;
+  }
+
   const travel = runTravel(run.progress, run.score);
-  const meters = runnerMeters(travel);
+  const meters = Math.max(run.meters, runnerMeters(travel));
   run.points += meters - run.meters;
   run.meters = meters;
-  const x = gateX(run.progress, 0, run.score);
-  const note = run.queue[0];
   const pickup = runnerNotePosition(note, run.score, travel, run.y, active('magnet'));
   if (!run.noteTaken && Math.abs(pickup.x - ballX) <= 3.5 && Math.abs(run.y - pickup.y) <= 9) {
     run.noteTaken = true;
@@ -269,29 +295,12 @@ export function advanceSideRun(
     run.powers[bonus.power] = run.clock + powerDuration[bonus.power];
     award(runnerPowerLabels[bonus.power], 0, note, 'power');
   }
-  const opening = gateOpening(note, run.score, run.clock, run.difficulty);
-  const distanceX = Math.max(0, Math.abs(x - ballX) - gateWidth / 2);
-  const distanceY = Math.max(0, Math.min(run.y - opening.top, opening.bottom - run.y));
-  if (distanceX === 0) run.clearance = Math.min(run.clearance, distanceY);
-  const wrongNote = run.progress >= 1 && sungNote !== undefined && sungNote !== note;
-  const hitWall = (distanceX / ballRadiusX) ** 2 + (distanceY / ballRadiusY) ** 2 <= 1;
-  if (!run.shieldedGate && (hitWall || wrongNote)) {
-    if (active('shield')) {
-      run.powers.shield = 0;
-      run.shieldedGate = true;
-      run.streak = 0;
-      award('Shield absorbed the hit', 0, note, 'power');
-    } else {
-      run.outcome = 'miss';
-      award(wrongNote ? `Miss · hold ${runNotes[note].name} through its gate` : `Miss · hit the ${runNotes[note].name} gate`, 0, note, 'miss');
-      return;
-    }
-  }
   if (run.progress < 1) return;
 
   run.score++;
-  run.outcome = 'clear';
-  if (!run.shieldedGate) {
+  if (run.gateMissed) {
+    award('Gate cleared on retry', 0, note, 'clear');
+  } else {
     run.avoided++;
     run.streak++;
     run.bestStreak = Math.max(run.bestStreak, run.streak);
@@ -309,6 +318,6 @@ export function advanceSideRun(
   run.progress = (travel - gateDistance(run.score - 1)) / nextDistance;
   run.noteTaken = false;
   run.powerTaken = false;
-  run.shieldedGate = false;
+  run.gateMissed = false;
   run.clearance = Infinity;
 }

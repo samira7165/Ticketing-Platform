@@ -47,7 +47,7 @@ export function MerchGrid({ items }: { items: MerchItem[] }) {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 20 }}>
         {shown.map((m, i) => {
           const got = !!claimed[m.id];
           const short = m.unlockPoints ? Math.max(m.unlockPoints - points, 0) : 0;

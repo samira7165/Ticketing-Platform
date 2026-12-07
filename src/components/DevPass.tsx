@@ -41,7 +41,7 @@ export function DevPass({ defaultGp = '' }: { defaultGp?: string }) {
   useEffect(() => { ensure(false); }, []);
 
   return (
-    <div role="region" aria-label="Test mode" style={{ position: 'fixed', right: 12, bottom: 12, zIndex: 50, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', maxWidth: 'calc(100vw - 24px)', background: 'var(--sun)', color: 'var(--ink)', border: '2px solid var(--ink)', borderRadius: 16, padding: '8px 8px 8px 14px', fontSize: 13, fontWeight: 600, boxShadow: '0 8px 20px rgba(14, 17, 22, .2)' }}>
+    <div role="region" aria-label="Test mode" className="dev-pass">
       <span>Test mode · no registration{gp && ` · ${maskNumber(gp)}`}</span>
       <button onClick={() => ensure(true)} disabled={busy} style={{ minHeight: 40, padding: '0 14px', borderRadius: 999, border: 0, background: 'var(--ink)', color: 'var(--paper)', fontWeight: 700, fontSize: 13 }}>
         New test player

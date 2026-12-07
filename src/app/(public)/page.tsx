@@ -29,30 +29,30 @@ function renderHome() {
         <DeltaField className="hero-delta" />
         <div className="hero-spot" aria-hidden="true" />
         <p className="hero-word" aria-hidden="true">চলো</p>
-        <div className="wrap" style={{ paddingTop: 72, paddingBottom: 96, display: 'flex', flexWrap: 'wrap', gap: 56, alignItems: 'center' }}>
-          <div className="hero-copy" style={{ flex: '999 1 520px', minWidth: 0 }}>
+        <div className="wrap hero-layout">
+          <div className="hero-copy">
             <p className="eyebrow" style={{ color: 'var(--sun)', display: 'inline-flex', gap: 10, alignItems: 'center', marginBottom: 20 }}>
               <span style={{ width: 10, height: 10, borderRadius: '50%', background: openDay ? 'var(--go)' : '#6A707A' }} />
               {openDay ? `${openDay.label} registration is open` : 'Registration opens soon'}
             </p>
-            <h1 className="display" style={{ fontSize: 'clamp(52px, 8vw, 112px)', lineHeight: 0.92, letterSpacing: '-0.04em' }}>
+            <h1 className="display hero-title">
               <span className="hero-line"><span style={{ '--d': 0 } as React.CSSProperties}>Cholo,</span></span>
               <span className="hero-line"><span style={{ '--d': 1, color: 'var(--gp)' } as React.CSSProperties}>Bangladesh.</span></span>
               <span className="hero-line"><span style={{ '--d': 2 } as React.CSSProperties}>Let&apos;s get loud.</span></span>
             </h1>
-            <p className="bn" style={{ margin: '28px 0 0', fontSize: 22, fontWeight: 500, color: 'var(--muted-dark)' }}>চলো একসাথে গাই সারা দেশের সবচেয়ে বড় কনসার্ট</p>
-            <p style={{ margin: '14px 0 0', fontSize: 18, lineHeight: 1.55, maxWidth: 540, color: 'var(--muted-dark)' }}>
+            <p className="bn hero-bangla">চলো একসাথে গাই সারা দেশের সবচেয়ে বড় কনসার্ট</p>
+            <p className="hero-description">
               Free passes for Grameenphone customers. Register with your GP number, verify by OTP, and your digital ticket lands on your phone.
             </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 36 }}>
-              <Link className="btn btn-sun" href={openDay ? `/register?day=${openDay.id}` : '/register'} style={{ minHeight: 56, fontSize: 17 }}>
+            <div className="hero-actions">
+              <Link className="btn btn-sun" href={openDay ? `/register?day=${openDay.id}` : '/register'}>
                 {openDay ? `Register for ${openDay.label}` : 'Get your pass'}
               </Link>
-              <Link className="btn btn-ghost-light" href="#days" style={{ minHeight: 56, fontSize: 17 }}>See all days</Link>
+              <Link className="btn btn-ghost-light" href="#days">See all days</Link>
             </div>
           </div>
-          <div className="hero-ticket" style={{ flex: '1 1 340px', minWidth: 0, display: 'flex', justifyContent: 'center' }}>
-            <div className="ticket-in" style={{ width: 380, maxWidth: '100%' }}>
+          <div className="hero-ticket">
+            <div className="ticket-in">
               <div data-tilt="8">
                 <HeroTicket event={event} date={nights[0]?.date ?? ''} />
               </div>
@@ -159,7 +159,7 @@ function renderHome() {
             ['Can I register for all nights?', "Yes, one pass per night, while each night's window is open."],
             ['Lost my pass?', 'Register again with the same GP number for that night and we will show your existing pass.'],
           ].map(([q, a], i) => (
-            <div key={q} className="rv faq-item" data-progress="read" style={{ '--d': i, '--side': i % 2 ? 1 : -1, borderTop: '2px solid var(--ink)', paddingTop: 16 } as React.CSSProperties}>
+            <div key={q} className="rv" style={{ '--d': i, borderTop: '2px solid var(--ink)', paddingTop: 16 } as React.CSSProperties}>
               <p style={{ margin: 0, fontWeight: 700, fontSize: 17 }}>{q}</p>
               <p style={{ margin: '8px 0 0', color: 'var(--muted)', lineHeight: 1.5 }}>{a}</p>
             </div>
@@ -213,13 +213,13 @@ function HeroTicket({ event: EVENT, date }: { event: EventInfo; date: string }) 
     <div style={{ width: '100%', transform: 'rotate(-4deg)', color: 'var(--ink)', position: 'relative' }}>
       <div className="ticket-body" style={{ padding: '28px 28px 22px', background: 'var(--paper)', borderRadius: '20px 20px 0 0' }}>
         <div style={{ margin: '-28px -28px 22px' }}><PassArt id="GPC-0001" night={1} height={84} radius="20px 20px 0 0" /></div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Admit one · Day 1</span>
           <span style={{ background: 'var(--gp)', fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 999 }}>GP verified</span>
         </div>
-        <p className="display" style={{ margin: '22px 0 4px', fontSize: 40 }}>Cholo<br />Bangladesh</p>
+        <p className="display ticket-title">Cholo<br />Bangladesh</p>
         <p style={{ margin: '16px 0 0', fontSize: 15, color: 'var(--muted-2)' }}>{EVENT.venue}</p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginTop: 18 }}>
+        <div className="ticket-details">
           <div><p style={label}>Date</p><p style={{ margin: '4px 0 0', fontWeight: 700 }}>{date}</p></div>
           <div><p style={label}>Gates</p><p style={{ margin: '4px 0 0', fontWeight: 700 }}>{EVENT.gatesOpen}</p></div>
           <div><p style={label}>Zone</p><p style={{ margin: '4px 0 0', fontWeight: 700 }}>Fan pit</p></div>
