@@ -6,7 +6,7 @@ import { sendFile } from '@/lib/music/files';
 
 // GET → the entry's audio for listening in the dashboard (?download=1 to save it).
 async function handleGET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'contest');
   if (denied) return denied;
   const { id } = await params;
   const file = adminAudio(id);

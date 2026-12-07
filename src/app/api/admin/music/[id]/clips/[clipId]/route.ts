@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string; clipId: string }> };
 
 // PATCH { action: 'approve' | 'unapprove' | 'regenerate', startSec?, lengthSec? }
 async function handlePATCH(req: NextRequest, { params }: Ctx) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const { id, clipId } = await params;
   const body = await readJson(req);
@@ -24,7 +24,7 @@ async function handlePATCH(req: NextRequest, { params }: Ctx) {
 }
 
 async function handleDELETE(req: NextRequest, { params }: Ctx) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const { id, clipId } = await params;
   return handle(() => ({ song: toAdmin(deleteClip(id, clipId)) }));

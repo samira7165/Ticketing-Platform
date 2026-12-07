@@ -8,7 +8,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 // PATCH { status?: 'submitted' | 'shortlisted' | 'winner' | 'rejected', adminNote? }
 async function handlePATCH(req: NextRequest, { params }: Ctx) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'contest');
   if (denied) return denied;
   const { id } = await params;
   const body = await readJson(req);
@@ -17,7 +17,7 @@ async function handlePATCH(req: NextRequest, { params }: Ctx) {
 
 // DELETE → removes the entry and its audio file (e.g. offensive or copied content).
 async function handleDELETE(req: NextRequest, { params }: Ctx) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'contest');
   if (denied) return denied;
   const { id } = await params;
   return handle(() => { adminDeleteEntry(id); return {}; });

@@ -37,7 +37,7 @@ MySQL transactions serialize writes to preserve existing registration limits and
 | `/game/guess-the-song` | *Guess the Song*: hear a short clip, pick the title from 4, 5 songs a game; personal best, share card |
 | `/game/guess-the-song/leaderboard` | Overall, daily and per-concert boards (per difficulty), best game per player |
 | `/game/finish-the-line` | *Finish the Line*: daily 5-round lyrics game for pass holders, leaderboard, points unlock merch (`/game/leaderboard` redirects to its board) |
-| `/admin` | Organisers only (password = `ADMIN_PASSWORD`): registrations, content, **Music library**, **Games** (settings, analytics, leaderboards, sessions) |
+| `/admin` | Staff sign-in for registrations, content, music, games, and account management |
 
 ## Where to change things
 
@@ -52,7 +52,19 @@ MySQL transactions serialize writes to preserve existing registration limits and
 
 ## Admin dashboard
 
-Set `ADMIN_PASSWORD` in `.env.local` and open `/admin`. Per day you can:
+Set `ADMIN_PASSWORD` in `.env.local` and open `/admin`. Sign in with that setup password, then open **Admin accounts** to create the first named owner. After that, staff sign in with their own username and password. The setup password stops granting access.
+
+The owner can create accounts, reset passwords, change roles, or disable accounts. These changes revoke the affected account's sessions. Keep at least one enabled owner.
+
+| Role | Access |
+|---|---|
+| Owner | All sections and administrator accounts |
+| Registration manager | Registration days, participants, and song requests |
+| Games manager | Game settings, leaderboards, and game music |
+| Contest manager | Music contest settings, submissions, and winners |
+| Content editor | Event information, line-up, and lyrics |
+
+Registration managers and owners can:
 
 - **Registration:** *Auto* follows `opensAt`/`closesAt`; *Open* opens it now regardless of dates; *Closed* stops new passes.
   A day still closes when it's full, even in *Open*.
@@ -159,7 +171,8 @@ Uploads are analysed and clips are cut with FFmpeg on the server (no paid or thi
 - `npm test`: unit tests for scoring, question generation, distractors, timing caps, ranking and settings (Node's built-in runner).
 - `npm run test:e2e`: the whole flow against a running dev server with FFmpeg: upload, processing, clips, approval, sign-in,
   playing, idempotent answers, timer expiry, audio failure, leaderboard, attempt limit, invalidation. It uses generated test tones
-  and removes what it created. `npm run seed:music` does the same but keeps the test songs as development data.
+  and removes what it created. After setting up named accounts, supply `E2E_ADMIN_USERNAME` and `E2E_ADMIN_PASSWORD` for a Games manager or owner.
+  `npm run seed:music` does the same but keeps the test songs as development data.
 - `npm run typecheck` and `npm run build`.
 
 Errors always come back as `{ ok: false, error: "message for the user" }`.

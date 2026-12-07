@@ -8,7 +8,7 @@ import { removeFile, saveFile, sniffImage } from '@/lib/music/files';
 
 // POST multipart: file (JPG/PNG/WebP, max 3 MB) → new game thumbnail. DELETE → back to the built-in illustration.
 async function handlePOST(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   return handle(async () => {
     const form = await req.formData().catch(() => null);
@@ -27,7 +27,7 @@ async function handlePOST(req: NextRequest) {
 }
 
 async function handleDELETE(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   return handle(() => {
     removeFile('games', getConfig().thumbnail);

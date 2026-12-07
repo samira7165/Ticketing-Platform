@@ -6,7 +6,7 @@ import { sendFile } from '@/lib/music/files';
 
 // GET → the full uploaded song, for the admin player only. Never reachable from the game API.
 async function handleGET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const s = getSong((await params).id);
   if (!s) return new Response('Not found', { status: 404 });

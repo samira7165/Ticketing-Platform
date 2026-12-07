@@ -8,7 +8,7 @@ import { sendFile } from '@/lib/music/files';
 type Ctx = { params: Promise<{ id: string }> };
 
 async function handleGET(req: NextRequest, { params }: Ctx) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const s = getSong((await params).id);
   if (!s?.artwork) return new Response('Not found', { status: 404 });
@@ -17,7 +17,7 @@ async function handleGET(req: NextRequest, { params }: Ctx) {
 
 // POST multipart: file (JPG/PNG/WebP, max 5 MB)
 async function handlePOST(req: NextRequest, { params }: Ctx) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const { id } = await params;
   return handle(async () => {
@@ -27,7 +27,7 @@ async function handlePOST(req: NextRequest, { params }: Ctx) {
 }
 
 async function handleDELETE(req: NextRequest, { params }: Ctx) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const { id } = await params;
   return handle(() => ({ song: toAdmin(removeArtwork(id)) }));

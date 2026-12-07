@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 // GET ?date=&status=&q=&suspicious=1&format=csv → player participation, newest first (500 max on screen).
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const sp = req.nextUrl.searchParams;
   const q = (sp.get('q') ?? '').replace(/\s+/g, '').toLowerCase();
@@ -28,7 +28,7 @@ function handleGET(req: NextRequest) {
 
 // POST { id, invalid: true, reason } → removes the game from every leaderboard. { id, invalid: false } restores it.
 async function handlePOST(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const body = await readJson(req);
   return handle(() => ({ session: adminSessionRow(invalidateSession(String(body.id ?? ''), String(body.reason ?? ''), body.invalid === false)) }));

@@ -12,14 +12,14 @@ const adminList = () =>
 
 // GET → every request on every night, hidden ones included.
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'operations');
   if (denied) return denied;
   return NextResponse.json({ ok: true, requests: adminList() });
 }
 
 // POST { id, hidden } → hide a request from the public board (or bring it back).
 async function handlePOST(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'operations');
   if (denied) return denied;
   const body = await readBody(req);
   const r = db.requests.get(String(body.id ?? ''));

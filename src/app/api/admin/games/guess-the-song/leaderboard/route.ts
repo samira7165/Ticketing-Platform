@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 // GET ?board=&difficulty=&date=&night=&format=csv → every ranked player with full number and name (for prizes).
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const sp = req.nextUrl.searchParams;
   const kind = (['overall', 'daily', 'concert'] as const).includes(sp.get('board') as BoardKind) ? (sp.get('board') as BoardKind) : 'overall';

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 // GET → every contest entry as CSV (for judging sheets and contacting winners).
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'contest');
   if (denied) return denied;
   const at = (t: number) => new Date(t + 6 * 3600_000).toISOString().replace('T', ' ').slice(0, 16);
   return csvResponse('music-contest-entries.csv',

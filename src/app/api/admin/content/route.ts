@@ -11,7 +11,7 @@ const withGame = (content: Content) => ({ ok: true, content, gameRounds: playabl
 
 // GET → { ok, content, gameRounds } (gameRounds: how many game rounds today's songs make, 0–5)
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'content');
   if (denied) return denied;
   return NextResponse.json(withGame(getContent()));
 }
@@ -20,7 +20,7 @@ function handleGET(req: NextRequest) {
 // POST { restartToday: true } → rebuild today's game from the current songs (clears today's plays and their points).
 // A full backup (all three sections) can be sent in one go to restore it.
 async function handlePOST(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'content');
   if (denied) return denied;
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== 'object') return NextResponse.json({ ok: false, error: 'That file is not valid content JSON.' }, { status: 400 });

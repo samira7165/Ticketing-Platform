@@ -10,12 +10,13 @@ if (!url) throw new Error('Set MYSQL_URL to an existing MySQL database before mi
 
 const dataDir = process.env.DATA_DIR || join(process.cwd(), 'data');
 const contentFile = process.env.CONTENT_FILE ? resolve(process.env.CONTENT_FILE) : join(process.cwd(), 'data', 'content.json');
-const names = ['store', 'content', 'players', 'contest', 'music-library', 'guess-config', 'guess-sessions'];
+const names = ['store', 'content', 'players', 'contest', 'music-library', 'guess-config', 'guess-sessions', 'admin-access'];
 const documents = [];
 for (const name of names) {
   const file = name === 'content' ? contentFile : join(dataDir, `${name}.json`);
   try {
-    const payload = JSON.stringify(JSON.parse(await readFile(file, 'utf8')));
+    const value = JSON.parse(await readFile(file, 'utf8'));
+    const payload = JSON.stringify(name === 'admin-access' ? { ...value, sessions: [] } : value);
     documents.push({ name, payload });
   } catch (error) {
     if (error.code !== 'ENOENT') throw new Error(`Could not read the ${name} JSON collection.`, { cause: error });

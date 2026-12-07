@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 // GET ?q=&genre=&night=&status=&game= → the library (newest first) with processing state and FFmpeg health.
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   return handle(async () => {
     const sp = req.nextUrl.searchParams;
@@ -41,7 +41,7 @@ function handleGET(req: NextRequest) {
 // POST multipart: file, title, artist, genre, album?, nights (comma list), games, popular, rightsConfirmed, rightsNote
 // → the new song (status "processing"; FFmpeg probes it and cuts a suggested clip in the background).
 async function handlePOST(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   return handle(async () => {
     const form = await req.formData().catch(() => null);

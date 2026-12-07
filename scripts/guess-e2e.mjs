@@ -1,7 +1,7 @@
 // End-to-end test for Guess the Song + the music library, against a running dev server.
 //   npm run test:e2e            run the full flow, then remove everything it created
 //   npm run seed:music          same, but keep the generated test songs as development seed data
-// Needs: the dev server running (npm run dev), FFmpeg installed, ADMIN_PASSWORD and OTP_DEV_MODE=true in .env.local.
+// Needs the dev server, FFmpeg, OTP_DEV_MODE=true, and either a named admin or the initial setup password.
 // Songs are synthetic test tones made by FFmpeg (no real music). Everything it creates is titled "[E2E] …".
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,10 @@ function envFile() {
     return Object.fromEntries(readFileSync('.env.local', 'utf8').split(/\r?\n/).filter((l) => /^\w+=/.test(l)).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]));
   } catch { return {}; }
 }
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || envFile().ADMIN_PASSWORD;
+const adminUsername = process.env.E2E_ADMIN_USERNAME || '';
+const adminPassword = adminUsername
+  ? process.env.E2E_ADMIN_PASSWORD
+  : process.env.ADMIN_PASSWORD || envFile().ADMIN_PASSWORD;
 
 let passed = 0;
 const step = async (name, fn) => {
@@ -53,10 +56,10 @@ let originalConfig = null;
 
 async function main(dir) {
   console.log(`Guess the Song end-to-end test against ${BASE}${KEEP ? ' (keeping seed songs)' : ''}\n`);
-  assert.ok(ADMIN_PASSWORD, 'Set ADMIN_PASSWORD (in .env.local) to run this test.');
+  assert.ok(adminPassword, 'Set E2E_ADMIN_USERNAME and E2E_ADMIN_PASSWORD, or use ADMIN_PASSWORD on a fresh test database.');
 
   await step('admin login', async () => {
-    const res = await fetch(`${BASE}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: ADMIN_PASSWORD }) });
+    const res = await fetch(`${BASE}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: adminUsername, password: adminPassword }) });
     assert.equal(res.status, 200, 'admin login failed');
     cookie = (res.headers.get('set-cookie') || '').split(';')[0];
   });

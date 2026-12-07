@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 
-export function AdminLogin({ enabled }: { enabled: boolean }) {
+export function AdminLogin({ enabled, setup }: { enabled: boolean; setup: boolean }) {
   const router = useRouter();
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -15,7 +16,7 @@ export function AdminLogin({ enabled }: { enabled: boolean }) {
     setError('');
     setBusy(true);
     try {
-      await api('/admin/login', { password });
+      await api('/admin/login', { username, password });
       router.refresh();
     } catch (err) {
       setError((err as Error).message);
@@ -32,12 +33,20 @@ export function AdminLogin({ enabled }: { enabled: boolean }) {
       {!enabled && (
         <p className="error">Admin is turned off. Add <code>ADMIN_PASSWORD=…</code> to <code>.env.local</code> and restart the server.</p>
       )}
+      {setup ? (
+        <p style={{ margin: 0 }}>Use your setup password to create the first named owner account.</p>
+      ) : (
+        <label className="field">
+          Username
+          <input className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} disabled={!enabled} required autoFocus />
+        </label>
+      )}
       <label className="field">
         Password
-        <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={!enabled} autoFocus />
+        <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={!enabled} autoFocus={setup} />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn btn-gp" type="submit" disabled={!enabled || busy || !password}>{busy ? 'Checking…' : 'Log in'}</button>
+      <button className="btn btn-gp" type="submit" disabled={!enabled || busy || !password || (!setup && !username.trim())}>{busy ? 'Checking…' : 'Log in'}</button>
     </form>
   );
 }

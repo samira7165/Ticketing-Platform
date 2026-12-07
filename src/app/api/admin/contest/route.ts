@@ -13,14 +13,14 @@ const view = () => {
 
 // GET → contest settings, whether it's open, counts and every entry (newest first, full names and numbers).
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'contest');
   if (denied) return denied;
   return handle(view);
 }
 
 // PUT { enabled?, title?, description?, prize?, opensAt?, closesAt?, maxPerPlayer?, maxUploadMb?, showWinners? }
 async function handlePUT(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'contest');
   if (denied) return denied;
   const body = await readJson(req);
   return handle(() => { saveContestConfig(body); return view(); });

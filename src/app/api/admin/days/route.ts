@@ -11,7 +11,7 @@ const MAX_CAPACITY = 1_000_000;
 // POST { id, mode?: 'auto' | 'open' | 'closed', capacity?: number | null }
 // capacity: null resets to the default from event.ts.
 async function handlePOST(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'operations');
   if (denied) return denied;
 
   const body = await readBody(req);

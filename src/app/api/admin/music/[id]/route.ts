@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 type Ctx = { params: Promise<{ id: string }> };
 
 async function handleGET(req: NextRequest, { params }: Ctx) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const { id } = await params;
   return handle(() => {
@@ -20,7 +20,7 @@ async function handleGET(req: NextRequest, { params }: Ctx) {
 
 // PATCH { title?, artist?, genre?, album?, nights?, games?, enabled?, popular?, rightsConfirmed?, rightsNote? }
 async function handlePATCH(req: NextRequest, { params }: Ctx) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const { id } = await params;
   const body = await readJson(req);
@@ -29,7 +29,7 @@ async function handlePATCH(req: NextRequest, { params }: Ctx) {
 
 // DELETE → removes the song, its original, artwork and every clip file.
 async function handleDELETE(req: NextRequest, { params }: Ctx) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const { id } = await params;
   return handle(() => { deleteSong(id); return {}; });

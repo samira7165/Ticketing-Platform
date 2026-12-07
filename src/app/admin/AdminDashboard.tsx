@@ -6,6 +6,7 @@ import type { AdminDay, DayMode, Pass, PublicRequest } from '@/lib/store';
 import { ContentEditor } from './ContentEditor';
 import { MusicLibrary } from './MusicLibrary';
 import { ContestAdmin } from './ContestAdmin';
+import { AdminAccounts } from './AdminAccounts';
 import { GameManagement, GuessLeaderboard, Sessions } from './GameManagement';
 import { adminSections, type AdminSection } from './sections';
 
@@ -28,7 +29,7 @@ const MODES: { mode: DayMode; label: string; hint: string }[] = [
   { mode: 'closed', label: 'Closed', hint: 'Stop registrations' },
 ];
 
-export function AdminDashboard({ view }: { view: AdminSection }) {
+export function AdminDashboard({ view, identity }: { view: AdminSection; identity: { username: string; roleLabel: string; setup: boolean } }) {
   const router = useRouter();
   const [days, setDays] = useState<AdminDay[] | null>(null);
   const [passes, setPasses] = useState<Pass[]>([]);
@@ -80,8 +81,12 @@ export function AdminDashboard({ view }: { view: AdminSection }) {
   }
 
   async function logout() {
-    await fetch(`${BASE}/api/admin/logout`, { method: 'POST' }).catch(() => {});
-    router.refresh();
+    try {
+      await call('/logout', {});
+      router.refresh();
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
   }
 
   const filtered = useMemo(() => {
@@ -106,6 +111,7 @@ export function AdminDashboard({ view }: { view: AdminSection }) {
       <header className="admin-page-header">
         <div>
           <h1>{adminSections[view].title}</h1>
+          <p style={{ margin: '6px 0 0', color: 'var(--muted)' }}>{identity.username} · {identity.roleLabel}</p>
           {showRegistrations && <p style={{ margin: '10px 0 0', color: 'var(--muted)' }}>
             {days ? <><strong>{totalTaken.toLocaleString()}</strong> of {totalCap.toLocaleString()} passes issued across {days.length} nights</> : 'Loading…'}
             {updatedAt > 0 && <span style={{ color: 'var(--muted-2)' }}> · updated {new Date(updatedAt).toLocaleTimeString('en-GB')}</span>}
@@ -121,8 +127,9 @@ export function AdminDashboard({ view }: { view: AdminSection }) {
       {view === 'contest' && <ContestAdmin />}
       {view === 'music' && <MusicLibrary />}
       {view === 'games' && <GameManagement />}
+      {view === 'accounts' && <AdminAccounts username={identity.username} setup={identity.setup} />}
       {view === 'leaderboards' && <><GuessLeaderboard /><GameLeaderboard call={call} /></>}
-      {showRegistrations && error && <p className="error" role="alert">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       {view === 'overview' && <>
       <div className="grid-auto">
         {days?.map((d) => <DayCard key={d.id} day={d} onUpdate={(c) => updateDay(d.id, c)} />)}

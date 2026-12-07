@@ -21,14 +21,14 @@ const view = async () => {
 
 // GET → settings, whether the library can fill a game for each mode/night, FFmpeg and job queue health.
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   return handle(view);
 }
 
 // PUT { ...settings } → validated and saved. New clip lengths are generated for approved clips in the background.
 async function handlePUT(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const body = await readJson(req);
   return handle(async () => {

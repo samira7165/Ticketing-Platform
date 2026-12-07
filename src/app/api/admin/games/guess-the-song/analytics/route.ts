@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 // GET ?from=YYYY-MM-DD&to=YYYY-MM-DD&night=all|1|2|3 → metrics, daily trend and per-song answer rates.
 // &format=csv&section=daily|songs downloads that table.
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const sp = req.nextUrl.searchParams;
   const today = dhakaDay(Date.now());

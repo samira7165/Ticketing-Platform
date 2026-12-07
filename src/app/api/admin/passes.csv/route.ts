@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 // GET /api/admin/passes.csv?day=1  (omit day for all nights)
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'operations');
   if (denied) return denied;
 
   const day = Number(req.nextUrl.searchParams.get('day')) || null;

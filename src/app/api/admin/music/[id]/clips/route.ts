@@ -6,7 +6,7 @@ import { addClip, toAdmin } from '@/lib/music/library';
 
 // POST { startSec, lengthSec } → adds a clip (generated in the background, then waits for approval).
 async function handlePOST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const { id } = await params;
   const body = await readJson(req);

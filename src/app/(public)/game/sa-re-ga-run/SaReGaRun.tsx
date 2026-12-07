@@ -2,17 +2,17 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { NOTES } from '@/lib/games/sing/game';
 import { decimate, detectPitch, median, rms, semitonesNear } from '@/lib/games/sing/pitch';
+import { advanceSideRun, ballX, gapHeight, gateWidth, gateX, gateY, newSideRun, pitchY, runNotes as notes } from '@/lib/games/sing/game';
+import { gateSpacing, newFieldSignal, RunField } from './RunField';
 import styles from './run.module.css';
 
-const lanes = NOTES.slice(0, 4);
 const colors = ['#dcff79', '#72efd2', '#9ad0ff', '#ffc996'];
-const bestKey = 'gpc-sa-re-ga-run-best';
+const bestKey = 'gpc-sa-re-ga-side-run-best';
 const maxSaHz = 1000;
-const maxNoteHz = Math.ceil(maxSaHz * 2 ** (lanes[lanes.length - 1].semi / 12)) + 60;
-const gateTime = (cleared: number) => Math.max(1.65, 3.6 - cleared * 0.12);
-const trackRibs = Array.from({ length: 7 }, (_, index) => index);
+/** Maps microphone RMS (about 0.004 quiet to 0.16 loud) onto 0–1. */
+const loudness = (value: number) => Math.min(1, Math.max(0, (Math.log10(Math.max(value, 1e-6)) + 2.4) / 1.6));
+const maxNoteHz = Math.ceil(maxSaHz * 2 ** (notes[notes.length - 1].semi / 12)) + 60;
 type Phase = 'idle' | 'permission' | 'calibrate' | 'ready' | 'running' | 'paused' | 'over';
 type Mic = {
   context: AudioContext;
@@ -21,14 +21,6 @@ type Mic = {
   samples: Float32Array<ArrayBuffer>;
   half: Float32Array<ArrayBuffer>;
 };
-const newRun = () => ({
-  score: 0, lives: 3, combo: 0, target: 0, lane: 0, position: 0, progress: 0,
-  gates: 0, feedback: '', outcome: null as 'clear' | 'miss' | null,
-});
-
-function sungLane(hz: number, sa: number) {
-  return lanes.findIndex(({ semi }) => Math.abs(semitonesNear(hz, sa, semi) - semi) <= 0.48);
-}
 
 export function SaReGaRun() {
   const [phase, setPhase] = useState<Phase>('idle');
@@ -39,12 +31,13 @@ export function SaReGaRun() {
   const [calibration, setCalibration] = useState(0);
   const [detected, setDetected] = useState(-1);
   const [previewNote, setPreviewNote] = useState(-1);
-  const [view, setView] = useState(newRun);
-  const run = useRef(newRun());
+  const [view, setView] = useState(newSideRun);
+  const run = useRef(newSideRun());
   const mic = useRef<Mic | null>(null);
   const pendingContext = useRef<AudioContext | null>(null);
   const request = useRef(0);
   const voiceAt = useRef(-Infinity);
+  const field = useRef(newFieldSignal());
   const referenceTone = useRef<{ context: AudioContext; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   function stopReferenceTone() {
@@ -64,7 +57,7 @@ export function SaReGaRun() {
     const envelope = context.createGain();
     const now = context.currentTime;
     note.type = 'triangle';
-    note.frequency.value = (sa || 196) * 2 ** (lanes[index].semi / 12);
+    note.frequency.value = (sa || 196) * 2 ** (notes[index].semi / 12);
     envelope.gain.setValueAtTime(0.001, now);
     envelope.gain.exponentialRampToValueAtTime(0.18, now + 0.04);
     envelope.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
@@ -72,6 +65,7 @@ export function SaReGaRun() {
     note.start(now);
     note.stop(now + 0.66);
     setPreviewNote(index);
+    field.current.plucks.push(index);
     referenceTone.current = {
       context,
       timer: setTimeout(() => {
@@ -165,7 +159,7 @@ export function SaReGaRun() {
     setPreviewNote(-1);
     if (nextMode === 'practice') releaseMic();
     else void mic.current?.context.resume().catch(() => {});
-    run.current = newRun();
+    run.current = newSideRun();
     voiceAt.current = -Infinity;
     setView({ ...run.current });
     setDetected(-1);
@@ -180,8 +174,8 @@ export function SaReGaRun() {
     let previous = 0;
     let sampled = -Infinity;
     const held: number[] = [];
-    let stableLane = -1;
-    let repetitions = 0;
+    let voiceY = gateY(0);
+    let lastPitch: number | null = null;
 
     function update(now: number) {
       const dt = previous ? Math.min(0.045, (now - previous) / 1000) : 0;
@@ -191,7 +185,9 @@ export function SaReGaRun() {
         sampled = now;
         const { analyser, samples, half, context } = audio;
         analyser.getFloatTimeDomainData(samples);
-        const reading = rms(samples) >= 0.004
+        const power = rms(samples);
+        field.current.level += (loudness(power) - field.current.level) * 0.5;
+        const reading = power >= 0.004
           ? detectPitch(decimate(samples, half), context.sampleRate / 2, { maxHz: maxNoteHz })
           : null;
         const ceiling = phase === 'calibrate' ? maxSaHz : maxNoteHz;
@@ -199,6 +195,9 @@ export function SaReGaRun() {
         if (phase === 'calibrate') {
           if (!hz || (held.length && Math.abs(12 * Math.log2(hz / held[0])) > 0.8)) held.length = 0;
           if (hz) held.push(hz);
+          field.current.voiced = Boolean(hz);
+          field.current.note = hz ? 0 : -1;
+          field.current.y = gateY(0);
           setCalibration(held.length / 20);
           if (held.length === 20) {
             setSa(median(held));
@@ -206,14 +205,18 @@ export function SaReGaRun() {
             return;
           }
         } else {
-          const lane = hz ? sungLane(hz, sa) : -1;
-          repetitions = lane === stableLane ? repetitions + 1 : 1;
-          stableLane = lane;
-          if (lane >= 0 && repetitions >= 2) {
-            run.current.lane = lane;
+          if (hz) {
+            const pitch = semitonesNear(hz, sa, 2.5);
+            const smoothed = lastPitch === null ? pitch : (lastPitch + pitch) / 2;
+            lastPitch = pitch;
+            voiceY = pitchY(smoothed);
             voiceAt.current = now;
-            setDetected(lane);
+            const note = notes.findIndex(({ semi }) => Math.abs(smoothed - semi) <= 0.48);
+            field.current.note = note;
+            setDetected(note);
           } else if (now - voiceAt.current > 240) {
+            lastPitch = null;
+            field.current.note = -1;
             setDetected(-1);
           }
         }
@@ -221,43 +224,39 @@ export function SaReGaRun() {
 
       if (phase === 'running') {
         const current = run.current;
-        current.position += (current.lane - current.position) * (1 - Math.exp(-dt * 22));
-        current.progress += dt / gateTime(current.score);
-        if (current.progress >= 1) {
-          const cleared = Math.abs(current.position - current.target) < 0.35
-            && (mode === 'practice' || now - voiceAt.current <= 240);
-          if (cleared) {
-            current.outcome = 'clear';
-            current.score++;
-            current.combo++;
-            current.feedback = `Gate cleared. ${current.combo} in a row.`;
-            if (mode === 'voice') {
-              setBest((record) => Math.max(record, current.score));
-              try {
-                if (current.score > (Number(localStorage.getItem(bestKey)) || 0)) {
-                  localStorage.setItem(bestKey, String(current.score));
-                }
-              } catch {}
-            }
-          } else {
-            current.outcome = 'miss';
-            current.lives--;
-            current.combo = 0;
-            current.feedback = `Missed ${lanes[current.target].name}. ${current.lives} lives left.`;
-          }
-          if (current.lives === 0) {
-            setView({ ...current });
-            setDetected(-1);
-            setPhase('over');
-            return;
-          }
-          current.gates++;
-          current.target = current.gates < lanes.length
-            ? current.gates
-            : (current.target + 1 + Math.floor(Math.random() * 3)) % lanes.length;
-          current.progress = 0;
+        const previousScore = current.score;
+        const previousOutcome = current.outcome;
+        const gateNote = current.queue[0];
+        const hasPitch = mode === 'practice' || now - voiceAt.current <= 240;
+        advanceSideRun(current, dt, mode === 'practice' ? gateY(current.inputNote) : hasPitch ? voiceY : 88);
+        const signal = field.current;
+        signal.live = true;
+        signal.y = current.y;
+        signal.voiced = hasPitch;
+        signal.world = (current.score + current.progress) * gateSpacing;
+        signal.target = current.queue[0];
+        if (mode === 'practice') {
+          signal.level = 0.5;
+          signal.note = current.inputNote;
+        }
+        if (current.outcome && (current.outcome !== previousOutcome || current.score > previousScore)) {
+          signal.bursts.push({ kind: current.outcome, note: gateNote });
+        }
+        if (mode === 'voice' && current.score > previousScore) {
+          const score = current.score;
+          setBest((record) => Math.max(record, score));
+          try {
+            if (score > (Number(localStorage.getItem(bestKey)) || 0)) localStorage.setItem(bestKey, String(score));
+          } catch {}
         }
         setView({ ...current });
+        if (current.outcome === 'miss') {
+          signal.live = false;
+          signal.target = -1;
+          setDetected(-1);
+          setPhase('over');
+          return;
+        }
       }
       frame = requestAnimationFrame(update);
     }
@@ -277,7 +276,8 @@ export function SaReGaRun() {
         else resumeRun();
       }
       if (phase === 'running' && mode === 'practice' && /^[1-4]$/.test(event.key)) {
-        run.current.lane = Number(event.key) - 1;
+        run.current.inputNote = Number(event.key) - 1;
+        field.current.plucks.push(run.current.inputNote);
       }
     }
     document.addEventListener('visibilitychange', onHidden);
@@ -288,14 +288,34 @@ export function SaReGaRun() {
     };
   }, [mode, phase]);
 
+  useEffect(() => {
+    // Outside a running frame loop, stop recording and let the strings settle.
+    const signal = field.current;
+    signal.held = phase === 'paused';
+    if (phase === 'running') return;
+    signal.live = false;
+    signal.voiced = phase === 'calibrate' && signal.voiced;
+    if (phase !== 'paused') signal.target = -1;
+  }, [phase]);
+
+  function pressString(index: number) {
+    if (phase === 'running' && mode === 'practice') {
+      run.current.inputNote = index;
+      field.current.plucks.push(index);
+    } else if (phase === 'idle' || phase === 'ready' || phase === 'over') {
+      playReferenceNote(index);
+    }
+  }
+
   const playing = phase === 'running' || phase === 'paused';
   const preview = !playing && phase !== 'over';
-  const target = preview ? (phase === 'ready' ? 0 : 2) : view.target;
-  const depth = preview ? 0.48 : view.progress;
-  const active = mode === 'voice' ? detected : view.lane;
+  const target = preview ? 0 : view.queue[0];
+  const progress = preview ? 0 : view.progress;
+  const active = mode === 'voice' ? detected : view.inputNote;
   const canHearNotes = phase === 'idle' || phase === 'ready' || phase === 'over';
-  const ballPosition = preview ? (previewNote >= 0 ? previewNote : target) : view.position;
-  const ballColor = colors[Math.round(ballPosition)];
+  const ballPosition = preview ? gateY(Math.max(0, previewNote)) : view.y;
+  const ballColor = colors[preview ? Math.max(0, previewNote) : Math.max(0, active)];
+  const obstacles = preview ? [null, 0, 1, 2, 3] : [view.previous, ...view.queue];
 
   return (
     <section className={styles.page}>
@@ -303,7 +323,7 @@ export function SaReGaRun() {
         <header className={styles.heading}>
           <Link href="/game" className={styles.back}><span aria-hidden="true">‹</span> Music games</Link>
           <h1>Sa Re Ga <em>Run<span>.</span></em></h1>
-          <p>Sing Sa, Re, Ga or Ma to steer the ball through the open lane.</p>
+          <p>Match each gate’s note to fly through the gap. Touch a wall and the run ends.</p>
         </header>
 
         <div className={styles.controls}>
@@ -325,71 +345,50 @@ export function SaReGaRun() {
           {phase === 'over' && <><p role="status">Run complete. {view.score} {view.score === 1 ? 'gate' : 'gates'} cleared.</p><button className={styles.primary} onClick={() => start()}>Play again</button></>}
           {phase === 'over' && mode === 'practice' && <button className={styles.secondary} onClick={() => void enableVoice()}>Play with voice</button>}
           {!playing && !(phase === 'over' && mode === 'practice') && <button className={styles.secondary} onClick={() => start('practice')}>Practice mode</button>}
-          {playing && <button className={styles.secondary} onClick={() => { releaseMic(); setPhase('idle'); setView(newRun()); }}>End run</button>}
+          {playing && <button className={styles.secondary} onClick={() => { releaseMic(); setPhase('idle'); setView(newSideRun()); }}>End run</button>}
         </div>
 
         <div className={styles.console}>
           <div className={styles.hud}>
             <div><span>Gates cleared</span><strong>{view.score}</strong></div>
             <div><span>Voice best</span><strong>{best}</strong></div>
-            <div>
-              <span>Lives</span>
-              <strong className={styles.lives} aria-label={`${view.lives} of 3 lives`}>
-                {lanes.slice(0, 3).map(({ id }, index) => <i key={id} data-remaining={index < view.lives} aria-hidden="true" />)}
-              </strong>
-            </div>
             {playing && <button className={styles.secondary} onClick={() => phase === 'paused' ? resumeRun() : setPhase('paused')}>{phase === 'paused' ? 'Resume' : 'Pause'}</button>}
           </div>
 
           <div className={styles.arena} aria-hidden="true">
-            <div className={styles.ceiling} />
-            <div className={styles.portal} />
-            <div className={styles.leftWall} />
-            <div className={styles.rightWall} />
-            <div className={styles.road} />
+            <RunField signal={field} colors={colors} onStringPress={pressString}
+              interactive={canHearNotes || (phase === 'running' && mode === 'practice')} />
             {view.outcome && (
-              <div key={view.gates + (phase === 'over' ? 1 : 0)} className={styles.impact} data-outcome={view.outcome} />
+              <div key={`${view.score}-${view.outcome}`} className={styles.impact} data-outcome={view.outcome} />
             )}
-            <div className={styles.openLane} style={{
-              '--start': `${40 + target * 5}%`,
-              '--end': `${-5.13 + target * 27.565}%`,
-              '--note': colors[target],
-            } as React.CSSProperties} />
-            {trackRibs.map((index) => {
-              const travel = ((index + depth * trackRibs.length) % trackRibs.length) / trackRibs.length;
-              const distance = travel * travel;
-              return <div key={index} className={styles.rib} style={{
-                top: `${45 + distance * 55}%`,
-                width: `${20 + distance * 90.26}%`,
-                opacity: travel * Math.min(1, (1 - travel) * 10),
-              }} />;
-            })}
-            {Array.from({ length: 5 }, (_, line) => (
-              <div key={line} className={styles.line} data-edge={line === 0 || line === 4} style={{
-                '--start': `${40 + line * 5}%`,
-                '--end': `${-5.13 + line * 27.565}%`,
-              } as React.CSSProperties} />
-            ))}
-            <div className={styles.gate} style={{ top: `${45 + depth * depth * 39}%`, width: `${20 + depth * depth * 64}%`, '--depth': depth } as React.CSSProperties}>
-              {lanes.map(({ id, name }, index) => (
-                <div key={id} className={index === target ? styles.gap : styles.block} style={{ '--note': colors[index] } as React.CSSProperties}>
-                  {index === target && name}
+            {obstacles.map((note, index) => {
+              if (note === null) return null;
+              return (
+                <div key={index} className={styles.gate} data-current={index === 1} style={{
+                  left: `${gateX(progress, index - 1)}%`,
+                  width: `${gateWidth}%`,
+                  '--gap-top': `${gateY(note) - gapHeight / 2}%`,
+                  '--gap-bottom': `${100 - gateY(note) - gapHeight / 2}%`,
+                  '--note': colors[note],
+                } as React.CSSProperties}>
+                  <div className={styles.upperBlock}><span>{notes[note].name}</span></div>
+                  <div className={styles.lowerBlock} />
                 </div>
-              ))}
-            </div>
+              );
+            })}
             <div className={styles.marble} style={{
-              left: `${18.5 + ballPosition * 21}%`,
+              left: `${ballX}%`,
+              top: `${ballPosition}%`,
               '--note': ballColor,
-              '--roll': `${(preview ? 0.48 : view.gates + depth) * 720}deg`,
+              '--roll': `${(preview ? 0 : view.score + progress) * 600}deg`,
             } as React.CSSProperties}>
-              <div className={styles.shadow} />
               <div className={styles.ball}><div className={styles.ballSeam} /></div>
             </div>
           </div>
 
           <div className={styles.readout}>
             <strong aria-live="polite" style={{ color: playing ? colors[target] : undefined }}>
-              {playing ? `${mode === 'voice' ? 'Sing' : 'Choose'} ${lanes[target].name}` : phase === 'over' ? 'Run finished' : 'Ready when you are'}
+              {playing ? `${mode === 'voice' ? 'Sing' : 'Choose'} ${notes[target].name}` : phase === 'over' ? 'Run finished' : 'Ready when you are'}
             </strong>
             <span role="status">{playing ? view.feedback || (mode === 'voice' ? 'Hold the note through the gate.' : 'Press 1–4 or tap a key.') : phase === 'over' ? view.feedback : ''}</span>
           </div>
@@ -400,14 +399,17 @@ export function SaReGaRun() {
               <span>{canHearNotes ? 'Play a key to hear its note' : mode === 'voice' ? 'Voice pitch' : 'Keys 1–4'}</span>
             </div>
           <div className={styles.lanes} role="group" aria-label="Sargam keys">
-            {lanes.map(({ id, name, bn }, index) => (
+            {notes.map(({ id, name, bn }, index) => (
               <button key={id} className={styles.lane} type="button" data-active={playing ? active === index : previewNote === index}
                 style={{ '--note': colors[index] } as React.CSSProperties}
                 disabled={!canHearNotes && (phase !== 'running' || mode !== 'practice')}
                 aria-label={canHearNotes ? `Hear ${name}` : `${name}, key ${index + 1}`}
                 onClick={() => {
                   if (canHearNotes) playReferenceNote(index);
-                  else run.current.lane = index;
+                  else {
+                    run.current.inputNote = index;
+                    field.current.plucks.push(index);
+                  }
                 }}>
                 <span className={styles.keyLabel}>{name} <small lang="bn">{bn}</small></span>
                 {canHearNotes

@@ -6,7 +6,7 @@ import { sendFile } from '@/lib/music/files';
 
 // GET → the generated clip at its own length, for the admin to preview before approving.
 async function handleGET(req: NextRequest, { params }: { params: Promise<{ id: string; clipId: string }> }) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const { id, clipId } = await params;
   const file = clipPreviewFile(id, clipId);

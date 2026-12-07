@@ -116,3 +116,63 @@ export function step(g: Game, dt: number, input: { semi: number | null; gravity:
   g.walls = g.walls.filter((w) => w.x + WALL_W > -0.05);
   return events;
 }
+
+// Side-scrolling Sargam runner. Screen coordinates are percentages of the arena.
+export const runNotes = NOTES.slice(0, 4);
+export const ballX = 18;
+export const gateWidth = 11;
+export const gapHeight = 22;
+const ballRadiusX = 3;
+const ballRadiusY = 5;
+const spacing = 27;
+const gateExit = ballX - ballRadiusX;
+const gapCenters = [74, 58, 42, 26];
+export const gateY = (note: number) => gapCenters[note];
+export const gateX = (progress: number, offset: number) => gateExit - gateWidth / 2 + (1 - progress + offset) * spacing;
+
+export function pitchY(semitones: number) {
+  const upper = runNotes.findIndex((note) => note.semi > semitones);
+  if (upper === 0) return Math.min(91, gateY(0) - semitones * 8);
+  if (upper < 0) return Math.max(9, gateY(3) - (semitones - runNotes[3].semi) * 16);
+  const lower = upper - 1;
+  const ratio = (semitones - runNotes[lower].semi) / (runNotes[upper].semi - runNotes[lower].semi);
+  return gateY(lower) - ratio * (gateY(lower) - gateY(upper));
+}
+
+export function newSideRun() {
+  return {
+    score: 0, inputNote: 0, y: gateY(0), progress: 0,
+    queue: [0, 1, 2, 3], previous: null as number | null,
+    feedback: '', outcome: null as 'clear' | 'miss' | null,
+  };
+}
+
+export function advanceSideRun(
+  run: ReturnType<typeof newSideRun>,
+  dt: number,
+  inputY: number,
+  random = Math.random,
+) {
+  if (run.outcome === 'miss') return;
+  run.y += (inputY - run.y) * (1 - Math.exp(-dt * 19));
+  run.progress += dt / Math.max(1.65, 3.6 - run.score * 0.12);
+  const x = gateX(run.progress, 0);
+  const note = run.queue[0];
+  const distanceX = Math.max(0, Math.abs(x - ballX) - gateWidth / 2);
+  const distanceY = Math.max(0, gapHeight / 2 - Math.abs(run.y - gateY(note)));
+  if ((distanceX / ballRadiusX) ** 2 + (distanceY / ballRadiusY) ** 2 <= 1) {
+    run.outcome = 'miss';
+    run.feedback = `Hit the ${runNotes[note].name} gate.`;
+    return;
+  }
+  if (run.progress < 1) return;
+
+  run.score++;
+  run.outcome = 'clear';
+  run.feedback = `Gate cleared. ${run.score} in a row.`;
+
+  const last = run.queue[run.queue.length - 1];
+  run.previous = note;
+  run.queue = [...run.queue.slice(1), (last + 1 + Math.floor(random() * (runNotes.length - 1))) % runNotes.length];
+  run.progress -= 1;
+}

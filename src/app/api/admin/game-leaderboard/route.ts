@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 // GET ?scope=day&date=YYYY-MM-DD | ?scope=all → every player with full GP number and name (for contacting winners).
 // Add &format=csv to download it.
 function handleGET(req: NextRequest) {
-  const denied = requireAdmin(req);
+  const denied = requireAdmin(req, 'games');
   if (denied) return denied;
   const sp = req.nextUrl.searchParams;
   const scope = sp.get('scope') === 'all' ? 'all' : 'day';
