@@ -56,7 +56,7 @@ export function LyricsReader({ songs }: { songs: Song[] }) {
               <span className="display" style={{ fontSize: 22, width: 28 }}>{i + 1}</span>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span style={{ fontWeight: 700, fontSize: 16 }}>{s.title}</span>
-                <span style={{ fontSize: 13, opacity: 0.85 }}>{s.band} · Night {s.night}</span>
+                <span style={{ fontSize: 13, opacity: 0.85 }}>{s.band}</span>
               </span>
             </button>
           );
@@ -73,7 +73,7 @@ export function LyricsReader({ songs }: { songs: Song[] }) {
         style={{ flex: '999 1 520px', minWidth: 0, background: 'var(--paper)', color: 'var(--ink)', borderRadius: 28, padding: 'clamp(24px, 4vw, 40px)' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start' }}>
           <div>
-            <p className="eyebrow" style={{ color: 'var(--indigo)' }}>{cur.band} · Night {cur.night}</p>
+            <p className="eyebrow" style={{ color: 'var(--indigo)' }}>{cur.band}</p>
             <h1 className="display" style={{ marginTop: 8, fontSize: 'clamp(36px, 5vw, 56px)' }}>{cur.title}</h1>
           </div>
           <div style={{ display: 'flex', gap: 6, background: 'var(--sand)', borderRadius: 999, padding: 4 }}>

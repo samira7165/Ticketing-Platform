@@ -56,7 +56,8 @@ export function GuessLeaderboard() {
     <section className="wrap" style={{ paddingBottom: 96, maxWidth: 960 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 20 }}>
         <div role="tablist" aria-label="Leaderboard" className="gts-tabs">
-          {([['overall', 'Overall'], ['daily', 'Daily'], ['concert', 'By concert']] as const).map(([id, label]) => (
+          {/* One concert day: "By concert" only shows if there is more than one night */}
+          {([['overall', 'Overall'], ['daily', 'Daily'], ['concert', 'By concert']] as const).filter(([id]) => id !== 'concert' || (info?.game.nights.length ?? 0) > 1).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={board === id} onClick={() => setBoard(id)}>{label}</button>
           ))}
         </div>
@@ -81,7 +82,7 @@ export function GuessLeaderboard() {
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
         <h2 className="display" style={{ fontSize: 30 }}>
-          {board === 'overall' ? 'Top players' : board === 'daily' ? (date === today ? 'Today’s top players' : `Top players · ${date}`) : `Night ${night} top players`}
+          {board === 'overall' ? 'Top players' : board === 'daily' ? (date === today ? 'Today’s top players' : `Top players · ${date}`) : 'Concert top players'}
           {difficulty && info && info.game.difficulties.length > 1 ? ` · ${LABEL[difficulty]}` : ''}
         </h2>
         <span aria-live="polite" style={{ fontSize: 14, color: 'var(--muted-2)' }}>{data ? `${data.players} ${data.players === 1 ? 'player' : 'players'}` : ''}</span>

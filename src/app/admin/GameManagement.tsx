@@ -13,7 +13,9 @@ type ConfigRes = {
 };
 const DIFFS: Difficulty[] = ['easy', 'medium', 'hard'];
 const LABEL: Record<Difficulty, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-const NIGHTS = [1, 2, 3];
+// One concert day. Night choices only appear when there is more than one night.
+const NIGHTS = [1];
+const MULTI_NIGHT = NIGHTS.length > 1;
 const hint: React.CSSProperties = { margin: 0, fontSize: 13, color: 'var(--muted)' };
 const head: React.CSSProperties = { padding: '20px 20px 16px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid var(--ink)' };
 const td: React.CSSProperties = { padding: '10px 14px' };
@@ -37,7 +39,7 @@ export function GameManagement() {
     <div style={{ display: 'grid', gap: 24 }}>
       <Settings data={data} onSaved={setData} reload={load} />
       <details className="card">
-        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>Availability by difficulty and night</summary>
+        <summary style={{ cursor: 'pointer', fontWeight: 700 }}>{MULTI_NIGHT ? 'Availability by difficulty and night' : 'Availability by difficulty'}</summary>
         <Readiness data={data} />
       </details>
       <details className="card">
@@ -69,7 +71,7 @@ export function GuessLeaderboard() {
 function Readiness({ data }: { data: ConfigRes }) {
   const c = data.config;
   const modes = DIFFS.filter((d) => c.difficulties[d].enabled);
-  const scopes = ['all', ...NIGHTS.filter((n) => !c.nights.length || c.nights.includes(n)).map(String)];
+  const scopes = ['all', ...(MULTI_NIGHT ? NIGHTS : []).filter((n) => !c.nights.length || c.nights.includes(n)).map(String)];
   const problems = modes.filter((m) => !data.readiness[`${m}:all`]?.ok);
   return (
     <section className="card" style={{ overflow: 'hidden' }}>
@@ -233,10 +235,10 @@ function Settings({ data, onSaved, reload }: { data: ConfigRes; onSaved: (d: Con
               <label className="field">Leaderboard needs at least <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>answered questions</span><input className="input" type="number" min={0} max={20} value={c.leaderboardMinAnswered} onChange={(e) => setC({ ...c, leaderboardMinAnswered: num(e.target.value) })} style={{ height: 44 }} /></label>
             </div>
 
-            <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+            {MULTI_NIGHT && <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
               <legend style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>Songs from concert nights <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(none ticked = the whole library)</span></legend>
               {NIGHTS.map((n) => check(`Night ${n}`, c.nights.includes(n), (v) => setC({ ...c, nights: v ? [...c.nights, n].sort() : c.nights.filter((x) => x !== n) })))}
-            </fieldset>
+            </fieldset>}
           </div>
         </details>
 
@@ -288,9 +290,9 @@ function Analytics() {
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <input className="input" type="date" aria-label="From" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} style={{ height: 44, width: 160 }} />
           <input className="input" type="date" aria-label="To" value={to} min={from} max={today()} onChange={(e) => e.target.value && setTo(e.target.value)} style={{ height: 44, width: 160 }} />
-          <select className="input" aria-label="Concert" value={night} onChange={(e) => setNight(e.target.value)} style={{ height: 44, width: 'auto' }}>
+          {MULTI_NIGHT && <select className="input" aria-label="Concert" value={night} onChange={(e) => setNight(e.target.value)} style={{ height: 44, width: 'auto' }}>
             <option value="all">All games</option>{NIGHTS.map((n) => <option key={n} value={n}>Night {n} games</option>)}
-          </select>
+          </select>}
           <a className="btn btn-gp" href={`/api/admin/games/guess-the-song/analytics?${qs}&format=csv&section=daily`} style={{ minHeight: 44, fontSize: 14 }}>Daily CSV</a>
           <a className="btn btn-gp" href={`/api/admin/games/guess-the-song/analytics?${qs}&format=csv&section=songs`} style={{ minHeight: 44, fontSize: 14 }}>Songs CSV</a>
         </div>
@@ -384,11 +386,11 @@ function AdminBoard({ defaultDifficulty, difficulties }: { defaultDifficulty: Di
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <select className="input" aria-label="Board" value={board} onChange={(e) => setBoard(e.target.value)} style={{ height: 44, width: 'auto' }}>
-            <option value="overall">Overall</option><option value="daily">Daily</option><option value="concert">By concert</option>
+            <option value="overall">Overall</option><option value="daily">Daily</option>{MULTI_NIGHT && <option value="concert">By concert</option>}
           </select>
           {difficulties.length > 1 && <select className="input" aria-label="Difficulty" value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty)} style={{ height: 44, width: 'auto' }}>{difficulties.map((d) => <option key={d} value={d}>{LABEL[d]}</option>)}</select>}
           {board === 'daily' && <input className="input" type="date" aria-label="Day" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ height: 44, width: 160 }} />}
-          {board === 'concert' && <select className="input" aria-label="Night" value={night} onChange={(e) => setNight(Number(e.target.value))} style={{ height: 44, width: 'auto' }}>{NIGHTS.map((n) => <option key={n} value={n}>Night {n}</option>)}</select>}
+          {board === 'concert' && MULTI_NIGHT && <select className="input" aria-label="Night" value={night} onChange={(e) => setNight(Number(e.target.value))} style={{ height: 44, width: 'auto' }}>{NIGHTS.map((n) => <option key={n} value={n}>Night {n}</option>)}</select>}
           <a className="btn btn-gp" href={`/api/admin/games/guess-the-song/leaderboard?${qs}&format=csv`} style={{ minHeight: 44, fontSize: 14 }}>Export CSV</a>
         </div>
       </div>

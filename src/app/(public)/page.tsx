@@ -18,9 +18,12 @@ const statusStyle = {
 } as const;
 
 function renderHome() {
+  // One concert day: a single registration window and a single line-up.
   const days = daysWithStatus();
   const { event, nights } = getContent();
-  const openDay = days.find((d) => d.status === 'open');
+  const day = days[0];
+  const night = nights[0];
+  const openDay = day?.status === 'open' ? day : undefined;
 
   return (
     <>
@@ -33,7 +36,7 @@ function renderHome() {
           <div className="hero-copy">
             <p className="eyebrow" style={{ color: 'var(--sun)', display: 'inline-flex', gap: 10, alignItems: 'center', marginBottom: 20 }}>
               <span style={{ width: 10, height: 10, borderRadius: '50%', background: openDay ? 'var(--go)' : '#6A707A' }} />
-              {openDay ? `${openDay.label} registration is open` : 'Registration opens soon'}
+              {openDay ? 'Registration is open' : day?.status === 'closed' ? 'Registration is closed' : 'Registration opens soon'}
             </p>
             <h1 className="display hero-title">
               <span className="hero-line"><span style={{ '--d': 0 } as React.CSSProperties}>Cholo,</span></span>
@@ -45,16 +48,14 @@ function renderHome() {
               Free passes for Grameenphone customers. Register with your GP number, verify by OTP, and your digital ticket lands on your phone.
             </p>
             <div className="hero-actions">
-              <Link className="btn btn-sun" href={openDay ? `/register?day=${openDay.id}` : '/register'}>
-                {openDay ? `Register for ${openDay.label}` : 'Get your pass'}
-              </Link>
-              <Link className="btn btn-ghost-light" href="#days">See all days</Link>
+              <Link className="btn btn-sun" href="/register">{openDay ? 'Register now' : 'Get your pass'}</Link>
+              <Link className="btn btn-ghost-light" href="#lineup">See the line-up</Link>
             </div>
           </div>
           <div className="hero-ticket">
             <div className="ticket-in">
               <div data-tilt="8">
-                <HeroTicket event={event} date={nights[0]?.date ?? ''} />
+                <HeroTicket event={event} date={night?.date ?? ''} />
               </div>
             </div>
           </div>
@@ -66,14 +67,14 @@ function renderHome() {
         <div className="marquee tape-b">
           <div className="marquee-track" data-marquee="rev">
             {Array.from({ length: 4 }).map((_, i) => (
-              <span key={i}>চলো ✦ Cholo ✦ চলো ✦ Let&apos;s get loud ✦&nbsp;</span>
+              <span key={i}>চলো ✦ Cholo ✦ One night only ✦ Let&apos;s get loud ✦&nbsp;</span>
             ))}
           </div>
         </div>
         <div className="marquee tape-a">
           <div className="marquee-track" data-marquee>
             {Array.from({ length: 4 }).map((_, i) => (
-              <span key={i}>Free for GP users ✦ OTP verified entry ✦ 3 nights ✦ Digital merch ✦ Sing every word ✦&nbsp;</span>
+              <span key={i}>Free for GP users ✦ OTP verified entry ✦ One day, one stage ✦ Digital merch ✦ Sing every word ✦&nbsp;</span>
             ))}
           </div>
         </div>
@@ -84,28 +85,37 @@ function renderHome() {
         <p className="ghost ghost-lineup" data-parallax="0.32" aria-hidden="true">Live</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'end', gap: 16, marginBottom: 36 }}>
           <h2 className="display rv scrub-words" data-progress="read" style={{ fontSize: 'clamp(40px, 5vw, 56px)' }}><Words text="Who's on stage" /></h2>
-          <p className="rv" style={{ margin: 0, color: 'var(--muted-2)', '--d': 1 } as React.CSSProperties}>Line-up by night. Final order may change.</p>
+          <p className="rv" style={{ margin: 0, color: 'var(--muted-2)', '--d': 1 } as React.CSSProperties}>One day, one stage. Final order may change.</p>
         </div>
-        <div className="grid-auto rail" data-rail>
-          {nights.map((n, i) => (
-            <article key={n.id} className="card rv" data-parallax={[0.04, -0.06, 0.1][i % 3]} data-parallax-wide style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 14, '--d': i + 1 } as React.CSSProperties}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="display night-label" style={{ fontSize: 22 }}>Night {n.id}</span>
-                <span style={{ fontSize: 14, color: 'var(--muted-2)' }}>{n.date}</span>
-              </div>
-              <p className="display" style={{ fontSize: 34, lineHeight: 1.05 }}>{n.headliner || 'To be announced'}</p>
-              {n.bands.length > 0 && <p style={{ margin: 0, lineHeight: 1.5, color: 'var(--muted)' }}>{n.bands.join(' · ')}</p>}
-            </article>
-          ))}
-        </div>
+        <article className="headliner rv" data-parallax="-0.05" data-parallax-wide>
+          <div className="headliner-top">
+            <span className="eyebrow" style={{ color: 'var(--sun)' }}>Headliner</span>
+            {night?.date && <span className="headliner-date">{night.date}</span>}
+          </div>
+          <p className="display headliner-name">{night?.headliner || 'To be announced'}</p>
+          <p className="headliner-meta">{event.venue}{event.gatesOpen ? ` · Gates open ${event.gatesOpen}` : ''}</p>
+        </article>
+        {night && night.bands.length > 0 && (
+          <>
+            <h3 className="eyebrow rv" style={{ margin: '40px 0 16px', color: 'var(--bd-green)' }}>Also on stage</h3>
+            <div className="grid-auto rail" data-rail>
+              {night.bands.map((band, i) => (
+                <article key={`${band}-${i}`} className="card rv" data-parallax={[0.04, -0.06, 0.1][i % 3]} data-parallax-wide style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 10, '--d': i + 1 } as React.CSSProperties}>
+                  <span className="display night-label" style={{ fontSize: 18 }}>{String(i + 1).padStart(2, '0')}</span>
+                  <p className="display" style={{ fontSize: 30, lineHeight: 1.05 }}>{band}</p>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
       </section>
 
-      {/* DAY-WISE REGISTRATION */}
+      {/* REGISTRATION: one window for the concert day */}
       <section id="days" className="wrap ghost-host" style={{ paddingTop: 72, paddingBottom: 72 }}>
-        <p className="ghost ghost-days" data-parallax="0.28" aria-hidden="true">3 nights</p>
-        <h2 className="display rv scrub-words" data-progress="read" style={{ fontSize: 'clamp(40px, 5vw, 56px)' }}><Words text="Registration, day by day" /></h2>
+        <p className="ghost ghost-days" data-parallax="0.28" aria-hidden="true">One day</p>
+        <h2 className="display rv scrub-words" data-progress="read" style={{ fontSize: 'clamp(40px, 5vw, 56px)' }}><Words text="Registration" /></h2>
         <p className="rv" style={{ '--d': 1, margin: '14px 0 36px', fontSize: 18, color: 'var(--muted)', maxWidth: 680, lineHeight: 1.5 } as React.CSSProperties}>
-          Each night opens its own registration window and closes when the window ends or the passes run out. One pass per GP number per night.
+          Registration closes when the window ends or the passes run out, whichever comes first. One pass per GP number.
         </p>
         <div className="day-stack" data-stack style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {days.map((d, i) => <DayRow key={d.id} d={d} i={i} />)}
@@ -138,7 +148,7 @@ function renderHome() {
             <div className="how-done" data-stamp>
               <span className="how-stamp">You&apos;re in</span>
               <p style={{ margin: 0, fontWeight: 600, fontSize: 18, flex: '1 1 260px' }}>That&apos;s it. Three steps, about a minute, and the pass is yours.</p>
-              <Link className="btn btn-sun" href={openDay ? `/register?day=${openDay.id}` : '/register'}>{openDay ? `Register for ${openDay.label}` : 'Get your pass'}</Link>
+              <Link className="btn btn-sun" href="/register">{openDay ? 'Register now' : 'Get your pass'}</Link>
             </div>
           </div>
         </div>
@@ -159,8 +169,8 @@ function renderHome() {
         <div className="grid-auto" style={{ gap: 16 }}>
           {[
             ['Do I need a GP number?', 'Yes. Passes are for Grameenphone customers and the OTP goes to that number.'],
-            ['Can I register for all nights?', "Yes, one pass per night, while each night's window is open."],
-            ['Lost my pass?', 'Register again with the same GP number for that night and we will show your existing pass.'],
+            ['Can I register more than once?', 'No. Each GP number gets one free pass for the concert.'],
+            ['Lost my pass?', `Find the copy we sent by SMS, or open this site on the phone you registered with. Still stuck? Call ${event.hotline}.`],
           ].map(([q, a], i) => (
             <div key={q} className="rv faq-item" style={{ '--d': i, borderTop: '2px solid var(--ink)', paddingTop: 16 } as React.CSSProperties}>
               <p style={{ margin: 0, fontWeight: 700, fontSize: 17 }}>{q}</p>
@@ -195,7 +205,7 @@ function DayRow({ d, i }: { d: DayWithStatus; i: number }) {
         <p style={{ margin: '6px 0 0', fontSize: 13, opacity: 0.85 }}>{leftText}</p>
       </div>
       <span style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', padding: '8px 12px', borderRadius: 999, border: `2px solid ${s.fg}` }}>{s.label}</span>
-      {d.status === 'open' && <Link className="btn btn-sun" href={`/register?day=${d.id}`}>Register now</Link>}
+      {d.status === 'open' && <Link className="btn btn-sun" href="/register">Register now</Link>}
     </div>
   );
 }
@@ -217,7 +227,7 @@ function HeroTicket({ event: EVENT, date }: { event: EventInfo; date: string }) 
       <div className="ticket-body" style={{ padding: '28px 28px 22px', background: 'var(--paper)', borderRadius: '20px 20px 0 0' }}>
         <div style={{ margin: '-28px -28px 22px' }}><PassArt id="GPC-0001" night={1} height={84} radius="20px 20px 0 0" /></div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Admit one · Day 1</span>
+          <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Admit one</span>
           <span style={{ background: 'var(--gp)', fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 999 }}>GP verified</span>
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}

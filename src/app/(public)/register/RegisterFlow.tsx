@@ -54,7 +54,7 @@ export function RegisterFlow({ venue }: { venue: string }) {
 
   async function sendOtp() {
     setError('');
-    if (!day || selectedDay?.status !== 'open') return setError('Pick a night that is open for registration.');
+    if (!day || selectedDay?.status !== 'open') return setError(selectedDay?.status === 'closed' ? 'Registration is closed.' : 'Registration is not open yet.');
     if (name.trim().length < 2) return setError('Please enter your full name.');
     if (!isBdMobile(phone)) return setError('Enter a valid 11-digit contact number.');
     if (!isGpNumber(gpValue)) return setError('Enter an 11-digit Grameenphone number starting 017 or 013.');
@@ -93,15 +93,6 @@ export function RegisterFlow({ venue }: { venue: string }) {
     }
   }
 
-  function restart() {
-    const nextOpen = days?.find((d) => d.status === 'open' && d.id !== pass?.day);
-    setDay(nextOpen?.id ?? null);
-    setPass(null);
-    setOtp('');
-    setError('');
-    setStep('form');
-  }
-
   const stepNum = step === 'form' ? 1 : step === 'otp' ? 2 : 3;
   const secsLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
   const resendLeft = Math.max(0, Math.ceil((resendAt - now) / 1000));
@@ -124,22 +115,11 @@ export function RegisterFlow({ venue }: { venue: string }) {
 
       {step === 'form' && (
         <form onSubmit={(e) => { e.preventDefault(); sendOtp(); }} style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }} noValidate>
-          <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className="eyebrow" style={{ marginBottom: 10 }}>Pick your night</legend>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-              {(days ?? [1, 2, 3].map((id) => ({ id, label: `Day ${id}`, status: 'upcoming' }) as DayWithStatus)).map((d) => {
-                const on = d.id === day;
-                const closed = d.status !== 'open';
-                return (
-                  <button key={d.id} type="button" disabled={closed} aria-pressed={on} onClick={() => setDay(d.id)}
-                    style={{ minHeight: 64, borderRadius: 14, border: `2px solid ${closed ? '#CFC9BB' : 'var(--ink)'}`, background: closed ? 'var(--sand)' : on ? 'var(--ink)' : '#fff', color: closed ? '#5A606A' : on ? 'var(--paper)' : 'var(--ink)', padding: '8px 4px' }}>
-                    <span style={{ display: 'block', fontWeight: 700, fontSize: 15 }}>{d.label}</span>
-                    <span style={{ display: 'block', fontSize: 11, marginTop: 2 }}>{d.status === 'open' ? 'Open' : d.status === 'upcoming' ? 'Opens soon' : 'Closed'}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+          {/* One concert day: no picker, just where registration stands */}
+          <p className="reg-status" data-status={selectedDay?.status ?? 'loading'}>
+            <strong>{selectedDay?.concertDate && selectedDay.concertDate !== '[DATE]' ? `Concert · ${selectedDay.concertDate}` : 'Concert day'}</strong>
+            <span>{!days ? 'Checking…' : selectedDay?.status === 'open' ? `Registration open · ${selectedDay.left.toLocaleString()} passes left` : days[0]?.status === 'closed' ? 'Registration closed' : 'Registration opens soon'}</span>
+          </p>
 
           <label className="field">Full name
             <input className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
@@ -164,7 +144,7 @@ export function RegisterFlow({ venue }: { venue: string }) {
           <button className="btn btn-sun" type="submit" disabled={busy} style={{ minHeight: 56, fontSize: 17 }}>
             {busy ? 'Sending…' : 'Send OTP to my GP number'}
           </button>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--muted-2)', textAlign: 'center' }}>One pass per GP number per night.</p>
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--muted-2)', textAlign: 'center' }}>One pass per GP number.</p>
         </form>
       )}
 
@@ -199,7 +179,7 @@ export function RegisterFlow({ venue }: { venue: string }) {
             <PassArt id={pass.id} night={pass.day} height={104} />
             <div style={{ padding: 22 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Admit one · Day {pass.day}</span>
+                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Admit one</span>
                 <span style={{ background: 'var(--go)', color: 'var(--ink)', fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 999 }}>Verified</span>
               </div>
               <p className="display" style={{ marginTop: 14, fontSize: 30 }}>{pass.name}</p>
@@ -211,7 +191,7 @@ export function RegisterFlow({ venue }: { venue: string }) {
           </div>
           <p style={{ margin: 0, fontSize: 14, color: 'var(--muted)', lineHeight: 1.5, textAlign: 'center' }}>A copy is on its way by SMS. Show this QR at the gate.</p>
           <Link className="btn btn-gp" href="/merch" style={{ minHeight: 54 }}>Grab free digital merch</Link>
-          <button className="btn btn-ghost" onClick={restart} style={{ minHeight: 50, fontWeight: 600 }}>Register for another night</button>
+          <Link className="btn btn-ghost" href="/" style={{ minHeight: 50, fontWeight: 600 }}>Back to home</Link>
         </div>
       )}
     </div>

@@ -20,7 +20,7 @@ function handleGET(req: Request) {
     const modes = enabledDifficulties(cfg);
     const nights = DAYS.filter((d) => !cfg.nights.length || cfg.nights.includes(d.id)).map((d) => ({
       id: d.id,
-      label: `Night ${d.id}`,
+      label: 'Concert',
       headliner: getContent().nights.find((n) => n.id === d.id)?.headliner ?? '',
       ready: Object.fromEntries(modes.map((m) => [m, ready[`${m}:${d.id}`]?.ok ?? false])),
       unavailableReasons: Object.fromEntries(modes.map((m) => [m, ready[`${m}:${d.id}`]?.reason ?? ''])),

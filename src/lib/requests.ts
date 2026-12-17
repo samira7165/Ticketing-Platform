@@ -23,9 +23,9 @@ export function parseNight(v: unknown) {
 /** The pass that's making the request, or an error response. */
 export function passFrom(body: Record<string, unknown>): { pass: Pass } | { error: NextResponse } {
   const night = parseNight(body.night);
-  if (!night) return { error: bad('Pick a night.') };
+  if (!night) return { error: bad('Something went wrong. Reload the page and try again.') };
   const pass = findPass(String(body.passId ?? ''), normaliseBdNumber(String(body.gp ?? '')), night);
-  if (!pass) return { error: bad(`We couldn't find your pass for Night ${night}. Register for that night first.`, 403) };
+  if (!pass) return { error: bad(`We couldn't find your concert pass. Register first, then request songs.`, 403) };
   return { pass };
 }
 

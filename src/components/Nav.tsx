@@ -57,7 +57,7 @@ export function Nav() {
         </button>
         <div className="nav-links" id="main-nav-links">
           <Link className="link" href="/#lineup">Line-up</Link>
-          <Link className="link" href="/#days">Registration days</Link>
+          <Link className="link" href="/#days">Registration</Link>
           <Link className="link" href="/merch" aria-current={here('/merch')}>Merch</Link>
           <Link className="link" href="/lyrics" aria-current={here('/lyrics')}>Lyrics</Link>
           <Link className="link" href="/game" aria-current={here('/game')}>Game</Link>

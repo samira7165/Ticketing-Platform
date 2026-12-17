@@ -29,7 +29,7 @@ function handleGET(req: NextRequest) {
 async function handlePOST(req: Request) {
   const body = await readBody(req);
   const gp = normaliseBdNumber(String(body.gp ?? ''));
-  if (!findAnyPass(String(body.passId ?? ''), gp)) return bad("We couldn't find your pass. Register for a night first.", 403);
+  if (!findAnyPass(String(body.passId ?? ''), gp)) return bad("We couldn't find your pass. Register for the concert first.", 403);
   return respond(typeof body.date === 'string' ? body.date : dhakaDate(), gp);
 }
 

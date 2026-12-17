@@ -5,7 +5,9 @@ import { GENRES, LIBRARY_GAMES, type AdminSong } from '@/lib/music/types';
 import { adminApi, adminUpload, fmtBytes, fmtSec } from './adminFetch';
 
 type ListRes = { songs: AdminSong[]; total: number; ffmpeg: boolean; queue: { waiting: number; running: boolean }; renditionSeconds: number[]; maxUploadMb: number };
-const NIGHTS = [1, 2, 3];
+// One concert day. Night tags and filters only appear when there is more than one night.
+const NIGHTS = [1];
+const MULTI_NIGHT = NIGHTS.length > 1;
 const hint: React.CSSProperties = { margin: 0, fontSize: 13, color: 'var(--muted)' };
 const head: React.CSSProperties = { padding: '20px 20px 16px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid var(--ink)' };
 
@@ -108,9 +110,9 @@ export function MusicLibrary() {
           <select className="input" aria-label="Genre" value={genre} onChange={(e) => setGenre(e.target.value)} style={{ height: 44, width: 'auto' }}>
             <option value="">All genres</option>{GENRES.map((g) => <option key={g}>{g}</option>)}
           </select>
-          <select className="input" aria-label="Night" value={night} onChange={(e) => setNight(e.target.value)} style={{ height: 44, width: 'auto' }}>
+          {MULTI_NIGHT && <select className="input" aria-label="Night" value={night} onChange={(e) => setNight(e.target.value)} style={{ height: 44, width: 'auto' }}>
             <option value="">All nights</option>{NIGHTS.map((n) => <option key={n} value={n}>Night {n}</option>)}
-          </select>
+          </select>}
           <select className="input" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} style={{ height: 44, width: 'auto' }}>
             <option value="">Any status</option>
             <option value="enabled">Enabled</option><option value="disabled">Disabled</option>
@@ -124,7 +126,7 @@ export function MusicLibrary() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--paper)', textAlign: 'left' }}>
-                {['Song', 'Nights', 'Game availability', ''].map((h) => <th key={h} style={{ padding: '12px 14px', fontWeight: 700, whiteSpace: 'nowrap' }}>{h}</th>)}
+                {['Song', ...(MULTI_NIGHT ? ['Nights'] : []), 'Game availability', ''].map((h) => <th key={h} style={{ padding: '12px 14px', fontWeight: 700, whiteSpace: 'nowrap' }}>{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -140,7 +142,7 @@ export function MusicLibrary() {
                         <span><strong>{s.title}</strong><br /><span style={{ color: 'var(--muted)' }}>{s.artist}{s.album ? ` · ${s.album}` : ''}</span></span>
                       </div>
                     </td>
-                    <td style={{ padding: '10px 14px' }}>{s.nights.length ? s.nights.map((n) => `N${n}`).join(', ') : 'Any'}</td>
+                    {MULTI_NIGHT && <td style={{ padding: '10px 14px' }}>{s.nights.length ? s.nights.map((n) => `N${n}`).join(', ') : 'Any'}</td>}
                     <td style={{ padding: '10px 14px' }}>
                       <Chip bg={state.bg}>{state.label}</Chip>
                       {waiting > 0 && <div style={hint}>{waiting} to review{approved > 0 ? ` · ${approved} approved` : ''}</div>}
@@ -230,10 +232,10 @@ function UploadForm({ maxMb, onDone }: { maxMb: number; onDone: (s: AdminSong) =
         </label>
         <label className="field">Album <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(optional)</span><input className="input" value={album} onChange={(e) => setAlbum(e.target.value)} maxLength={120} style={{ height: 44 }} /></label>
       </div>
-      <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
+      {MULTI_NIGHT && <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
         <legend style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Concert nights <span style={{ fontWeight: 400, color: 'var(--muted-2)' }}>(none = not tied to a night)</span></legend>
         {NIGHTS.map((n) => <label key={n} style={{ display: 'flex', gap: 6, alignItems: 'center', minHeight: 32 }}><input type="checkbox" checked={nights.includes(n)} onChange={() => setNights(toggle(nights, n))} /> Night {n}</label>)}
-      </fieldset>
+      </fieldset>}
       <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
         <legend style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>Use in games</legend>
         {LIBRARY_GAMES.map((g) => <label key={g.id} style={{ display: 'flex', gap: 6, alignItems: 'center', minHeight: 32 }}><input type="checkbox" checked={games.includes(g.id)} onChange={() => setGames(toggle(games, g.id))} /> {g.label}</label>)}
@@ -402,8 +404,8 @@ function SongEditor({ song: s, renditions, onChange, onClose, onDeleted }: { son
             </form>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 18, alignItems: 'center' }}>
-              <span style={{ fontSize: 14, fontWeight: 600 }}>Nights:</span>
-              {NIGHTS.map((n) => <label key={n} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={s.nights.includes(n)} onChange={() => patch({ nights: toggle(s.nights, n) })} /> Night {n}</label>)}
+              {MULTI_NIGHT && <span style={{ fontSize: 14, fontWeight: 600 }}>Nights:</span>}
+              {MULTI_NIGHT && NIGHTS.map((n) => <label key={n} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={s.nights.includes(n)} onChange={() => patch({ nights: toggle(s.nights, n) })} /> Night {n}</label>)}
               <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={s.popular} onChange={() => patch({ popular: !s.popular })} /> Popular</label>
             </div>
             {s.rightsConfirmedAt && <p style={hint}>Rights confirmed {new Date(s.rightsConfirmedAt).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })}.</p>}

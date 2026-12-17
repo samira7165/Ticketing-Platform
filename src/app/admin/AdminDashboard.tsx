@@ -91,6 +91,9 @@ export function AdminDashboard({ view, identity }: { view: AdminSection; identit
     }
   }
 
+  // One concert day: older test passes from a multi-day setup still show, with a Day column, if any exist.
+  const multiDay = new Set(passes.map((p) => p.day)).size > 1;
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const qDigits = q.replace(/\D/g, '');
@@ -115,7 +118,7 @@ export function AdminDashboard({ view, identity }: { view: AdminSection; identit
           <h1>{adminSections[view].title}</h1>
           <p style={{ margin: '6px 0 0', color: 'var(--muted)' }}>{identity.username} · {identity.roleLabel}</p>
           {showRegistrations && <p style={{ margin: '10px 0 0', color: 'var(--muted)' }}>
-            {days ? <><strong>{totalTaken.toLocaleString()}</strong> of {totalCap.toLocaleString()} passes issued across {days.length} nights</> : 'Loading…'}
+            {days ? <><strong>{totalTaken.toLocaleString()}</strong> of {totalCap.toLocaleString()} passes issued for the concert</> : 'Loading…'}
             {updatedAt > 0 && <span style={{ color: 'var(--muted-2)' }}> · updated {new Date(updatedAt).toLocaleTimeString('en-GB')}</span>}
           </p>}
         </div>
@@ -146,8 +149,9 @@ export function AdminDashboard({ view, identity }: { view: AdminSection; identit
         <div style={{ padding: '20px 20px 16px', display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between', borderBottom: '2px solid var(--ink)' }}>
           <h2 className="display" style={{ fontSize: 26 }}>Verified registrations</h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-            <div role="tablist" aria-label="Filter by night" style={{ display: 'flex', gap: 4, background: 'var(--sand)', padding: 4, borderRadius: 999 }}>
-              {(['all', ...(days?.map((d) => d.id) ?? [])] as const).map((id) => {
+            {/* One concert day: the day filter only appears if passes span more than one day */}
+            {multiDay && <div role="tablist" aria-label="Filter by night" style={{ display: 'flex', gap: 4, background: 'var(--sand)', padding: 4, borderRadius: 999 }}>
+              {(['all', ...new Set([...(days?.map((d) => d.id) ?? []), ...passes.map((p) => p.day)])] as const).map((id) => {
                 const active = filterDay === id;
                 const count = id === 'all' ? passes.length : passes.filter((p) => p.day === id).length;
                 return (
@@ -157,7 +161,7 @@ export function AdminDashboard({ view, identity }: { view: AdminSection; identit
                   </button>
                 );
               })}
-            </div>
+            </div>}
             <input className="input" type="search" placeholder="Search name, number or pass ID" value={query} onChange={(e) => setQuery(e.target.value)}
               style={{ height: 44, width: 260 }} aria-label="Search registrations" />
             <a className="btn btn-gp" href={csvHref} style={{ minHeight: 44, fontSize: 15 }}>Export CSV</a>
@@ -168,7 +172,7 @@ export function AdminDashboard({ view, identity }: { view: AdminSection; identit
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead>
               <tr style={{ background: 'var(--paper)', textAlign: 'left' }}>
-                {['#', 'Pass ID', 'Name', 'Contact no.', 'GP no.', 'Night', 'Registered'].map((h) => (
+                {['#', 'Pass ID', 'Name', 'Contact no.', 'GP no.', ...(multiDay ? ['Day'] : []), 'Registered'].map((h) => (
                   <th key={h} style={{ padding: '12px 16px', fontWeight: 700, whiteSpace: 'nowrap' }}>{h}</th>
                 ))}
               </tr>
@@ -181,7 +185,7 @@ export function AdminDashboard({ view, identity }: { view: AdminSection; identit
                   <td style={{ ...td, fontWeight: 600 }}>{p.name}</td>
                   <td style={td}>{p.phone}</td>
                   <td style={td}>{p.gp}</td>
-                  <td style={td}>Day {p.day}</td>
+                  {multiDay && <td style={td}>Day {p.day}</td>}
                   <td style={{ ...td, whiteSpace: 'nowrap', color: 'var(--muted)' }}>{fmtTime(p.createdAt)}</td>
                 </tr>
               ))}
@@ -240,7 +244,7 @@ function SongRequests({ call }: { call: <T>(path: string, body?: unknown) => Pro
   }
 
   const list = requests?.filter((r) => r.night === night) ?? [];
-  const nights = [...new Set([1, 2, 3, ...(requests?.map((r) => r.night) ?? [])])].sort((a, b) => a - b);
+  const nights = [...new Set([1, ...(requests?.map((r) => r.night) ?? [])])].sort((a, b) => a - b);
 
   return (
     <section className="card" style={{ padding: 0, overflow: 'hidden' }}>
@@ -249,7 +253,7 @@ function SongRequests({ call }: { call: <T>(path: string, body?: unknown) => Pro
           <h2 className="display" style={{ fontSize: 26 }}>Song requests</h2>
           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--muted)' }}>Hidden songs disappear from the public list. Votes are kept.</p>
         </div>
-        <div role="tablist" aria-label="Filter requests by night" style={{ display: 'flex', gap: 4, background: 'var(--sand)', padding: 4, borderRadius: 999 }}>
+        {nights.length > 1 && <div role="tablist" aria-label="Filter requests by night" style={{ display: 'flex', gap: 4, background: 'var(--sand)', padding: 4, borderRadius: 999 }}>
           {nights.map((id) => {
             const active = night === id;
             return (
@@ -259,7 +263,7 @@ function SongRequests({ call }: { call: <T>(path: string, body?: unknown) => Pro
               </button>
             );
           })}
-        </div>
+        </div>}
       </div>
       {error && <p className="error" role="alert" style={{ padding: '12px 20px 0' }}>{error}</p>}
       <div style={{ overflowX: 'auto' }}>
@@ -290,7 +294,7 @@ function SongRequests({ call }: { call: <T>(path: string, body?: unknown) => Pro
           </tbody>
         </table>
         {requests && list.length === 0 && (
-          <p style={{ padding: 32, margin: 0, textAlign: 'center', color: 'var(--muted)' }}>No song requests for Night {night} yet.</p>
+          <p style={{ padding: 32, margin: 0, textAlign: 'center', color: 'var(--muted)' }}>No song requests yet.</p>
         )}
       </div>
     </section>

@@ -146,7 +146,7 @@ function LineupForm({ nights, save }: { nights: NightInfo[]; save: (p: object) =
         <div className="grid-auto" style={{ gap: 16 }}>
           {draft.map((n, i) => (
             <fieldset key={n.id} style={{ border: '2px solid var(--sand)', borderRadius: 16, padding: 16, display: 'grid', gap: 12, margin: 0, minWidth: 0 }}>
-              <legend className="display" style={{ fontSize: 20, padding: '0 6px' }}>Night {n.id}</legend>
+              <legend className="display" style={{ fontSize: 20, padding: '0 6px' }}>{draft.length > 1 ? `Night ${n.id}` : 'Concert line-up'}</legend>
               <label className="field">Concert date
                 <input className="input" value={n.date} placeholder="e.g. Fri 18 Dec" onChange={(e) => set(i, { date: e.target.value })} style={{ height: 44 }} />
               </label>
@@ -235,7 +235,7 @@ function SongsEditor({ content, gameRounds, today, save }: { content: Content; g
                 <button type="button" onClick={() => setSel(i)} aria-current={i === sel ? 'true' : undefined}
                   style={{ width: '100%', textAlign: 'left', minHeight: 52, padding: '8px 12px', borderRadius: 12, border: '2px solid var(--ink)', background: i === sel ? 'var(--ink)' : '#fff', color: i === sel ? 'var(--paper)' : 'var(--ink)', display: 'grid', gap: 2 }}>
                   <span style={{ fontWeight: 700, fontSize: 15 }}>{i + 1}. {s.title || 'Untitled'}</span>
-                  <span style={{ fontSize: 12, opacity: 0.8 }}>{s.band || 'No band'} · Night {s.night} · {countLines(s.bn)} / {countLines(s.ro)} lines</span>
+                  <span style={{ fontSize: 12, opacity: 0.8 }}>{s.band || 'No band'} · {countLines(s.bn)} / {countLines(s.ro)} lines</span>
                 </button>
               </li>
             ))}
@@ -254,11 +254,12 @@ function SongsEditor({ content, gameRounds, today, save }: { content: Content; g
               <label className="field">Band
                 <input className="input" list="band-options" value={cur.band} onChange={(e) => update({ band: e.target.value })} style={{ height: 44 }} />
               </label>
-              <label className="field">Night
+              {/* One concert day: every song belongs to it, so the night choice only shows with more than one */}
+              {content.nights.length > 1 && <label className="field">Night
                 <select className="input" value={cur.night} onChange={(e) => update({ night: Number(e.target.value) })} style={{ height: 44 }}>
                   {content.nights.map((n) => <option key={n.id} value={n.id}>Night {n.id}{n.headliner ? ` · ${n.headliner}` : ''}</option>)}
                 </select>
-              </label>
+              </label>}
             </div>
             <datalist id="band-options">{bandOptions.map((b) => <option key={b} value={b} />)}</datalist>
 
@@ -369,7 +370,7 @@ function Backup({ content, save }: { content: Content; save: (p: object) => Prom
       return setMsg({ ok: false, text: 'That file is not valid JSON.' });
     }
     const parts = (['event', 'nights', 'songs'] as const).filter((k) => k in data);
-    if (!parts.length) return setMsg({ ok: false, text: 'That file has no event, nights or songs in it.' });
+    if (!parts.length) return setMsg({ ok: false, text: 'That file has no event, line-up or songs in it.' });
     if (!confirm(`Replace ${parts.join(', ')} with the contents of "${f.name}"? This goes live straight away.`)) return;
     run(Object.fromEntries(parts.map((k) => [k, data[k]])), 'Restored. It is live on the site.');
   }

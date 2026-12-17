@@ -209,9 +209,8 @@ export const BADGES: { id: BadgeId; label: string }[] = [
   { id: 'going', label: "I'm going!" },
   { id: 'cholo', label: 'চলো!' },
   { id: 'frontrow', label: 'Front row!' },
-  { id: 'night1', label: 'Night 1 ticket' },
-  { id: 'night2', label: 'Night 2 ticket' },
-  { id: 'night3', label: 'Night 3 ticket' },
+  // One concert day: a single ticket sticker. night2/night3 stay drawable for posters made before.
+  { id: 'night1', label: 'Concert ticket' },
   { id: 'flag', label: 'Bangladesh flag' },
 ];
 const BADGE_SIZE: Record<BadgeId, [number, number]> = {
@@ -300,7 +299,7 @@ export function drawBadge(ctx: Ctx, id: BadgeId) {
     ctx.moveTo(110, -66);
     ctx.lineTo(110, 66);
     ctx.stroke();
-    centred(ctx, `800 58px ${FONTS.display}`, PALETTE.ink, `NIGHT ${night}`, -40, -8);
+    centred(ctx, `800 52px ${FONTS.display}`, PALETTE.ink, 'ADMIT ONE', -40, -8);
     centred(ctx, `700 20px ${FONTS.body}`, PALETTE.ink, 'CHOLO BANGLADESH', -40, 44);
     centred(ctx, `44px ${EMOJI_FONT}`, PALETTE.ink, '★', 152, 2);
   }

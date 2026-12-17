@@ -14,7 +14,7 @@ import { normaliseBdNumber } from '@/lib/validate';
 async function handlePOST(req: Request) {
   const body = await readBody(req);
   const gp = normaliseBdNumber(String(body.gp ?? ''));
-  if (!findAnyPass(String(body.passId ?? ''), gp)) return bad("We couldn't find your pass. Register for a night first.", 403);
+  if (!findAnyPass(String(body.passId ?? ''), gp)) return bad("We couldn't find your pass. Register for the concert first.", 403);
   const limited = limit(req, 'game-start', gp, 60, 60_000);
   if (limited) return limited;
 

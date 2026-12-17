@@ -34,7 +34,8 @@ export function RequestBoard({ nights }: { nights: Night[] }) {
     try {
       const saved: Pass[] = JSON.parse(localStorage.getItem('gpc-passes') || '[]');
       setPasses(saved);
-      if (saved.length) setNight(Math.min(...saved.map((p) => p.day)));
+      const mine = saved.filter((p) => nights.some((n) => n.id === p.day));
+      if (mine.length) setNight(Math.min(...mine.map((p) => p.day)));
     } catch {}
   }, []);
 
@@ -128,7 +129,8 @@ export function RequestBoard({ nights }: { nights: Night[] }) {
 
   return (
     <section className="wrap" style={{ paddingBottom: 96 }}>
-      <div role="tablist" aria-label="Night" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}>
+      {/* One concert day: tabs only appear if there is ever more than one */}
+      {nights.length > 1 && <div role="tablist" aria-label="Night" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}>
         {nights.map((n) => {
           const on = n.id === night;
           const has = passes.some((p) => p.day === n.id);
@@ -140,7 +142,7 @@ export function RequestBoard({ nights }: { nights: Night[] }) {
             </button>
           );
         })}
-      </div>
+      </div>}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28, alignItems: 'flex-start' }}>
         {/* Ask */}
@@ -186,7 +188,7 @@ export function RequestBoard({ nights }: { nights: Night[] }) {
               <p style={{ margin: 0, color: 'var(--muted-dark)', lineHeight: 1.5 }}>
                 Requests and +1s are for verified pass holders, one voice per pass. Register on this phone and come back.
               </p>
-              <Link className="btn btn-sun" href={`/register?day=${night}`} style={{ justifySelf: 'start' }}>Get your pass</Link>
+              <Link className="btn btn-sun" href="/register" style={{ justifySelf: 'start' }}>Get your pass</Link>
               {error && <p className="error" role="alert" style={{ color: '#FF9C8F' }}>{error}</p>}
             </div>
           )}
@@ -253,7 +255,7 @@ function List(p: { requests: PublicRequest[]; mine: string[]; top: number; canVo
             </div>
             <button className={`req-vote${voted ? ' is-on' : ''}`} onClick={() => p.onVote(r.id)} disabled={!p.canVote}
               aria-pressed={voted} aria-label={`${voted ? 'Remove your +1 from' : '+1'} ${r.title}, ${r.votes} ${r.votes === 1 ? 'vote' : 'votes'}`}
-              title={p.canVote ? undefined : 'Register for this night to vote'}>
+              title={p.canVote ? undefined : 'Register for the concert to vote'}>
               <span aria-hidden="true">{voted ? '✓' : '+1'}</span>
               <span key={p.bumped === r.id ? `${r.id}-${r.votes}` : r.id} className="req-count">{r.votes}</span>
             </button>

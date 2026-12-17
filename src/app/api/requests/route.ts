@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 // GET ?night=1 → the public board for that night, most-voted first.
 function handleGET(req: NextRequest) {
   const night = parseNight(req.nextUrl.searchParams.get('night'));
-  if (!night) return bad('Pick a night.');
+  if (!night) return bad('Something went wrong. Reload the page and try again.');
   const board = requestBoard(night);
   return NextResponse.json({ ok: true, total: board.length, requests: board.slice(0, BOARD_SIZE).map(publicRequest) });
 }
@@ -37,7 +37,7 @@ async function handlePOST(req: NextRequest) {
   const mineCount = [...db.requests.values()].filter((r) => r.by === pass.id).length;
   if (mineCount >= MAX_SUGGESTIONS) return bad(`You've suggested ${MAX_SUGGESTIONS} songs already. You can still +1 songs on the board.`, 429);
   const nightCount = [...db.requests.values()].filter((r) => r.night === pass.day).length;
-  if (nightCount >= MAX_PER_NIGHT) return bad('The request list for this night is full. +1 a song on the board instead.', 429);
+  if (nightCount >= MAX_PER_NIGHT) return bad('The request list is full. +1 a song on the board instead.', 429);
 
   const request: SongRequest = {
     id: randomBytes(6).toString('hex'),

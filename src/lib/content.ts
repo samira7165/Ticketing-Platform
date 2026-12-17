@@ -109,7 +109,7 @@ function clean(input: unknown, fallback: Content): Content {
   const nights: NightInfo[] = DAYS.map((d) => {
     const n = (nightsIn.find((x) => Number(x?.id) === d.id) ?? fallback.nights.find((x) => x.id === d.id) ?? {}) as Partial<NightInfo>;
     const bands = (Array.isArray(n.bands) ? n.bands : String(n.bands ?? '').split(/\r?\n|·/)).map((b) => text(b, 80)).filter(Boolean);
-    if (bands.length > LIMITS.bands) throw new Error(`Night ${d.id} can list at most ${LIMITS.bands} bands.`);
+    if (bands.length > LIMITS.bands) throw new Error(`The line-up can list at most ${LIMITS.bands} bands.`);
     return { id: d.id, date: text(n.date, 60), headliner: text(n.headliner, 80), bands };
   });
 
@@ -119,8 +119,9 @@ function clean(input: unknown, fallback: Content): Content {
   const songs: SongInfo[] = songsIn.map((s, i) => {
     const title = text(s?.title, 100);
     if (!title) throw new Error(`Song ${i + 1} needs a title.`);
-    const night = Number(s?.night);
-    if (!DAYS.some((d) => d.id === night)) throw new Error(`"${title}" needs a night (1 to ${DAYS.length}).`);
+    // One concert day: songs saved for an old night (or none) all belong to it.
+    const asked = Number(s?.night);
+    const night = DAYS.some((d) => d.id === asked) ? asked : DAYS[0].id;
     let id = text(s?.id, 40).replace(/[^\w-]/g, '') || `s${Date.now().toString(36)}${i}`;
     while (ids.has(id)) id += 'x';
     ids.add(id);

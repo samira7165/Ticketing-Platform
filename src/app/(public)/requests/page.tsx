@@ -12,10 +12,10 @@ export default function RequestsPage() {
           What should<br />they play?
         </h1>
         <p className="rv" style={{ '--d': 2, margin: '20px 0 0', fontSize: 18, lineHeight: 1.55, maxWidth: 600, color: 'var(--muted)' } as React.CSSProperties}>
-          Request a song for your night, or +1 one that&apos;s already on the list. The bands see the most-wanted songs before the show.
+          Request a song for the concert, or +1 one that&apos;s already on the list. The bands see the most-wanted songs before the show.
         </p>
       </section>
-      <RequestBoard nights={DAYS.map((d) => ({ id: d.id, label: `Night ${d.id}` }))} />
+      <RequestBoard nights={DAYS.map((d) => ({ id: d.id, label: 'the concert' }))} />
     </>
   );
 }

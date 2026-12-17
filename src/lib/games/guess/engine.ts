@@ -162,7 +162,7 @@ export function createSession(player: Player, difficultyIn: unknown, nightIn: un
   if (!cfg.difficulties[difficulty].enabled) throw new GameError('That difficulty is not available right now.');
   const night = nightIn === null || nightIn === undefined || nightIn === '' || nightIn === 'all' ? null : Number(nightIn);
   if (night !== null && (!DAYS.some((d) => d.id === night) || (cfg.nights.length && !cfg.nights.includes(night)))) throw new GameError('That concert night is not part of the game.');
-  if (cfg.passRequired && !hasPass(player.gp)) throw new GameError('You need a concert pass to play. Register for a night first.', 403, { needsPass: true });
+  if (cfg.passRequired && !hasPass(player.gp)) throw new GameError('You need a concert pass to play. Register first.', 403, { needsPass: true });
 
   const now = Date.now();
   if (cfg.dailyAttemptLimit && attemptsToday(player.gp, now) >= cfg.dailyAttemptLimit) {

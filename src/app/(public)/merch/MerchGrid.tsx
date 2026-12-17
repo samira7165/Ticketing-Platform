@@ -42,7 +42,7 @@ export function MerchGrid({ items }: { items: MerchItem[] }) {
 
       {!hasPass && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between', background: 'var(--ink)', color: 'var(--paper)', borderRadius: 20, padding: '20px 24px', marginBottom: 24 }}>
-          <span style={{ fontWeight: 600 }}>Register for a night to unlock the free items.</span>
+          <span style={{ fontWeight: 600 }}>Register for the concert to unlock the free items.</span>
           <Link className="btn btn-sun" href="/register">Get your pass</Link>
         </div>
       )}

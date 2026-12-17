@@ -655,3 +655,18 @@ footer:has(.outro) { border-top: 6px solid transparent; border-image: linear-gra
     background: linear-gradient(90deg, var(--bd-green) 0 55%, var(--bd-red) 55%); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s var(--ease-out); }
   .nav a.link:hover::after, .nav a.link[aria-current="page"]::after { transform: scaleX(1); }
 }
+
+/* ───────── one-day line-up: a headline card, then the other acts ───────── */
+.headliner { position: relative; overflow: hidden; background: var(--ink); color: var(--paper); border-radius: 24px; padding: clamp(26px, 4vw, 48px); }
+.headliner::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: linear-gradient(90deg, var(--bd-green) 0 50%, var(--bd-red) 50%); }
+.headliner-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: center; }
+.headliner-date { font-weight: 700; font-size: 15px; color: var(--muted-dark); }
+.headliner-name { margin: 18px 0 0; font-size: clamp(48px, 9vw, 128px); line-height: .92; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.headliner-meta { margin: 18px 0 6px; font-size: 16px; color: var(--muted-dark); }
+/* registration: where the single concert day stands */
+.reg-status { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--ink); background: #fff; font-size: 14px; }
+.reg-status strong { font-family: var(--display); font-size: 17px; }
+.reg-status span { color: var(--muted); align-self: center; }
+.reg-status[data-status="open"] { border-color: var(--bd-green); }
+.reg-status[data-status="open"] span { color: var(--bd-green); font-weight: 700; }
+.reg-status[data-status="closed"], .reg-status[data-status="upcoming"] { background: var(--sand); border-color: #CFC9BB; }

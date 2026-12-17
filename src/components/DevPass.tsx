@@ -9,7 +9,7 @@ const GP_KEY = 'gpc-dev-gp';
 const DEFAULT_KEY = 'gpc-dev-default'; // the DEV_TEST_GP this browser last saw
 
 // DEV ONLY (rendered by layout.tsx when DEV_SKIP_REGISTRATION=true). Makes sure this browser has a test pass
-// for every night, re-creates it on the server after a restart, and lets you switch to a fresh test number.
+// for the concert, re-creates it on the server after a restart, and lets you switch to a fresh test number.
 export function DevPass({ defaultGp = '' }: { defaultGp?: string }) {
   const [gp, setGp] = useState('');
   const [busy, setBusy] = useState(false);

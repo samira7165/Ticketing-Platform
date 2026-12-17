@@ -273,7 +273,7 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
         <p className="eyebrow" style={{ color: 'var(--sun)' }}>For pass holders</p>
         <p className="display" style={{ fontSize: 'clamp(30px, 6vw, 44px)', lineHeight: 1.05 }}>Grab a free pass, then come back and play.</p>
         <p style={{ margin: 0, color: 'var(--muted-dark)', lineHeight: 1.5, maxWidth: 520 }}>
-          The game is for verified GP pass holders. Register for any night on this phone and you can play today&apos;s challenge right away.
+          The game is for verified GP pass holders. Register for the concert on this phone and you can play today&apos;s challenge right away.
         </p>
         <Link className="btn btn-sun" href="/register">Get your pass</Link>
       </div>
@@ -364,7 +364,7 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
 
         <div style={{ display: 'grid', gap: 8 }}>
           <p style={{ margin: 0, fontSize: 15, color: 'var(--muted-dark)' }}>
-            <strong style={{ color: 'var(--paper)' }}>{round.title}</strong> · {round.band} · Night {round.night}
+            <strong style={{ color: 'var(--paper)' }}>{round.title}</strong> · {round.band}
           </p>
           <p ref={lyricRef} tabIndex={-1} className={`game-lyric ${isBn ? 'bn' : 'display'}`}
             aria-label={revealed ? `${round.prompt[lang]} ${round.options[res.answer][lang]}` : `${round.prompt[lang]}, then ${round.hidden[lang]} missing words`}>

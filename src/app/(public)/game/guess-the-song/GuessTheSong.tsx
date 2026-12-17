@@ -436,7 +436,8 @@ export function GuessTheSong() {
               ))}
             </div>
           )}
-          {g.nights.length > 0 && (
+          {/* One concert day: a "songs from" choice only matters with more than one */}
+          {g.nights.length > 1 && (
             <label className="field" style={{ maxWidth: 360 }}>
               Songs from
               <select className="input" value={night ?? 'all'} onChange={(e) => setNight(e.target.value === 'all' ? null : Number(e.target.value))} style={{ height: 48 }}>

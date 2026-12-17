@@ -31,7 +31,7 @@ export function PlayerSignIn({ onDone, onCancel, passRequired = false, why, head
     return (
       <div className={className} style={{ display: 'grid', gap: 14, justifyItems: 'start' }}>
         <p className="display" style={{ fontSize: 30 }}>This game is for pass holders.</p>
-        <p style={{ margin: 0, color: 'var(--muted-dark)' }}>Grab a free pass for any night on this phone, then come back to play.</p>
+        <p style={{ margin: 0, color: 'var(--muted-dark)' }}>Grab your free concert pass on this phone, then come back to play.</p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <Link className="btn btn-sun" href="/register">Get your pass</Link>
           <button className="btn btn-ghost-light" onClick={onCancel}>Back</button>

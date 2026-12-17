@@ -27,11 +27,11 @@ async function handlePOST(req: Request) {
   const limited = limit(req, 'reg-otp', gp, 5, 10 * 60_000);
   if (limited) return limited;
 
-  const day = DAYS.find((d) => d.id === dayId);
-  if (!day) return bad('Pick a night.');
+  // One concert day: a missing or old day id means the concert day.
+  const day = DAYS.find((d) => d.id === dayId) ?? DAYS[0];
   const status = dayStatus(day);
-  if (status !== 'open') return bad(status === 'upcoming' ? `${day.label} registration hasn't opened yet.` : `${day.label} registration is closed.`);
-  if (db.passes.has(`${gp}:${day.id}`)) return bad(`This GP number already has a ${day.label} pass.`);
+  if (status !== 'open') return bad(status === 'upcoming' ? "Registration hasn't opened yet." : 'Registration is closed.');
+  if (db.passes.has(`${gp}:${day.id}`)) return bad('This GP number already has a pass. One pass per GP number.');
 
   const existing = db.otps.get(gp);
   const now = Date.now();
