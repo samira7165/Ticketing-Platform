@@ -457,8 +457,9 @@ export function PosterMaker() {
   useEffect(() => {
     let off = false;
     Promise.all([
-      document.fonts.load(`800 100px "Bricolage Grotesque"`),
-      document.fonts.load(`700 100px Inter`),
+      document.fonts.load(`800 100px "Telenor Evolution"`),
+      document.fonts.load(`italic 800 100px "Telenor Evolution"`),
+      document.fonts.load(`500 100px "Telenor Evolution"`),
       document.fonts.load(`700 100px "Hind Siliguri"`, 'চলো'),
     ]).catch(() => {}).finally(() => {
       if (off) return;

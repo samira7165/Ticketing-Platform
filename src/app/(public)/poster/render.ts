@@ -9,9 +9,9 @@ const TAU = Math.PI * 2;
 type Ctx = CanvasRenderingContext2D;
 
 export const FONTS = {
-  display: '"Bricolage Grotesque", system-ui, sans-serif',
+  display: '"Telenor Evolution", system-ui, sans-serif',
   bn: '"Hind Siliguri", sans-serif',
-  body: 'Inter, system-ui, sans-serif',
+  body: '"Telenor Evolution", system-ui, sans-serif',
 } as const;
 export type FontId = keyof typeof FONTS;
 const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
@@ -316,7 +316,8 @@ export type Item =
 
 const TEXT_PX = 96;
 const LINE_H = TEXT_PX * 1.15;
-const textFont = (f: FontId) => `${f === 'display' ? 800 : 700} ${TEXT_PX}px ${FONTS[f]}`;
+// Bold = Telenor Evolution ExtraBold Slanted, Plain = Medium, Bangla = Hind Siliguri bold.
+const textFont = (f: FontId) => `${f === 'display' ? 'italic 800' : f === 'body' ? 500 : 700} ${TEXT_PX}px ${FONTS[f]}`;
 const textLines = (t: string) => (t.trim() ? t.split('\n').slice(0, 6) : [' ']);
 
 /** Size of an item before scaling, in poster pixels. */

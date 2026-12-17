@@ -6,8 +6,8 @@ const SUN = '#ffd23f';
 
 export async function stickerFontsReady() {
   await Promise.all([
-    document.fonts.load('800 100px "Bricolage Grotesque"', '2025'),
-    document.fonts.load('700 100px Inter', 'CHOLO BANGLADESH'),
+    document.fonts.load('800 100px "Telenor Evolution"', '2025'),
+    document.fonts.load('700 100px "Telenor Evolution"', 'CHOLO BANGLADESH'),
   ]).catch(() => {});
 }
 
@@ -35,9 +35,9 @@ export function yearSticker(year: number, width: number) {
   ctx.fillStyle = INK;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = `700 ${Math.round(h * 0.15)}px Inter, system-ui, sans-serif`;
+  ctx.font = `700 ${Math.round(h * 0.15)}px "Telenor Evolution", system-ui, sans-serif`;
   ctx.fillText('CHOLO BANGLADESH', 0, -h / 2 + h * 0.3, w * 0.86);
-  ctx.font = `800 ${Math.round(h * 0.56)}px "Bricolage Grotesque", system-ui, sans-serif`;
+  ctx.font = `800 ${Math.round(h * 0.56)}px "Telenor Evolution", system-ui, sans-serif`;
   ctx.fillText(String(year), 0, h / 2 - h * 0.15, w * 0.86);
   return c;
 }

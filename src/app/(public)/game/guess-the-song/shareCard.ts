@@ -44,8 +44,8 @@ async function drawCard(r: Result, name: string, title: string): Promise<Blob | 
   c.height = 1350;
   const x = c.getContext('2d');
   if (!x) return null;
-  const display = '"Bricolage Grotesque", system-ui, sans-serif';
-  const body = 'Inter, system-ui, sans-serif';
+  const display = '"Telenor Evolution", system-ui, sans-serif';
+  const body = '"Telenor Evolution", system-ui, sans-serif';
 
   x.fillStyle = INK;
   x.fillRect(0, 0, 1080, 1350);
