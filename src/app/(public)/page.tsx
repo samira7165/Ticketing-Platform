@@ -6,6 +6,7 @@ import { Words } from '@/components/Words';
 import { DeltaField } from '@/components/DeltaField';
 import { PassArt } from '@/components/PassArt';
 import { RegCounter } from '@/components/RegCounter';
+import { BandStrip, BandWall } from '@/components/BandLogos';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,34 +83,34 @@ function renderHome() {
         </div>
       </div>
 
+      {/* every band's logo, scrolling with the page */}
+      <BandStrip bands={night?.bands ?? []} />
+
       {/* LINEUP */}
       <section id="lineup" className="wrap ghost-host" style={{ paddingTop: 96, paddingBottom: 40 }}>
         <p className="ghost ghost-lineup" data-parallax="0.32" aria-hidden="true">Live</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'end', gap: 16, marginBottom: 36 }}>
           <h2 className="display rv scrub-words" data-progress="read" style={{ fontSize: 'clamp(40px, 5vw, 56px)' }}><Words text="Who's on stage" /></h2>
-          <p className="rv" style={{ margin: 0, color: 'var(--muted-2)', '--d': 1 } as React.CSSProperties}>One day, one stage. Final order may change.</p>
+          <p className="rv" style={{ margin: 0, color: 'var(--muted-2)', '--d': 1 } as React.CSSProperties}>{night?.bands.length ? `${night.bands.length} bands, one stage. Final order may change.` : 'One day, one stage. Final order may change.'}</p>
         </div>
-        <article className="headliner rv" data-parallax="-0.05" data-parallax-wide>
-          <div className="headliner-top">
-            <span className="eyebrow" style={{ color: 'var(--sun)' }}>Headliner</span>
-            {night?.date && <span className="headliner-date">{night.date}</span>}
-          </div>
-          <p className="display headliner-name">{night?.headliner || 'To be announced'}</p>
-          <p className="headliner-meta">{event.venue}{event.gatesOpen ? ` · Gates open ${event.gatesOpen}` : ''}</p>
-        </article>
-        {night && night.bands.length > 0 && (
-          <>
-            <h3 className="eyebrow rv" style={{ margin: '40px 0 16px', color: 'var(--bd-green)' }}>Also on stage</h3>
-            <div className="grid-auto rail" data-rail>
-              {night.bands.map((band, i) => (
-                <article key={`${band}-${i}`} className="card rv" data-parallax={[0.04, -0.06, 0.1][i % 3]} data-parallax-wide style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 10, '--d': i + 1 } as React.CSSProperties}>
-                  <span className="display night-label" style={{ fontSize: 18 }}>{String(i + 1).padStart(2, '0')}</span>
-                  <p className="display" style={{ fontSize: 30, lineHeight: 1.05 }}>{band}</p>
-                </article>
-              ))}
+        {/* A headliner card only if one is set in Admin → Content; otherwise every band gets equal billing */}
+        {night?.headliner && (
+          <article className="headliner rv" data-parallax="-0.05" data-parallax-wide style={{ marginBottom: 28 }}>
+            <div className="headliner-top">
+              <span className="eyebrow" style={{ color: 'var(--sun)' }}>Headliner</span>
+              {night.date && <span className="headliner-date">{night.date}</span>}
             </div>
-          </>
+            <p className="display headliner-name">{night.headliner}</p>
+            <p className="headliner-meta">{event.venue}{event.gatesOpen ? ` · Gates open ${event.gatesOpen}` : ''}</p>
+          </article>
         )}
+        <p className="event-bar rv">
+          <span><small>Date</small>{night?.date || 'To be announced'}</span>
+          <span><small>Venue</small>{event.venue}</span>
+          {event.gatesOpen && <span><small>Gates open</small>{event.gatesOpen}</span>}
+          <span><small>Entry</small>Free for GP users</span>
+        </p>
+        {night && night.bands.length > 0 && <BandWall bands={night.bands} registerLabel={openDay ? 'Register now' : 'Get your pass'} />}
       </section>
 
       {/* REGISTRATION: one window for the concert day */}

@@ -6,13 +6,14 @@ import { useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { isBdMobile, isGpNumber, maskNumber, normaliseBdNumber } from '@/lib/validate';
 import type { DayWithStatus, Pass } from '@/lib/store';
+import { BandRow } from '@/components/BandLogos';
 import { QrBlock } from '@/components/QrBlock';
 import { PassArt } from '@/components/PassArt';
 
 type Step = 'form' | 'otp' | 'done';
 type SendRes = { ok: true; expiresInSec: number; resendInSec: number; devCode?: string };
 
-export function RegisterFlow({ venue }: { venue: string }) {
+export function RegisterFlow({ venue, bands = [] }: { venue: string; bands?: string[] }) {
   const params = useSearchParams();
   const [days, setDays] = useState<DayWithStatus[] | null>(null);
   const [day, setDay] = useState<number | null>(Number(params.get('day')) || null);
@@ -120,6 +121,7 @@ export function RegisterFlow({ venue }: { venue: string }) {
             <strong>{selectedDay?.concertDate && selectedDay.concertDate !== '[DATE]' ? `Concert · ${selectedDay.concertDate}` : 'Concert day'}</strong>
             <span>{!days ? 'Checking…' : selectedDay?.status === 'open' ? `Registration open · ${selectedDay.left.toLocaleString()} passes left` : days[0]?.status === 'closed' ? 'Registration closed' : 'Registration opens soon'}</span>
           </p>
+          <BandRow bands={bands} />
 
           <label className="field">Full name
             <input className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />

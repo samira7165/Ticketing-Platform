@@ -11,7 +11,7 @@ function renderRegisterPage() {
   return (
     <section style={{ minHeight: 'calc(100vh - 72px)', padding: '48px 20px 96px', display: 'flex', justifyContent: 'center' }}>
       <Suspense fallback={null}>
-        <RegisterFlow venue={getContent().event.venue} />
+        <RegisterFlow venue={getContent().event.venue} bands={getContent().nights[0]?.bands ?? []} />
       </Suspense>
     </section>
   );

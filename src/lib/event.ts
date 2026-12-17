@@ -25,7 +25,8 @@ export const DAYS: DayConfig[] = [
 ];
 
 export const NIGHTS = [
-  { day: 'Concert day', date: '[DATE]', headliner: '[HEADLINER]', support: '[BAND] · [BAND] · [BAND] · [BAND] · [BAND]' },
+  // No single headliner: every band gets equal billing on the logo wall (logos: lib/bands.ts).
+  { day: 'Concert day', date: '[DATE]', headliner: '', support: 'Warfaze · LRB · Miles · Artcell · Aurthohin · Shironamhin · Nemesis · Black · Arbovirus · Chirkutt · Shunno' },
 ];
 
 export type MerchItem = {

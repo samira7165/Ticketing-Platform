@@ -681,3 +681,54 @@ footer:has(.outro) { border-top: 6px solid transparent; border-image: linear-gra
   background: linear-gradient(90deg, var(--bd-green), var(--bd-red)); }
 .hero-count-left { margin: 8px 0 0; font-size: 14px; color: var(--muted-dark); }
 @media (max-width: 899px) { .hero-count { margin-top: 24px; } }
+
+/* ───────── band logos (components/BandLogos.tsx, lib/bands.ts) ───────── */
+/* the line-up wall: 11 logo tiles plus a "get your pass" tile = 12, so 4 / 3 / 2 columns always fill */
+.band-wall { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 18px; }
+@media (max-width: 1023px) { .band-wall { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .band-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; } }
+.band-card { display: grid; gap: 10px; min-width: 0; }
+.band-tile { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; border: 2px solid var(--ink);
+  transition: transform .25s var(--ease-out), box-shadow .25s var(--ease-out); }
+.band-tile img { width: 100%; height: 100%; object-fit: contain; padding: 12%; }
+.band-caption { display: flex; align-items: baseline; gap: 8px; font-weight: 700; font-size: 16px; }
+.band-num { font-family: var(--display); font-weight: 800; font-size: 13px; color: var(--bd-green); }
+.band-card:nth-child(even) .band-num { color: var(--bd-red); }
+.band-plain { background: var(--ink); color: var(--paper); }
+.band-plain .display { font-size: clamp(20px, 2.4vw, 30px); text-align: center; padding: 0 10%; }
+@media (hover: hover) and (pointer: fine) {
+  .band-card:hover .band-tile { transform: translateY(-4px) rotate(-1deg); box-shadow: -6px 8px 0 var(--bd-green), 6px 8px 0 var(--bd-red); }
+}
+/* the 12th tile: a ticket-style call to register */
+.band-cta { text-decoration: none; background: var(--sun); color: var(--ink); place-items: stretch; align-content: space-between; padding: clamp(14px, 2vw, 22px); }
+.band-cta-count { font-weight: 800; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--bd-red); }
+.band-cta-title { font-size: clamp(20px, 2.2vw, 30px); line-height: 1; }
+.band-cta-go { font-weight: 800; font-size: 16px; }
+.band-card-cta .band-tile { border-style: dashed; }
+
+/* date / venue / gates / entry: the ticket facts above the wall */
+.event-bar { margin: 0 0 28px; display: flex; flex-wrap: wrap; border: 2px solid var(--ink); border-radius: 18px; background: #fff; overflow: hidden; }
+.event-bar > span { flex: 1 1 180px; padding: 14px 18px; font-weight: 700; font-size: 16px; border-right: 2px dashed var(--sand); }
+.event-bar > span:last-child { border-right: 0; }
+.event-bar small { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted-2); }
+
+/* the scrolling strip of logos under the hero tapes */
+.band-strip { background: var(--ink); overflow: hidden; white-space: nowrap; padding: 18px 0; border-bottom: 1px solid rgba(246, 243, 236, .08); }
+.band-strip-track { animation-duration: 40s; }
+.band-strip-set { display: inline-flex; gap: 14px; padding-right: 14px; }
+.band-chip { display: inline-grid; place-items: center; width: 132px; height: 80px; border-radius: 14px; overflow: hidden; vertical-align: middle; border: 1px solid rgba(246, 243, 236, .14); }
+.band-chip img { width: 100%; height: 100%; object-fit: contain; padding: 10px 12px; }
+.band-chip.band-plain .display { font-size: 18px; }
+@media (max-width: 639px) { .band-chip { width: 104px; height: 64px; } }
+
+/* registration card: a compact row of the line-up */
+.band-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.band-mini { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; border: 1px solid var(--sand); }
+.band-mini img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.band-mini.band-plain .display { font-size: 9px; padding: 0 2px; }
+@media (max-width: 639px) {
+  .event-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .event-bar > span { padding: 12px 14px; font-size: 15px; border-right: 0; border-bottom: 2px dashed var(--sand); }
+  .event-bar > span:nth-child(odd) { border-right: 2px dashed var(--sand); }
+  .event-bar > span:nth-last-child(-n + 2):nth-child(odd), .event-bar > span:last-child { border-bottom: 0; }
+}
