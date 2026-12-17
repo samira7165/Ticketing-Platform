@@ -617,3 +617,9 @@ body { -webkit-tap-highlight-color: transparent; }
   .hero-delta, .hero-spot, .page-head::before, .page-head > * { translate: none; }
   [data-parallax] { translate: none !important; }
 }
+
+/* ───────── the Cholo Bangladesh logo (public/brand) ───────── */
+.logo-mark { display: block; height: 50px; width: auto; margin-block: -4px; }
+@media (max-width: 1279px) { .logo-mark { height: 46px; } }
+@media (max-width: 420px) { .logo-mark { height: 42px; } }
+.ticket-logo { display: block; width: min(220px, 70%); height: auto; margin: 18px 0 2px -6px; }

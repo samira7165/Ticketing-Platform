@@ -18,6 +18,8 @@ type Doc = { template: string; colors: Colors; items: Item[]; strokes: Stroke[] 
 type TeamTemplate = { id: string; label: string; imageUrl: string };
 type Pt = { x: number; y: number };
 type Drag = { mode: 'move' | 'scale' | 'rotate'; start: Pt; item: Item; startDist: number; startAngle: number; moved: boolean };
+const LOGO = { key: 'brand-logo', src: '/brand/cholo-bangladesh.png', w: 1698, h: 932 };
+
 type Panel = 'templates' | 'stickers' | 'photos' | 'text';
 
 const TOOLS: { id: Tool; icon: string; label: string }[] = [
@@ -283,6 +285,23 @@ export function PosterMaker() {
     if (it?.kind !== 'photo') return;
     const filled: Item = { ...it, x: W / 2, y: H / 2, rot: 0, scale: Math.max(W / it.w, H / it.h) };
     commit({ ...d, items: [filled, ...d.items.filter((i) => i !== it)] });
+  }
+
+  // The official Cholo Bangladesh logo, as a sticker fans can move and resize like a photo.
+  async function addLogo() {
+    setError('');
+    if (!images.current.has(LOGO.key)) {
+      try {
+        const el = new Image();
+        el.src = LOGO.src;
+        await el.decode();
+        images.current.set(LOGO.key, el);
+      } catch {
+        setError('The logo could not load. Try again.');
+        return;
+      }
+    }
+    addItem({ id: uid(), kind: 'photo', img: LOGO.key, w: LOGO.w, h: LOGO.h, ...spot(), scale: 0.5 });
   }
 
   async function addPhotos(e: React.ChangeEvent<HTMLInputElement>) {
@@ -620,6 +639,10 @@ export function PosterMaker() {
         {panel === 'stickers' && (
           <section className={s.section}>
             <div className={s.badges}>
+              <button type="button" className={s.sticker} aria-label="Add the Cholo Bangladesh logo" onClick={addLogo}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brand/cholo-bangladesh-480.webp" alt="" />
+              </button>
               {BADGES.map((b) => (
                 <button key={b.id} type="button" className={s.sticker} aria-label={`Add ${b.label} sticker`} onClick={() => addItem({ id: uid(), kind: 'badge', badge: b.id, ...spot(), scale: 0.8 })}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -38,7 +38,8 @@ export function Nav() {
       >
         <Link href="/" className="logo">
           <span className="logo-dot" aria-hidden="true">GP</span>
-          <span className="display">Cholo Bangladesh</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="logo-mark" src="/brand/cholo-bangladesh-480.webp" width={480} height={263} alt="Cholo Bangladesh" />
         </Link>
         <button
           ref={toggleRef}

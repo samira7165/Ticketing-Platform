@@ -220,7 +220,8 @@ function HeroTicket({ event: EVENT, date }: { event: EventInfo; date: string }) 
           <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Admit one · Day 1</span>
           <span style={{ background: 'var(--gp)', fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 999 }}>GP verified</span>
         </div>
-        <p className="display ticket-title">Cholo<br />Bangladesh</p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="ticket-logo" src="/brand/cholo-bangladesh-480.webp" width={480} height={263} alt="Cholo Bangladesh" />
         <p style={{ margin: '16px 0 0', fontSize: 15, color: 'var(--muted-2)' }}>{EVENT.venue}</p>
         <div className="ticket-details">
           <div><p style={label}>Date</p><p style={{ margin: '4px 0 0', fontWeight: 700 }}>{date}</p></div>

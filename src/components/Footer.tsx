@@ -14,7 +14,11 @@ function renderFooter() {
         </div>
       </div>
       <div className="wrap" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16, padding: '40px 32px', fontSize: 14 }}>
-        <span>{EVENT.name} · Presented by Grameenphone</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/cholo-bangladesh-480.webp" width={480} height={263} alt="Cholo Bangladesh" style={{ height: 56, width: 'auto' }} />
+          Presented by Grameenphone
+        </span>
         <span>Terms · Privacy · Help: {EVENT.hotline}</span>
       </div>
     </footer>
