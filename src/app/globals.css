@@ -670,3 +670,14 @@ footer:has(.outro) { border-top: 6px solid transparent; border-image: linear-gra
 .reg-status[data-status="open"] { border-color: var(--bd-green); }
 .reg-status[data-status="open"] span { color: var(--bd-green); font-weight: 700; }
 .reg-status[data-status="closed"], .reg-status[data-status="upcoming"] { background: var(--sand); border-color: #CFC9BB; }
+
+/* hero: live count of fans who have registered (components/RegCounter.tsx) */
+.hero-count { margin-top: 32px; max-width: 420px; }
+.hero-count-row { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.hero-count-num { font-family: var(--display); font-weight: 800; font-size: clamp(36px, 4.4vw, 52px); line-height: 1; letter-spacing: -.03em; color: var(--sun); font-variant-numeric: tabular-nums; }
+.hero-count-label { font-weight: 600; font-size: 17px; color: var(--paper); }
+.hero-count-bar { display: block; height: 6px; margin-top: 14px; border-radius: 999px; background: rgba(246, 243, 236, .14); overflow: hidden; }
+.hero-count-bar > span { display: block; height: 100%; border-radius: inherit; transform-origin: 0 50%; transition: transform .8s var(--ease-out);
+  background: linear-gradient(90deg, var(--bd-green), var(--bd-red)); }
+.hero-count-left { margin: 8px 0 0; font-size: 14px; color: var(--muted-dark); }
+@media (max-width: 899px) { .hero-count { margin-top: 24px; } }

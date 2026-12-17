@@ -5,6 +5,7 @@ import { daysWithStatus, type DayWithStatus } from '@/lib/store';
 import { Words } from '@/components/Words';
 import { DeltaField } from '@/components/DeltaField';
 import { PassArt } from '@/components/PassArt';
+import { RegCounter } from '@/components/RegCounter';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +52,7 @@ function renderHome() {
               <Link className="btn btn-sun" href="/register">{openDay ? 'Register now' : 'Get your pass'}</Link>
               <Link className="btn btn-ghost-light" href="#lineup">See the line-up</Link>
             </div>
+            {day && (day.taken > 0 || day.status === 'open') && <RegCounter taken={day.taken} capacity={day.capacity} left={day.left} />}
           </div>
           <div className="hero-ticket">
             <div className="ticket-in">
