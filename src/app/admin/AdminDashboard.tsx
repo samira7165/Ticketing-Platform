@@ -6,6 +6,8 @@ import type { AdminDay, DayMode, Pass, PublicRequest } from '@/lib/store';
 import { ContentEditor } from './ContentEditor';
 import { MusicLibrary } from './MusicLibrary';
 import { ContestAdmin } from './ContestAdmin';
+import { FanMedia } from './FanMedia';
+import { MomentsAdmin } from './MomentsAdmin';
 import { AdminAccounts } from './AdminAccounts';
 import { GameManagement, GuessLeaderboard, Sessions } from './GameManagement';
 import { adminSections, type AdminSection } from './sections';
@@ -125,6 +127,8 @@ export function AdminDashboard({ view, identity }: { view: AdminSection; identit
 
       {view === 'content' && <ContentEditor call={call} />}
       {view === 'contest' && <ContestAdmin />}
+      {view === 'fan' && <FanMedia />}
+      {view === 'moments' && <MomentsAdmin />}
       {view === 'music' && <MusicLibrary />}
       {view === 'games' && <GameManagement />}
       {view === 'accounts' && <AdminAccounts username={identity.username} setup={identity.setup} />}

@@ -7,7 +7,7 @@ import { Readable } from 'node:stream';
 import { DATA_DIR } from '../jsondb';
 import { databaseScope } from '../mysql';
 
-export type Bucket = 'originals' | 'clips' | 'art' | 'games' | 'contest';
+export type Bucket = 'originals' | 'clips' | 'art' | 'games' | 'contest' | 'fan' | 'moments';
 // Runtime data folder (not part of the build): tell Turbopack not to trace it.
 const dir = (b: Bucket) => join(/* turbopackIgnore: true */ DATA_DIR, 'music', b);
 
@@ -44,7 +44,7 @@ export function fileExists(bucket: Bucket, name: string) {
 
 const TYPES: Record<string, string> = {
   mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', flac: 'audio/flac', m4a: 'audio/mp4', aac: 'audio/aac',
-  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
 };
 
 /** Streams a stored file, with HTTP Range support so audio players can seek. */

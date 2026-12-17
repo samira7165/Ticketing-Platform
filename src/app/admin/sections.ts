@@ -8,6 +8,8 @@ export const adminSections = {
   music: { title: 'Game music', href: '/admin/music', permission: 'games' },
   games: { title: 'Game settings', href: '/admin/games', permission: 'games' },
   content: { title: 'Site content', href: '/admin/content', permission: 'content' },
+  fan: { title: 'Fan media', href: '/admin/fan', permission: 'content' },
+  moments: { title: 'Fan moments', href: '/admin/moments', permission: 'content' },
   accounts: { title: 'Admin accounts', href: '/admin/accounts', permission: 'accounts' },
 } as const satisfies Record<string, { title: string; href: string; permission: AdminPermission }>;
 

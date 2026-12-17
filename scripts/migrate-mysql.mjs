@@ -10,7 +10,7 @@ if (!url) throw new Error('Set MYSQL_URL to an existing MySQL database before mi
 
 const dataDir = process.env.DATA_DIR || join(process.cwd(), 'data');
 const contentFile = process.env.CONTENT_FILE ? resolve(process.env.CONTENT_FILE) : join(process.cwd(), 'data', 'content.json');
-const names = ['store', 'content', 'players', 'contest', 'music-library', 'guess-config', 'guess-sessions', 'admin-access'];
+const names = ['store', 'content', 'players', 'contest', 'music-library', 'guess-config', 'guess-sessions', 'admin-access', 'fan-media', 'moments'];
 const documents = [];
 for (const name of names) {
   const file = name === 'content' ? contentFile : join(dataDir, `${name}.json`);

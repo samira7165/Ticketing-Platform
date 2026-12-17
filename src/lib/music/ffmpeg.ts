@@ -80,3 +80,49 @@ export async function renderClip(src: string, dest: string, startSec: number, se
     dest,
   ], 60_000);
 }
+
+/** Turns a short video into a looping, shareable GIF (two-pass palette for clean colours, capped width and length). */
+export async function videoToGif(src: string, dest: string) {
+  await run(FFMPEG(), [
+    '-v', 'error', '-y', '-i', src, '-t', '6', '-an',
+    '-vf', 'fps=12,scale=360:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=4',
+    '-loop', '0', dest,
+  ], 120_000);
+}
+
+/** Size, length and rotation of a fan's video (for "Moments"). Width/height are as displayed (rotation applied). */
+export async function probeVideo(file: string) {
+  const out = await run(FFPROBE(), ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file], 30_000);
+  const j = JSON.parse(out.toString('utf8'));
+  const v = (j.streams ?? []).find((s: { codec_type?: string }) => s.codec_type === 'video');
+  if (!v) throw new Error('No video found in this file.');
+  const rotation = Number(v.tags?.rotate ?? v.side_data_list?.find((d: { rotation?: number }) => d.rotation !== undefined)?.rotation ?? 0);
+  const sideways = Math.abs(rotation) % 180 === 90;
+  const durationSec = Number(j.format?.duration ?? v.duration);
+  return {
+    width: Number(sideways ? v.height : v.width),
+    height: Number(sideways ? v.width : v.height),
+    durationSec: Number.isFinite(durationSec) ? durationSec : 0,
+  };
+}
+
+/**
+ * Makes a fan's video web-friendly: H.264/AAC MP4, long side at most 1280 px, at most `maxSec` long,
+ * with the year sticker (a PNG) burned into the bottom-right corner. Then grabs a 480 px JPEG thumbnail.
+ */
+export async function renderMoment(src: string, sticker: string, dest: string, thumb: string, maxSec = 60) {
+  const { width, height, durationSec } = await probeVideo(src);
+  if (!width || !height) throw new Error("Couldn't read the video size.");
+  const k = Math.min(1, 1280 / Math.max(width, height));
+  const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+  const w = even(width * k), h = even(height * k);
+  const stickerW = even(Math.min(w, h) * 0.36), margin = Math.round(Math.min(w, h) * 0.04);
+  await run(FFMPEG(), [
+    '-v', 'error', '-y', '-i', src, '-i', sticker, '-t', String(maxSec),
+    '-filter_complex', `[0:v]scale=${w}:${h}:flags=lanczos,setsar=1,format=yuv420p[v];[1:v]scale=${stickerW}:-1[s];[v][s]overlay=main_w-overlay_w-${margin}:main_h-overlay_h-${margin}[out]`,
+    '-map', '[out]', '-map', '0:a?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-c:a', 'aac', '-b:a', '128k',
+    '-movflags', '+faststart', dest,
+  ], 600_000);
+  const at = Math.min(1, Math.max(0, Math.min(durationSec, maxSec) / 2));
+  await run(FFMPEG(), ['-v', 'error', '-y', '-ss', String(at), '-i', dest, '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '4', thumb], 60_000);
+}
