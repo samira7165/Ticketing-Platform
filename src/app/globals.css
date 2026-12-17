@@ -9,6 +9,9 @@
   --go: #3ddc84;
   --night: #14175c;
   --indigo: #2b2f8f;
+  /* the logo's brush colours, used as small accents */
+  --bd-green: #046b4f;
+  --bd-red: #e0262d;
   --muted: #3a404a;
   --muted-2: #4a505a;
   --muted-dark: #c9ced6;
@@ -54,13 +57,11 @@ body { -webkit-tap-highlight-color: transparent; }
 .nav-links { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .nav-cta { min-height: 44px; font-size: 15px; text-align: center; white-space: nowrap; }
 .nav-menu-toggle { display: none; }
-.logo-dot { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--gp); display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--ink); }
 /* With 10 links the full menu needs about 1280px; below that it folds into the menu button. */
 @media (max-width: 1279px) {
   .nav-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; padding-block: 8px; }
   .logo { gap: 8px; min-height: 44px; }
   .logo .display { font-size: clamp(14px, 4vw, 20px); overflow-wrap: anywhere; white-space: normal; }
-  .logo-dot { width: 32px; height: 32px; font-size: 14px; }
   .nav-cta { padding: 6px 12px; font-size: 14px; }
   .nav-menu-toggle { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--muted-2); border-radius: 12px; background: transparent; color: var(--paper); font-size: 22px; line-height: 1; }
   .nav-links {
@@ -85,11 +86,7 @@ body { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 360px) {
   .nav-inner { gap: 6px; }
   .logo { gap: 6px; }
-  .logo-dot { width: 28px; height: 28px; font-size: 13px; }
   .nav-cta { padding-inline: 8px; font-size: 13px; }
-}
-@media (max-width: 319px) {
-  .logo-dot { display: none; }
 }
 
 .dev-pass {
@@ -137,7 +134,7 @@ body { -webkit-tap-highlight-color: transparent; }
 :root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
 
 /* nav: page progress line */
-.nav-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--gp); transform-origin: 0 50%; transform: scaleX(var(--scroll, 0)); pointer-events: none; }
+.nav-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, var(--bd-green), var(--bd-green) 55%, var(--bd-red)); transform-origin: 0 50%; transform: scaleX(var(--scroll, 0)); pointer-events: none; }
 
 /* reveal once on entry: a 14px rise, never a slide */
 .fx .rv { opacity: 0; transform: translate3d(0, 14px, 0); transition: opacity .62s var(--ease-out), transform .62s var(--ease-out); transition-delay: calc(var(--d, 0) * 70ms); }
@@ -201,7 +198,7 @@ body { -webkit-tap-highlight-color: transparent; }
 .how-num::after { content: attr(data-n); position: absolute; z-index: 1; color: var(--gp); opacity: calc(1 - var(--on)); }
 .how-done { --done: 1; margin-top: 56px; display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; padding: 22px 26px; border-radius: 20px; background: var(--paper); color: var(--ink);
   opacity: var(--done); transform: translate3d(0, calc((1 - var(--done)) * 30px), 0) scale(calc(.96 + .04 * var(--done))); }
-.how-stamp { border: 3px solid var(--go); color: #1F7A45; border-radius: 10px; padding: 6px 12px; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .02em; transform: rotate(-6deg) scale(calc(1.6 - .6 * var(--done))); }
+.how-stamp { border: 3px solid var(--bd-red); color: #b81d23; border-radius: 10px; padding: 6px 12px; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: .02em; transform: rotate(-6deg) scale(calc(1.6 - .6 * var(--done))); }
 @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
   .fx .how { height: 300vh; }
   .fx .how-stage { position: sticky; top: 0; height: 100vh; padding-top: 72px; padding-bottom: 0; display: flex; flex-direction: column; justify-content: center; }
@@ -302,7 +299,7 @@ body { -webkit-tap-highlight-color: transparent; }
   .tapes .marquee { width: 130%; margin-left: -15%; padding: 12px 0; box-shadow: 0 8px 18px rgba(14, 17, 22, .18); }
   .tapes .marquee-track { font-size: 22px; }
   .tape-a { position: relative; z-index: 1; rotate: -4deg; }
-  .tape-b { display: block; position: absolute; left: 0; top: 50%; translate: 0 -50%; rotate: 5deg; background: var(--gp); color: var(--ink); }
+  .tape-b { display: block; position: absolute; left: 0; top: 50%; translate: 0 -50%; rotate: 5deg; background: var(--bd-green); color: var(--paper); }
 }
 
 /* lyrics: the active line is lifted; on phones, scrolling picks the line (LyricsReader.tsx) */
@@ -601,7 +598,7 @@ body { -webkit-tap-highlight-color: transparent; }
   -webkit-text-stroke: 2px rgba(14, 17, 22, .07); font-size: clamp(120px, 20vw, 300px); will-change: translate; }
 .ghost-lineup { right: -2vw; top: 24px; }
 .ghost-days { left: -1vw; top: 0; font-size: clamp(100px, 16vw, 240px); }
-.ghost-faq { right: 2vw; top: -60px; font-size: clamp(200px, 28vw, 420px); -webkit-text-stroke-color: rgba(25, 170, 248, .16); }
+.ghost-faq { right: 2vw; top: -60px; font-size: clamp(200px, 28vw, 420px); -webkit-text-stroke-color: rgba(224, 38, 45, .16); }
 [data-parallax] { will-change: translate; }
 
 /* page headers: ghost word behind, then eyebrow, title and intro fan apart as they scroll away (top line fastest, so nothing collides) */
@@ -623,3 +620,38 @@ body { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 1279px) { .logo-mark { height: 46px; } }
 @media (max-width: 420px) { .logo-mark { height: 42px; } }
 .ticket-logo { display: block; width: min(220px, 70%); height: auto; margin: 18px 0 2px -6px; }
+
+/* ───────── logo accents: a touch of the brush green and red ───────── */
+::selection { background: var(--bd-green); color: var(--paper); }
+/* a short two-colour brush stroke under each section heading */
+h2.scrub-words::after { content: ''; display: block; width: 68px; height: 7px; margin-top: 14px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--bd-green) 0 55%, var(--bd-red) 55%); transform: skewX(-20deg); transform-origin: 0 50%; }
+/* page headers: green label with a red tick, and the ghost word tinted green */
+.page-head > .eyebrow { color: var(--bd-green) !important; display: flex; align-items: center; gap: 10px; }
+.page-head > .eyebrow::before { content: ''; width: 18px; height: 4px; border-radius: 2px; background: var(--bd-red); transform: skewX(-20deg); }
+.page-head::before { -webkit-text-stroke-color: rgba(4, 107, 79, .1); }
+.ghost-lineup { -webkit-text-stroke-color: rgba(4, 107, 79, .1); }
+.ghost-days { -webkit-text-stroke-color: rgba(224, 38, 45, .09); }
+/* the footer opens with a green-and-red band, like the logo's brush */
+footer:has(.outro) { border-top: 6px solid transparent; border-image: linear-gradient(90deg, var(--bd-green) 0 50%, var(--bd-red) 50%) 1; }
+/* line-up cards pick up a brush edge on hover */
+@media (hover: hover) and (pointer: fine) {
+  #lineup .card { transition: box-shadow .2s ease-out; }
+  #lineup .card:hover { box-shadow: -6px 6px 0 var(--bd-green), 6px 6px 0 var(--bd-red); }
+}
+/* hero and page titles get the same brush stroke as section headings, just bigger */
+.hero-title::after, .page-head > h1::after { content: ''; display: block; width: clamp(96px, 12vw, 150px); height: clamp(8px, 1vw, 11px); margin-top: .22em; border-radius: 6px;
+  background: linear-gradient(90deg, var(--bd-green) 0 55%, var(--bd-red) 55%); transform: skewX(-20deg); transform-origin: 0 50%; }
+.page-head > h1::after { margin-top: 18px; }
+/* line-up nights alternate the two brush colours */
+#lineup .card:nth-child(odd) .night-label { color: var(--bd-green); }
+#lineup .card:nth-child(even) .night-label { color: var(--bd-red); }
+/* FAQ: each rule starts with a short green-red brush */
+.faq-item { border-top-width: 3px !important; border-image: linear-gradient(90deg, var(--bd-green) 0 56px, var(--bd-red) 56px 112px, var(--ink) 112px) 1; }
+/* nav: hovered and current links get a little red-green underline (desktop menu only) */
+@media (min-width: 1280px) {
+  .nav a.link { position: relative; }
+  .nav a.link::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 6px; height: 3px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--bd-green) 0 55%, var(--bd-red) 55%); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s var(--ease-out); }
+  .nav a.link:hover::after, .nav a.link[aria-current="page"]::after { transform: scaleX(1); }
+}

@@ -90,7 +90,7 @@ function renderHome() {
           {nights.map((n, i) => (
             <article key={n.id} className="card rv" data-parallax={[0.04, -0.06, 0.1][i % 3]} data-parallax-wide style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 14, '--d': i + 1 } as React.CSSProperties}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className="display" style={{ fontSize: 22 }}>Night {n.id}</span>
+                <span className="display night-label" style={{ fontSize: 22 }}>Night {n.id}</span>
                 <span style={{ fontSize: 14, color: 'var(--muted-2)' }}>{n.date}</span>
               </div>
               <p className="display" style={{ fontSize: 34, lineHeight: 1.05 }}>{n.headliner || 'To be announced'}</p>
@@ -147,7 +147,7 @@ function renderHome() {
       {/* TEASERS */}
       <section className="wrap teasers" style={{ paddingTop: 96, paddingBottom: 96 }}>
         <Teaser i={0} href="/merch" bg="var(--gp)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Digital merch" title="Wallpapers, stickers, ringtones and AR frames." cta="Browse the drop →" />
-        <Teaser i={1} href="/lyrics" bg="var(--indigo)" fg="var(--paper)" eyebrowColor="var(--sun)" eyebrow="Lyrics" title="Learn the words before the crowd does." cta="Open the songbook →" />
+        <Teaser i={1} href="/lyrics" bg="var(--bd-green)" fg="var(--paper)" eyebrowColor="var(--sun)" eyebrow="Lyrics" title="Learn the words before the crowd does." cta="Open the songbook →" />
         <Teaser i={2} href="/game" bg="var(--ink)" fg="var(--paper)" eyebrowColor="var(--go)" eyebrow="Music games" title="Guess the song. Finish the line. Top the board." cta="Play now →" />
         <Teaser i={3} href="/requests" bg="var(--sun)" fg="var(--ink)" eyebrowColor="var(--ink)" eyebrow="Song requests" title="Tell the bands what you want to hear." cta="Request a song →" />
       </section>
@@ -162,7 +162,7 @@ function renderHome() {
             ['Can I register for all nights?', "Yes, one pass per night, while each night's window is open."],
             ['Lost my pass?', 'Register again with the same GP number for that night and we will show your existing pass.'],
           ].map(([q, a], i) => (
-            <div key={q} className="rv" style={{ '--d': i, borderTop: '2px solid var(--ink)', paddingTop: 16 } as React.CSSProperties}>
+            <div key={q} className="rv faq-item" style={{ '--d': i, borderTop: '2px solid var(--ink)', paddingTop: 16 } as React.CSSProperties}>
               <p style={{ margin: 0, fontWeight: 700, fontSize: 17 }}>{q}</p>
               <p style={{ margin: '8px 0 0', color: 'var(--muted)', lineHeight: 1.5 }}>{a}</p>
             </div>

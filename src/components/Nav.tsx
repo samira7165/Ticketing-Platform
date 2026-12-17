@@ -2,9 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 export function Nav() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+  // Marks the page you are on (and its sub-pages), so the menu can underline it.
+  const here = (href: string) => (pathname === href || pathname.startsWith(href + '/') ? 'page' : undefined);
   const navRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
@@ -37,7 +41,6 @@ export function Nav() {
         }}
       >
         <Link href="/" className="logo">
-          <span className="logo-dot" aria-hidden="true">GP</span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="logo-mark" src="/brand/cholo-bangladesh-480.webp" width={480} height={263} alt="Cholo Bangladesh" />
         </Link>
@@ -55,14 +58,14 @@ export function Nav() {
         <div className="nav-links" id="main-nav-links">
           <Link className="link" href="/#lineup">Line-up</Link>
           <Link className="link" href="/#days">Registration days</Link>
-          <Link className="link" href="/merch">Merch</Link>
-          <Link className="link" href="/lyrics">Lyrics</Link>
-          <Link className="link" href="/game">Game</Link>
-          <Link className="link" href="/going">I’m going</Link>
-          <Link className="link" href="/poster">Poster</Link>
-          <Link className="link" href="/moments">Moments</Link>
-          <Link className="link" href="/contest">Contest</Link>
-          <Link className="link" href="/requests">Request a song</Link>
+          <Link className="link" href="/merch" aria-current={here('/merch')}>Merch</Link>
+          <Link className="link" href="/lyrics" aria-current={here('/lyrics')}>Lyrics</Link>
+          <Link className="link" href="/game" aria-current={here('/game')}>Game</Link>
+          <Link className="link" href="/going" aria-current={here('/going')}>I’m going</Link>
+          <Link className="link" href="/poster" aria-current={here('/poster')}>Poster</Link>
+          <Link className="link" href="/moments" aria-current={here('/moments')}>Moments</Link>
+          <Link className="link" href="/contest" aria-current={here('/contest')}>Contest</Link>
+          <Link className="link" href="/requests" aria-current={here('/requests')}>Request a song</Link>
         </div>
         <Link className="btn btn-sun nav-cta" href="/register">Get your pass</Link>
       </nav>
