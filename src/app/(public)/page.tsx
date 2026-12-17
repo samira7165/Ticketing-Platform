@@ -80,14 +80,15 @@ function renderHome() {
       </div>
 
       {/* LINEUP */}
-      <section id="lineup" className="wrap" style={{ paddingTop: 96, paddingBottom: 40 }}>
+      <section id="lineup" className="wrap ghost-host" style={{ paddingTop: 96, paddingBottom: 40 }}>
+        <p className="ghost ghost-lineup" data-parallax="0.32" aria-hidden="true">Live</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'end', gap: 16, marginBottom: 36 }}>
           <h2 className="display rv scrub-words" data-progress="read" style={{ fontSize: 'clamp(40px, 5vw, 56px)' }}><Words text="Who's on stage" /></h2>
           <p className="rv" style={{ margin: 0, color: 'var(--muted-2)', '--d': 1 } as React.CSSProperties}>Line-up by night. Final order may change.</p>
         </div>
         <div className="grid-auto rail" data-rail>
           {nights.map((n, i) => (
-            <article key={n.id} className="card rv" style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 14, '--d': i + 1 } as React.CSSProperties}>
+            <article key={n.id} className="card rv" data-parallax={[0.04, -0.06, 0.1][i % 3]} data-parallax-wide style={{ padding: 26, display: 'flex', flexDirection: 'column', gap: 14, '--d': i + 1 } as React.CSSProperties}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span className="display" style={{ fontSize: 22 }}>Night {n.id}</span>
                 <span style={{ fontSize: 14, color: 'var(--muted-2)' }}>{n.date}</span>
@@ -100,7 +101,8 @@ function renderHome() {
       </section>
 
       {/* DAY-WISE REGISTRATION */}
-      <section id="days" className="wrap" style={{ paddingTop: 72, paddingBottom: 72 }}>
+      <section id="days" className="wrap ghost-host" style={{ paddingTop: 72, paddingBottom: 72 }}>
+        <p className="ghost ghost-days" data-parallax="0.28" aria-hidden="true">3 nights</p>
         <h2 className="display rv scrub-words" data-progress="read" style={{ fontSize: 'clamp(40px, 5vw, 56px)' }}><Words text="Registration, day by day" /></h2>
         <p className="rv" style={{ '--d': 1, margin: '14px 0 36px', fontSize: 18, color: 'var(--muted)', maxWidth: 680, lineHeight: 1.5 } as React.CSSProperties}>
           Each night opens its own registration window and closes when the window ends or the passes run out. One pass per GP number per night.
@@ -151,7 +153,8 @@ function renderHome() {
       </section>
 
       {/* FAQ */}
-      <section className="wrap" style={{ paddingBottom: 96 }}>
+      <section className="wrap ghost-host" style={{ paddingBottom: 96 }}>
+        <p className="ghost ghost-faq" data-parallax="0.4" aria-hidden="true">?</p>
         <h2 className="display rv scrub-words" data-progress="read" style={{ fontSize: 40, marginBottom: 24 }}><Words text="Good to know" /></h2>
         <div className="grid-auto" style={{ gap: 16 }}>
           {[
@@ -199,7 +202,7 @@ function DayRow({ d, i }: { d: DayWithStatus; i: number }) {
 
 function Teaser(p: { i: number; href: string; bg: string; fg: string; eyebrow: string; eyebrowColor: string; title: string; cta: string }) {
   return (
-    <Link href={p.href} className="teaser rv-wipe" style={{ '--d': p.i, minWidth: 0, textDecoration: 'none', color: p.fg, background: p.bg, borderRadius: 24, padding: 36, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 300 } as React.CSSProperties}>
+    <Link href={p.href} className="teaser rv-wipe" data-parallax={p.i % 2 ? -0.07 : 0.05} data-parallax-wide style={{ '--d': p.i, minWidth: 0, textDecoration: 'none', color: p.fg, background: p.bg, borderRadius: 24, padding: 36, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 300 } as React.CSSProperties}>
       <span className="eyebrow" style={{ color: p.eyebrowColor }}>{p.eyebrow}</span>
       <span className="display teaser-title">{p.title}</span>
       <span className="teaser-cta" style={{ marginTop: 'auto', fontWeight: 700, fontSize: 17 }}>{p.cta}</span>

@@ -6,7 +6,7 @@ export const metadata = { title: 'Digital merch — Cholo Bangladesh' };
 export default function MerchPage() {
   return (
     <>
-      <section className="wrap" style={{ paddingTop: 72, paddingBottom: 32 }}>
+      <section className="wrap page-head" data-progress="exit" data-ghost="চলো" style={{ paddingTop: 72, paddingBottom: 32 }}>
         <p className="eyebrow rv" style={{ color: '#1B6FD1' }}>Free with your pass</p>
         <h1 className="display rv" style={{ '--d': 1, marginTop: 10, fontSize: 'clamp(48px, 7vw, 96px)', lineHeight: 0.95, letterSpacing: '-0.04em' } as React.CSSProperties}>
           The digital<br />merch drop.

@@ -8,7 +8,7 @@ export const metadata = {
 export default function MomentsPage() {
   return (
     <>
-      <section className="wrap" style={{ paddingTop: 72, paddingBottom: 24 }}>
+      <section className="wrap page-head" data-progress="exit" data-ghost="চলো" style={{ paddingTop: 72, paddingBottom: 24 }}>
         <p className="eyebrow rv" style={{ color: '#1B6FD1' }}>From the crowd</p>
         <h1 className="display rv" style={{ '--d': 1, marginTop: 10, fontSize: 'clamp(48px, 7vw, 96px)', lineHeight: 0.95, letterSpacing: '-0.04em' } as React.CSSProperties}>
           Moments

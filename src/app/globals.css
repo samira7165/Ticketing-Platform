@@ -47,18 +47,19 @@ body { -webkit-tap-highlight-color: transparent; }
 /* nav */
 .nav { background: var(--ink); color: var(--paper); position: sticky; top: 0; z-index: 10; }
 .nav-inner { position: relative; display: flex; align-items: center; gap: 12px; padding-block: 14px; }
-.nav a.link { color: var(--paper); text-decoration: none; padding: 12px 14px; font-size: 15px; font-weight: 500; }
+.nav a.link { color: var(--paper); text-decoration: none; padding: 12px 9px; font-size: 15px; font-weight: 500; white-space: nowrap; }
 .nav a.link:hover { color: var(--sun); }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--paper); }
-.logo .display { font-size: 20px; }
-.nav-links { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-.nav-cta { min-height: 44px; font-size: 15px; text-align: center; }
+.logo .display { font-size: 20px; white-space: nowrap; }
+.nav-links { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.nav-cta { min-height: 44px; font-size: 15px; text-align: center; white-space: nowrap; }
 .nav-menu-toggle { display: none; }
 .logo-dot { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--gp); display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--ink); }
-@media (max-width: 1149px) {
+/* With 10 links the full menu needs about 1280px; below that it folds into the menu button. */
+@media (max-width: 1279px) {
   .nav-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; padding-block: 8px; }
   .logo { gap: 8px; min-height: 44px; }
-  .logo .display { font-size: clamp(14px, 4vw, 20px); overflow-wrap: anywhere; }
+  .logo .display { font-size: clamp(14px, 4vw, 20px); overflow-wrap: anywhere; white-space: normal; }
   .logo-dot { width: 32px; height: 32px; font-size: 14px; }
   .nav-cta { padding: 6px 12px; font-size: 14px; }
   .nav-menu-toggle { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--muted-2); border-radius: 12px; background: transparent; color: var(--paper); font-size: 22px; line-height: 1; }
@@ -587,3 +588,32 @@ body { -webkit-tap-highlight-color: transparent; }
 .sing-stage { position: relative; }
 .sing-level { height: 12px; border-radius: 999px; background: #2A2F38; overflow: hidden; }
 .sing-level > div { height: 100%; transform-origin: 0 50%; background: linear-gradient(90deg, #3ddc84, #d8f25a 70%, #ffd23f); transition: transform .08s linear; }
+
+/* ───────── parallax depth (driven by ScrollFx.tsx: [data-parallax] and [data-progress="exit"]) ───────── */
+/* hero: the river sinks behind as the hero leaves, so the copy and ticket seem to lift off it */
+.hero-delta { translate: 0 calc(var(--p, 0) * 38%); }
+.hero-spot { translate: 0 calc(var(--p, 0) * 22%); }
+
+/* giant outlined words that sit far behind a section and drift slower than the page */
+.ghost-host { position: relative; isolation: isolate; overflow: clip; } /* clip, not hidden: no scroll box, so sticky cards still stick */
+.ghost { position: absolute; z-index: -1; margin: 0; pointer-events: none; user-select: none; white-space: nowrap;
+  font-family: var(--display); font-weight: 800; line-height: .8; letter-spacing: -.04em; color: transparent;
+  -webkit-text-stroke: 2px rgba(14, 17, 22, .07); font-size: clamp(120px, 20vw, 300px); will-change: translate; }
+.ghost-lineup { right: -2vw; top: 24px; }
+.ghost-days { left: -1vw; top: 0; font-size: clamp(100px, 16vw, 240px); }
+.ghost-faq { right: 2vw; top: -60px; font-size: clamp(200px, 28vw, 420px); -webkit-text-stroke-color: rgba(25, 170, 248, .16); }
+[data-parallax] { will-change: translate; }
+
+/* page headers: ghost word behind, then eyebrow, title and intro fan apart as they scroll away (top line fastest, so nothing collides) */
+.page-head { position: relative; isolation: isolate; overflow-x: clip; --p: 0; }
+.page-head::before { content: attr(data-ghost); position: absolute; z-index: -1; right: -2vw; top: 8px; pointer-events: none;
+  font-family: var(--bn); font-weight: 700; font-size: clamp(150px, 24vw, 360px); line-height: .8; color: transparent;
+  -webkit-text-stroke: 2px rgba(14, 17, 22, .07); translate: 0 calc(var(--p) * 160px); }
+.page-head > .eyebrow { translate: 0 calc(var(--p) * -96px); }
+.page-head > h1 { translate: 0 calc(var(--p) * -56px); }
+.page-head > p:not(.eyebrow) { translate: 0 calc(var(--p) * -20px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-delta, .hero-spot, .page-head::before, .page-head > * { translate: none; }
+  [data-parallax] { translate: none !important; }
+}

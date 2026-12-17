@@ -11,6 +11,9 @@
 //   [data-rail]             horizontal snap rail: each child gets --near (1 = in focus) and --side (-1 / 1).
 //   [data-stack]            sticky card deck: each child gets --cover (0→1 as the next card slides over it).
 //   [data-stamp]            adds .is-stamped once on entry (the "You're in" stamp lands).
+//   [data-parallax="0.3"]   depth: shifts the element (CSS translate) against the scroll, measured from its parent's
+//                           centre. Positive = further away (drifts slower), negative = closer (moves faster).
+//                           Half strength on narrow screens; add data-parallax-wide to skip them there.
 // On narrow screens the root gets .nav-tuck while scrolling down, so the nav gets out of the way.
 // Touch devices get tiny haptic ticks (Android; iOS ignores navigator.vibrate) after the first tap.
 //   [data-marquee]          track speed follows scroll velocity and flips with scroll direction.
@@ -109,7 +112,9 @@ export function ScrollFx() {
     let torn = false;
     const rails = [...document.querySelectorAll<HTMLElement>('[data-rail]')].map((el) => ({ el, focus: -1 }));
     const stacks = [...document.querySelectorAll<HTMLElement>('[data-stack]')];
+    let depthEls = [...document.querySelectorAll<HTMLElement>('[data-parallax]')];
     cleanups.push(() => root.classList.remove('nav-tuck'));
+    cleanups.push(() => depthEls.forEach((el) => (el.style.translate = '')));
 
     const frame = (t: number) => {
       const dt = Math.min(64, t - lastT) / 16.67; // 1 = one 60fps frame
@@ -130,7 +135,26 @@ export function ScrollFx() {
       const max = root.scrollHeight - vh();
       root.style.setProperty('--scroll', max > 0 ? (y / max).toFixed(4) : '0');
 
-      if (progressDirty) { progressDirty = false; progressEls = [...document.querySelectorAll<HTMLElement>('[data-progress]')]; }
+      if (progressDirty) {
+        progressDirty = false;
+        progressEls = [...document.querySelectorAll<HTMLElement>('[data-progress]')];
+        depthEls = [...document.querySelectorAll<HTMLElement>('[data-parallax]')];
+      }
+
+      // Parallax: the parent does not move, so its centre is a steady reference for how far from mid-screen we are.
+      for (const el of depthEls) {
+        const host = el.parentElement;
+        if (!host) continue;
+        if (narrow.matches && el.hasAttribute('data-parallax-wide')) {
+          if (el.style.translate) el.style.translate = '';
+          continue;
+        }
+        const r = host.getBoundingClientRect();
+        if (r.bottom < -300 || r.top > vh() + 300) continue;
+        const speed = (Number(el.dataset.parallax) || 0.2) * (narrow.matches ? 0.5 : 1);
+        const off = Math.max(-260, Math.min(260, -(r.top + r.height / 2 - vh() / 2) * speed));
+        el.style.translate = `0 ${off.toFixed(1)}px`;
+      }
       for (const el of progressEls) {
         const r = el.getBoundingClientRect();
         if (r.bottom < -50 || r.top > vh() + 50) continue;

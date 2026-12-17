@@ -9,7 +9,7 @@ export default function GamePage() {
     .sort((a, b) => a.points - b.points);
   return (
     <>
-      <section className="wrap" style={{ paddingTop: 72, paddingBottom: 28 }}>
+      <section className="wrap page-head" data-progress="exit" data-ghost="চলো" style={{ paddingTop: 72, paddingBottom: 28 }}>
         <p className="eyebrow rv" style={{ color: '#1B6FD1' }}>Daily game for pass holders</p>
         <h1 className="display rv" style={{ '--d': 1, marginTop: 10, fontSize: 'clamp(48px, 7vw, 96px)', lineHeight: 0.95, letterSpacing: '-0.04em' } as React.CSSProperties}>
           Finish<br />the line.
