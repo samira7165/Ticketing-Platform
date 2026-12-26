@@ -1,5 +1,7 @@
 // Shared, mutable state between the page shell (scroll, buttons, keyboard) and the 3D scene, which reads it every
 // frame. Plain object on purpose: scroll and pointer updates must not re-render React.
+import type { Band } from '@/lib/event';
+
 export const xp = {
   /** Scroll position in steps (fractional): 0 = arrival, STEPS.length - 1 = ending. */
   stepF: 0,
@@ -14,6 +16,9 @@ export const xp = {
   drag: { az: 0, el: 0 },
   /** performance.now() of the last band change: drives the light burst. */
   burstAt: -1e9,
+  /** The line-up (set by the page before the scene mounts) and where the story's band steps and ending are. */
+  bands: [] as Band[],
+  story: { firstBand: 2, ending: 2 },
   /** Set by the scene once the first frame has drawn. */
   ready: false,
 };

@@ -89,7 +89,7 @@ html.xp-snap { scroll-snap-type: y proximity; }
 .xp-simple-copy { margin: 16px 0 0; max-width: 46ch; color: var(--muted); line-height: 1.55; font-size: 17px; }
 .xp-simple-logo { margin: 14px 0 22px; }
 .xp-simple-logo h1 { font-size: clamp(36px, 7vw, 72px); color: var(--band, var(--paper)); overflow-wrap: anywhere; }
-.xp-simple-logo img { max-width: min(100%, 420px); max-height: 160px; object-fit: contain; }
+.xp-simple-logo img { display: block; max-width: min(100%, 420px); max-height: 160px; object-fit: contain; padding: 12px; border-radius: 18px; margin-bottom: 12px; }
 .xp-members { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
 .xp-member { display: grid; gap: 4px; padding: 10px; border-radius: 20px; background: var(--stage-2); border: 1px solid var(--line); }
 .xp-member img, .xp-member svg { width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; display: block; margin-bottom: 6px; }
@@ -127,3 +127,12 @@ html.xp-snap { scroll-snap-type: y proximity; }
 @media (prefers-reduced-motion: reduce) {
   .xp-hint-line { animation: none; }
 }
+
+/* ── intro title: the official logo above the stage on arrival, fading out as the walk begins ── */
+.xp-intro { position: fixed; left: 50%; top: clamp(64px, 11vh, 120px); z-index: 4; width: min(40vw, 380px); transform: translateX(-50%); pointer-events: none; opacity: 1; transition: opacity .9s ease, transform .9s ease; animation: xp-intro-in .8s ease backwards; }
+.xp-intro img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 30px rgba(0, 0, 0, .55)); }
+.xp-intro-text { margin: 0; text-align: center; font: 700 clamp(32px, 6vw, 64px)/1.1 var(--font-bn), sans-serif; color: #fff; text-shadow: 0 4px 30px rgba(0, 0, 0, .6); }
+.xp-intro.is-gone { opacity: 0; transform: translate(-50%, -12px); }
+@keyframes xp-intro-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+@media (max-width: 700px) { .xp-intro { width: min(64vw, 300px); top: 84px; } }
+@media (prefers-reduced-motion: reduce) { .xp-intro { animation: none; transition: opacity .2s linear; } }

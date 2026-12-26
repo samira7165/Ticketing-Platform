@@ -3,10 +3,9 @@
 // The simple version of the experience, for reduced motion, devices without WebGL and low-memory phones:
 // the same story as plain cards with Previous / Next, the same song requests and registration. Nothing moves.
 import type { Band } from '@/lib/event';
-import { BANDS } from '@/lib/event';
 import { pad2 } from '@/lib/experience';
 
-export const SIMPLE_STEPS = BANDS.length + 2; // intro, one card per band, ending
+
 
 function Portrait({ band, photo, available }: { band: Band; photo: string; available: Set<string> }) {
   if (available.has(photo)) {
@@ -22,15 +21,18 @@ function Portrait({ band, photo, available }: { band: Band; photo: string; avail
   );
 }
 
-export function SimpleShow({ step, available, reason, onPrev, onNext, ending }: {
+export function SimpleShow({ step, bands, available, reason, onPrev, onNext, ending }: {
   step: number;
+  bands: Band[];
   available: Set<string>;
   reason: string;
   onPrev: () => void;
   onNext: () => void;
   ending: React.ReactNode;
 }) {
-  const band = step >= 1 && step <= BANDS.length ? BANDS[step - 1] : null;
+  // Cards: intro, one per band, ending.
+  const SIMPLE_STEPS = bands.length + 2;
+  const band = step >= 1 && step <= bands.length ? bands[step - 1] : null;
   return (
     <div className="xp-simple">
       <p className="xp-simple-why mono">{reason}</p>
@@ -39,17 +41,18 @@ export function SimpleShow({ step, available, reason, onPrev, onNext, ending }: 
           <div className="xp-glass xp-simple-card">
             <p className="label">Night 01 · Cholo Bangladesh</p>
             <h1 className="display xp-simple-title">You&apos;re in the crowd.</h1>
-            <p className="xp-simple-copy">Meet the {BANDS.length} bands one by one, request a song from each, and get your free pass on the way.</p>
+            <p className="xp-simple-copy">Meet the {bands.length} bands one by one, request a song from each, and get your free pass on the way.</p>
           </div>
         )}
         {band && (
           <div className="xp-glass xp-simple-card" style={{ '--band': band.color } as React.CSSProperties}>
-            <p className="label">Band {pad2(step)} / {pad2(BANDS.length)} · Night {pad2(band.night)}</p>
+            <p className="label">Band {pad2(step)} / {pad2(bands.length)} · Night {pad2(band.night)}</p>
             <div className="xp-simple-logo">
-              {available.has(band.logo)
+              {available.has(band.logo) && (
                 // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={band.logo} alt={band.name} loading="lazy" decoding="async" />
-                : <h1 className="display">{band.name}</h1>}
+                <img src={band.logo} alt="" loading="lazy" decoding="async" style={band.logoBg ? { background: band.logoBg } : undefined} />
+              )}
+              <h1 className="display">{band.name}</h1>
             </div>
             <ul className="xp-members" aria-label={`${band.name}: members`}>
               {band.members.map((m, i) => (

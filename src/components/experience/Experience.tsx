@@ -3,16 +3,18 @@
 // Immersive mode (/experience): the page shell around the 3D concert. Owns the story (scroll → step), the
 // keyboard, free look, song requests and registration, and decides between the 3D scene and the simple version.
 // Key handlers live here only, so nothing changes on the rest of the site.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { BANDS } from '@/lib/event';
+import type { Band } from '@/lib/event';
 import type { Pass } from '@/lib/store';
-import { ENDING_STEP, FIRST_BAND_STEP, pad2, rememberMode, STEPS, XP } from '@/lib/experience';
+import { BRAND, makeStory, pad2, rememberMode, XP } from '@/lib/experience';
 import { xp } from './state';
-import { EndingCard, RequestPanel, type RequestState } from './Overlays';
-import { SIMPLE_STEPS, SimpleShow } from './SimpleShow';
+import { EndingCard, type RequestState } from './Overlays';
+const RequestPanel = dynamic(() => import('./RequestPanel').then((m) => m.RequestPanel), { ssr: false });
+// The simple version only loads when it is used (reduced motion, no WebGL, ?view=simple).
+const SimpleShow = dynamic(() => import('./SimpleShow').then((m) => m.SimpleShow), { ssr: false });
 
 const StageScene = dynamic(() => import('./StageScene'), { ssr: false });
 const RegisterOverlay = dynamic(() => import('./RegisterOverlay').then((m) => m.RegisterOverlay), {
@@ -51,7 +53,10 @@ function latestPass(): Pass | null {
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
-export function Experience({ venue, lineup, available }: { venue: string; lineup: string[]; available: string[] }) {
+export function Experience({ venue, lineup, bands, available }: { venue: string; lineup: string[]; bands: Band[]; available: string[] }) {
+  // The story follows the line-up: a logo step and a members step per band. The scene reads it from xp.
+  const story = useMemo(() => makeStory(bands.length), [bands.length]);
+  const { steps: STEPS, firstBand: FIRST_BAND_STEP, ending: ENDING_STEP, simpleSteps: SIMPLE_STEPS } = story;
   const [mode, setMode] = useState<Mode>('checking');
   const [reason, setReason] = useState('');
   const [ready, setReady] = useState(false);
@@ -67,6 +72,15 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
   const availableSet = useRef(new Set(available)).current;
   const requestBtn = useRef<HTMLButtonElement>(null);
   const panelWasOpen = useRef(false);
+  // Intro title: the official logo above the stage for about 2.5 s after the stage appears, or until you scroll.
+  const [intro, setIntro] = useState(true);
+  const introLogo = BRAND.logo.find((p) => availableSet.has(p)) ?? null;
+  useEffect(() => {
+    if (!ready) return;
+    const id = window.setTimeout(() => setIntro(false), 2500);
+    return () => window.clearTimeout(id);
+  }, [ready]);
+  useEffect(() => { if (step > 0) setIntro(false); }, [step]);
 
   // The request button is hidden while its panel is open; when the panel closes, focus goes back to it.
   useEffect(() => {
@@ -76,9 +90,12 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
 
   // Which band (if any) the visitor is on, in either version.
   const band = mode === 'simple'
-    ? (step >= 1 && step <= BANDS.length ? step - 1 : -1)
+    ? (step >= 1 && step <= bands.length ? step - 1 : -1)
     : (() => { const s = STEPS[step]; return s && (s.kind === 'logo' || s.kind === 'members') ? s.band : -1; })();
   const ending = mode === 'simple' ? step === SIMPLE_STEPS - 1 : step === ENDING_STEP;
+
+  // The scene mounts only after this (once the mode check below has run), so it always sees the line-up.
+  useEffect(() => { xp.bands = bands; xp.story = story; }, [bands, story]);
 
   useEffect(() => {
     rememberMode('immersive');
@@ -129,7 +146,7 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
     xp.phase = ending ? 'ending' : s && (s.kind === 'logo' || s.kind === 'members') ? s.kind : band >= 0 ? 'logo' : 'idle';
     if (band !== prevBand && band >= 0) xp.burstAt = performance.now();
     if (ending) setAnnounce('Your night is waiting.');
-    else if (band >= 0) setAnnounce(`Band ${pad2(band + 1)} of ${pad2(BANDS.length)}: ${BANDS[band].name}${s?.kind === 'members' ? '. Now showing the band members.' : '.'}`);
+    else if (band >= 0) setAnnounce(`Band ${pad2(band + 1)} of ${pad2(bands.length)}: ${bands[band].name}${s?.kind === 'members' ? '. Now showing the band members.' : '.'}`);
     else setAnnounce(step === 0 ? 'You are in the crowd. Scroll to move closer to the stage.' : 'Walking towards the stage.');
     if (band < 0) setPanel(false);
     setReq({ status: 'idle' });
@@ -159,7 +176,7 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
     const t = Math.max(0, Math.min(STEPS.length - 1, target));
     const max = document.documentElement.scrollHeight - window.innerHeight;
     window.scrollTo({ top: (t / (STEPS.length - 1)) * max, behavior: 'smooth' });
-  }, [mode]);
+  }, [mode, SIMPLE_STEPS, STEPS.length]);
 
   // Keyboard (this page only): Space / ↓ next, ↑ previous, L look around, Esc closes panels.
   useEffect(() => {
@@ -203,7 +220,7 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
       setRegister(true);
       return;
     }
-    const b = BANDS[bandIndex];
+    const b = bands[bandIndex];
     setReq({ status: 'sending' });
     try {
       await api<{ ok: true; requestId: string }>('/song-request', { gp: p.gp, passId: p.id, bandId: b.id, song });
@@ -212,7 +229,7 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
     } catch (e) {
       setReq({ status: 'error', message: (e as Error).message });
     }
-  }, []);
+  }, [bands]);
 
   const onPass = useCallback((pass: Pass) => {
     const waiting = pending.current;
@@ -233,7 +250,7 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
   };
   const onUp = () => { drag.current = null; };
 
-  const current = band >= 0 ? BANDS[band] : null;
+  const current = band >= 0 ? bands[band] : null;
   const s3 = STEPS[step];
   const showLoader = mode === 'checking' || (mode === '3d' && !ready);
 
@@ -254,6 +271,11 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
       {mode === '3d' && (
         <>
           <div className="xp-canvas"><StageScene available={available} onReady={() => setReady(true)} /></div>
+          {ready && (
+            <div className={`xp-intro${intro && !look ? '' : ' is-gone'}`} aria-hidden="true">
+              {introLogo ? <img src={introLogo} alt="" width={480} height={263} /> : <p className="xp-intro-text">চলো বাংলাদেশ</p>}
+            </div>
+          )}
           {look && (
             <div className="xp-drag" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
               aria-label="Drag to look around the stage. Arrow keys work too." role="application" />
@@ -263,9 +285,9 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
             {STEPS.map((s) => (
               <section key={s.index} className="xp-step" aria-label={
                 s.kind === 'arrival' ? 'In the crowd' : s.kind === 'walk' ? 'Walking to the stage'
-                  : s.kind === 'ending' ? 'The front barrier' : `${BANDS[s.band].name}, ${s.kind === 'logo' ? 'logo' : 'members'}`}>
+                  : s.kind === 'ending' ? 'The front barrier' : `${bands[s.band].name}, ${s.kind === 'logo' ? 'logo' : 'members'}`}>
                 {(s.kind === 'logo' || s.kind === 'members') && s.kind === 'members' && (
-                  <p className="sr-only">{BANDS[s.band].members.map((m) => `${m.name}, ${m.role}`).join('; ')}</p>
+                  <p className="sr-only">{bands[s.band].members.map((m) => `${m.name}, ${m.role}`).join('; ')}</p>
                 )}
               </section>
             ))}
@@ -282,7 +304,7 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
             )}
             {current && !look && (
               <div className="xp-progress" style={{ '--band': current.color } as React.CSSProperties}>
-                <span className="mono xp-progress-n">{pad2(band + 1)} / {pad2(BANDS.length)}</span>
+                <span className="mono xp-progress-n">{pad2(band + 1)} / {pad2(bands.length)}</span>
                 <span className="display xp-progress-name">{current.name}</span>
                 <span className="label">{s3?.kind === 'members' ? 'The band' : 'On the screen'}</span>
               </div>
@@ -297,7 +319,7 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
       )}
 
       {mode === 'simple' && (
-        <SimpleShow step={step} available={availableSet} reason={reason} ending={endingCard}
+        <SimpleShow step={step} bands={bands} available={availableSet} reason={reason} ending={endingCard}
           onPrev={() => setStep((v) => Math.max(0, v - 1))} onNext={() => setStep((v) => Math.min(SIMPLE_STEPS - 1, v + 1))} />
       )}
 
@@ -305,7 +327,7 @@ export function Experience({ venue, lineup, available }: { venue: string; lineup
         <button ref={requestBtn} type="button" className="btn btn-sun xp-request-btn" onClick={() => setPanel(true)}>Request a song</button>
       )}
       {current && panel && (
-        <RequestPanel key={current.id} band={current} index={band} state={req} sentSong={sent[current.id]?.song ?? null}
+        <RequestPanel key={current.id} band={current} index={band} total={bands.length} state={req} sentSong={sent[current.id]?.song ?? null}
           onSend={(song) => sendRequest(band, song)} onClose={() => setPanel(false)} />
       )}
 

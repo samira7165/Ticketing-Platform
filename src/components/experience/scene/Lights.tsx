@@ -25,13 +25,19 @@ export function Lights() {
       const hung = i % 2 === 0;
       const k = Math.floor(i / 2);
       const per = Math.ceil(count / 2);
-      const x = (-1 + (2 * (k + 0.5)) / per) * (hung ? STAGE.truss.x - 1.5 : STAGE.width / 2 - 2);
+      const half = per / 2;
+      // Hung: spread under the roof. Floor: in two groups either side of the arch, never in front of the screen.
+      const x = hung
+        ? (-1 + (2 * (k + 0.5)) / per) * (STAGE.truss.x - 1.5)
+        : (k < half ? -1 : 1) * (STAGE.screen.w / 2 + 1.5 + (((k % half) + 0.5) / half) * (STAGE.width / 2 - STAGE.screen.w / 2 - 2.5));
       const mat = beamMaterial(hung ? 34 : 30);
       const mesh = new THREE.Mesh(hung ? hungGeo : floorGeo, mat);
       mesh.frustumCulled = false;
       const group = new THREE.Group();
       group.add(mesh);
-      group.position.set(x, hung ? STAGE.truss.top - 1.5 : STAGE.height + 0.2, hung ? STAGE.truss.front + 0.4 : STAGE.front - 0.7);
+      // Hung beams under the front of the roof; floor beams on the deck beside the arch (not at the lip, where they
+      // would shine straight into the camera at the front).
+      group.position.set(x, hung ? STAGE.truss.top - 1.5 : STAGE.height + 0.2, hung ? STAGE.truss.front + 0.4 : STAGE.front - 4);
       list.push({ group, mat, hung, x, p1: rand() * 6.28, p2: rand() * 6.28, s1: 0.35 + rand() * 0.3, s2: 0.45 + rand() * 0.35 });
     }
     return list;
@@ -77,7 +83,7 @@ export function Lights() {
       }
       bm.group.rotation.set(rx, 0, rz);
       (bm.mat.uniforms.uColor.value as THREE.Color).lerp(beamTarget(i, target), colorRate);
-      bm.mat.uniforms.uIntensity.value = 0.32 * dim * (1 + b * 1.6) * (1 - e + e * (0.55 + pulse * 0.35));
+      bm.mat.uniforms.uIntensity.value = (bm.hung ? 0.32 : 0.22) * dim * (1 + b * 1.6) * (1 - e + e * (0.55 + pulse * 0.35));
     }
     moodTarget(target);
     for (const h of haze) (h.mat.uniforms.uColor.value as THREE.Color).lerp(target, colorRate);

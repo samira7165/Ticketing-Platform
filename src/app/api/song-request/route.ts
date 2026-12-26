@@ -2,7 +2,8 @@ import { databaseRoute } from '@/lib/mysql';
 import { readBody } from '@/lib/body';
 import { NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
-import { BANDS, DAYS } from '@/lib/event';
+import { DAYS, lineupBands, lineupNames } from '@/lib/event';
+import { getContent } from '@/lib/content';
 import { db, saveDb, type BandRequest, type Pass } from '@/lib/store';
 import { bad, cleanText } from '@/lib/requests';
 import { limit } from '@/lib/rate-limit';
@@ -22,7 +23,8 @@ async function handlePOST(req: Request) {
   const limited = limit(req, 'song-request', gp, 20, 10 * 60_000);
   if (limited) return limited;
 
-  const band = BANDS.find((b) => b.id === String(body.bandId ?? ''));
+  // The bands are the current line-up (Admin → Content), as /experience shows them.
+  const band = lineupBands(lineupNames(getContent().nights[0])).find((b) => b.id === String(body.bandId ?? ''));
   if (!band) return bad('Something went wrong. Reload the page and try again.');
   const song = cleanText(body.song, 80);
   if (!band.songs.includes(song)) return bad('Pick one of the songs in the list.');

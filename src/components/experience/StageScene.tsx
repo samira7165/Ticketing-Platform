@@ -5,9 +5,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ENDING_STEP, pathAt, XP } from '@/lib/experience';
+import { pathAt, XP } from '@/lib/experience';
 import { xp } from './state';
-import { Venue } from './scene/Venue';
+import { Stage } from './stage/Stage';
 import { Crowd } from './scene/Crowd';
 import { Lights } from './scene/Lights';
 import { Confetti } from './scene/Confetti';
@@ -36,7 +36,7 @@ function computeFit(vfov: number, aspect: number) {
   return 1;
 }
 
-const FOG = new THREE.Color('#06050a');
+const FOG = new THREE.Color('#05070d');
 const DEG = Math.PI / 180;
 
 /** Moves the camera: along the walk (scroll), with head bob and cursor look; or orbiting the stage (free look). */
@@ -50,20 +50,35 @@ function CameraRig() {
     orbit: null as null | { r: number; az: number; el: number },
   }), []);
   const length = useMemo(() => walkCurve.getLength(), []);
+  // ?camera=x,y,z (dev server only) holds the camera at a fixed point looking at the stage for review shots; &fov=n sets the lens.
+  const fixed = useMemo(() => {
+    if (process.env.NODE_ENV === 'production') return null;
+    const q = new URLSearchParams(window.location.search);
+    const v = q.get('camera')?.split(',').map(Number);
+    if (!v || v.length !== 3 || !v.every(Number.isFinite)) return null;
+    return { at: new THREE.Vector3(v[0], v[1], v[2]), fov: Number(q.get('fov')) || 0 };
+  }, []);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     const portrait = size.height > size.width;
     const fov = portrait ? XP.fov.portrait : XP.fov.landscape;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    if (fixed) {
+      if (fixed.fov && cam.fov !== fixed.fov) { cam.fov = fixed.fov; cam.updateProjectionMatrix(); }
+      cam.position.copy(fixed.at);
+      cam.lookAt(0, 9, STAGE.centerZ);
+      xp.orbiting = true; // hides the camera-following foreground crowd
+      return;
+    }
 
     // Along the walk: the camera eases towards the scroll position; the bob follows the distance walked.
     const before = s.u;
     const cap = fitLimit(fov, size.width / size.height);
-    const last = ENDING_STEP - 1;
+    const last = xp.story.ending - 1;
     const goal = xp.stepF <= last
-      ? Math.min(pathAt(xp.stepF), cap)
-      : THREE.MathUtils.lerp(Math.min(pathAt(last), cap), 1, xp.stepF - last);
+      ? Math.min(pathAt(xp.stepF, xp.story), cap)
+      : THREE.MathUtils.lerp(Math.min(pathAt(last, xp.story), cap), 1, xp.stepF - last);
     s.u = damp(s.u, goal, XP.follow, dt);
     const speed = (Math.abs(s.u - before) * length) / Math.max(dt, 1e-3);
     s.walk = damp(s.walk, Math.min(speed / 1.4, 1), 5, dt);
@@ -71,7 +86,7 @@ function CameraRig() {
     const bob = Math.sin(((s.u * length) / XP.bob.stride) * Math.PI) * XP.bob.height * s.walk;
     // Portrait: a touch higher and looking up a little, so the crowd sits lower in the frame.
     s.want.set(s.p.x, s.p.y + bob + (portrait ? 0.12 : 0), s.p.z);
-    s.wantLook.set(0, THREE.MathUtils.lerp(4.3, 6.9, s.u) + (portrait ? 1.3 : 0), -40);
+    s.wantLook.set(0, THREE.MathUtils.lerp(4.3, 6.9, s.u) + (portrait ? 1.3 : 0), STAGE.screen.z);
 
     if (xp.orbiting) {
       if (!s.orbit) {
@@ -111,6 +126,25 @@ function CameraRig() {
   return null;
 }
 
+/** ?debug (dev server only): exposes window.__xpStats() → draw calls and triangles of one plain render of the scene. */
+function Stats() {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('debug')) return;
+    const w = window as unknown as { __xpStats?: () => { calls: number; triangles: number } };
+    w.__xpStats = () => {
+      gl.info.autoReset = false;
+      gl.info.reset();
+      gl.render(scene, camera);
+      const r = { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
+      gl.info.autoReset = true;
+      return r;
+    };
+    return () => { delete w.__xpStats; };
+  }, [gl, scene, camera]);
+  return null;
+}
+
 function Ready({ onReady }: { onReady: () => void }) {
   const done = useRef(false);
   useFrame(() => {
@@ -143,14 +177,15 @@ export default function StageScene({ available, onReady }: { available: string[]
       camera={{ fov: XP.fov.landscape, near: 0.1, far: 170, position: [0, 1.68, 10] }}
       aria-hidden="true"
     >
-      <color attach="background" args={['#040307']} />
+      <color attach="background" args={['#05070D']} />
       <fogExp2 attach="fog" args={[FOG, XP.fog]} />
       <CameraRig />
-      <Venue available={images} />
+      <Stage available={images} />
       <Crowd fogColor={FOG} />
       <Lights />
       <Confetti />
       <Effects />
+      {process.env.NODE_ENV !== 'production' && <Stats />}
       <Ready onReady={onReady} />
     </Canvas>
   );

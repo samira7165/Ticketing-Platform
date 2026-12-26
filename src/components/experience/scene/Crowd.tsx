@@ -20,96 +20,86 @@ const HEAD_TOP = 1 - 108 / CELL.h;
 const BASE = new THREE.Color('#05060A');
 
 // ── shaders ──
-const vertex = /* glsl */ `
-  attribute vec3 aPos;
-  attribute vec4 aShape;  // atlas cell, flip (±1), tilt (radians), scale
-  attribute vec4 aMotion; // phase, speed, wave amount, phone seed
-  #ifdef SOFT
-  attribute float aAlpha;
-  varying float vAlpha;
-  #endif
-  uniform float uTime;
-  uniform vec2 uSize;
-  uniform vec2 uGrid;
-  uniform float uShoulder;
-  uniform float uSway;
-  uniform float uWave;
-  varying vec2 vUv;
-  varying float vQ;
-  varying float vDepth;
-  varying float vDist;
-  varying float vTw;
-  void main() {
-    vec2 q = position.xy; // x: -0.5..0.5, y: 0 (feet)..1
-    float t = uTime * aMotion.y + aMotion.x;
-    vec2 l = q * uSize * aShape.w;
-    l.x += sin(t * 1.1) * uSway * q.y;
-    float above = max(q.y - uShoulder, 0.0) / (1.0 - uShoulder);
-    l.x += sin(t * 2.2 + aMotion.x * 1.7) * aMotion.z * uWave * above * above;
-    l.y += max(sin(t * 2.2), 0.0) * 0.03 * aMotion.z * above;
-    float c = cos(aShape.z), s = sin(aShape.z);
-    l = vec2(c * l.x - s * l.y, s * l.x + c * l.y);
-    // Cylindrical billboard: stays upright, turned to face the camera.
-    vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
-    vec3 wp = aPos + right * l.x + vec3(0.0, l.y, 0.0);
-    vec4 mv = viewMatrix * vec4(wp, 1.0);
-    float cell = aShape.x + 0.5;
-    float col = floor(mod(cell, uGrid.x));
-    float row = floor(cell / uGrid.x);
-    float u = aShape.y > 0.0 ? q.x + 0.5 : 0.5 - q.x;
-    vUv = vec2((col + u) / uGrid.x, (row + 1.0 - q.y) / uGrid.y);
-    vQ = q.y;
-    vDepth = -mv.z;
-    vDist = length(mv.xyz);
-    vTw = 0.5 + 0.5 * sin(uTime * (1.3 + aMotion.w * 2.5) + aMotion.w * 40.0);
-    #ifdef SOFT
-    vAlpha = aAlpha;
-    #endif
-    gl_Position = projectionMatrix * mv;
-  }
-`;
+const vertex = /* glsl */ `attribute vec3 aPos;
+attribute vec4 aShape;
+attribute vec4 aMotion;
+#ifdef SOFT
+attribute float aAlpha;
+varying float vAlpha;
+#endif
+uniform float uTime;
+uniform vec2 uSize;
+uniform vec2 uGrid;
+uniform float uShoulder;
+uniform float uSway;
+uniform float uWave;
+varying vec2 vUv;
+varying float vQ;
+varying float vDepth;
+varying float vDist;
+varying float vTw;
+void main() {
+vec2 q = position.xy;
+float t = uTime * aMotion.y + aMotion.x;
+vec2 l = q * uSize * aShape.w;
+l.x += sin(t * 1.1) * uSway * q.y;
+float above = max(q.y - uShoulder, 0.0) / (1.0 - uShoulder);
+l.x += sin(t * 2.2 + aMotion.x * 1.7) * aMotion.z * uWave * above * above;
+l.y += max(sin(t * 2.2), 0.0) * 0.03 * aMotion.z * above;
+float c = cos(aShape.z), s = sin(aShape.z);
+l = vec2(c * l.x - s * l.y, s * l.x + c * l.y);
+vec3 right = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
+vec3 wp = aPos + right * l.x + vec3(0.0, l.y, 0.0);
+vec4 mv = viewMatrix * vec4(wp, 1.0);
+float cell = aShape.x + 0.5;
+float col = floor(mod(cell, uGrid.x));
+float row = floor(cell / uGrid.x);
+float u = aShape.y > 0.0 ? q.x + 0.5 : 0.5 - q.x;
+vUv = vec2((col + u) / uGrid.x, (row + 1.0 - q.y) / uGrid.y);
+vQ = q.y;
+vDepth = -mv.z;
+vDist = length(mv.xyz);
+vTw = 0.5 + 0.5 * sin(uTime * (1.3 + aMotion.w * 2.5) + aMotion.w * 40.0);
+#ifdef SOFT
+vAlpha = aAlpha;
+#endif
+gl_Position = projectionMatrix * mv;
+}`;
 
-const fragment = /* glsl */ `
-  uniform sampler2D uMap;
-  uniform vec3 uBase;
-  uniform vec3 uRim;
-  uniform float uRimGain;
-  uniform vec3 uFogColor;
-  uniform float uFog;
-  uniform vec2 uFar;
-  varying vec2 vUv;
-  varying float vQ;
-  varying float vDepth;
-  varying float vDist;
-  varying float vTw;
-  #ifdef SOFT
-  varying float vAlpha;
-  #endif
-  void main() {
-    vec4 t = texture2D(uMap, vUv);
-    // Stage light only catches the outline, strongest on heads, shoulders and raised hands.
-    float rim = t.r * uRimGain * (0.2 + 0.9 * vQ * vQ);
-    vec3 col = uBase + uRim * rim;
-    // Phones glow; the ones right in front of you stay dim so a raised phone never flares over the stage.
-    vec3 phone = vec3(0.72, 0.84, 1.0) * t.g * (0.9 + 0.7 * vTw) * mix(0.15, 1.0, smoothstep(2.0, 4.5, vDepth));
-    #ifdef SOFT
-    // Out of focus: the blurred rim spreads, so keep only its strongest part; the body stays near-black.
-    // The out-of-focus outline is where the blurred mask is half transparent.
-    col = uBase + uRim * (4.0 * t.a * (1.0 - t.a)) * uRimGain * 0.13 * smoothstep(0.35, 0.8, vQ);
-    float a = t.a * vAlpha;
-    if (a < 0.01) discard;
-    gl_FragColor = vec4(col + phone * 0.8, a);
-    #else
-    if (t.a < 0.5) discard;
-    // Ordered-dither dissolve: people right at the camera and far away (the back crowd is only phone lights).
-    float keep = smoothstep(0.6, 1.3, vDepth) * (1.0 - smoothstep(uFar.x, uFar.y, vDist));
-    float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    if (n >= keep) discard;
-    float fog = 1.0 - exp(-uFog * uFog * vDist * vDist);
-    gl_FragColor = vec4(mix(col, uFogColor, fog) + phone * (1.0 - 0.6 * fog), 1.0);
-    #endif
-  }
-`;
+const fragment = /* glsl */ `uniform sampler2D uMap;
+uniform vec3 uBase;
+uniform vec3 uRim;
+uniform float uRimGain;
+uniform vec3 uFogColor;
+uniform float uFog;
+uniform vec2 uFar;
+varying vec2 vUv;
+varying float vQ;
+varying float vDepth;
+varying float vDist;
+varying float vTw;
+#ifdef SOFT
+varying float vAlpha;
+#endif
+void main() {
+vec4 t = texture2D(uMap, vUv);
+float rim = t.r * uRimGain * (0.2 + 0.9 * vQ * vQ);
+vec3 col = uBase + uRim * rim;
+vec3 phone = vec3(0.72, 0.84, 1.0) * t.g * (0.9 + 0.7 * vTw) * mix(0.15, 1.0, smoothstep(2.0, 4.5, vDepth));
+#ifdef SOFT
+col = uBase + uRim * (4.0 * t.a * (1.0 - t.a)) * uRimGain * 0.13 * smoothstep(0.35, 0.8, vQ);
+float a = t.a * vAlpha;
+if (a < 0.01) discard;
+gl_FragColor = vec4(col + phone * 0.8, a);
+#else
+if (t.a < 0.5) discard;
+float keep = smoothstep(0.6, 1.3, vDepth) * (1.0 - smoothstep(uFar.x, uFar.y, vDist));
+float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+if (n >= keep) discard;
+float fog = 1.0 - exp(-uFog * uFog * vDist * vDist);
+gl_FragColor = vec4(mix(col, uFogColor, fog) + phone * (1.0 - 0.6 * fog), 1.0);
+#endif
+}`;
 
 function silhouetteMaterial(map: THREE.Texture, fogColor: THREE.Color, soft: boolean) {
   return new THREE.ShaderMaterial({
@@ -173,37 +163,31 @@ const lightsMaterial = () =>
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    vertexShader: /* glsl */ `
-      attribute vec2 aSeed; // twinkle seed, warmth
-      uniform float uTime;
-      uniform float uPx;
-      uniform vec2 uNear;
-      varying float vGlow;
-      varying float vWarm;
-      void main() {
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        float d = -mv.z;
-        float tw = 0.55 + 0.45 * sin(uTime * (0.8 + aSeed.x * 2.2) + aSeed.x * 60.0);
-        // Now and then a phone flashes.
-        float flash = pow(max(sin(uTime * 0.37 + aSeed.x * 91.0), 0.0), 60.0) * 2.5;
-        // Only in the far crowd: near people hold their own phones (the mid layer draws those).
-        vGlow = (tw + flash) * smoothstep(uNear.x, uNear.y, d);
-        vWarm = aSeed.y;
-        gl_PointSize = max(uPx * 0.16 / max(d, 1.0), 1.5);
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      varying float vGlow;
-      varying float vWarm;
-      void main() {
-        vec2 p = gl_PointCoord - 0.5;
-        float a = smoothstep(0.5, 0.0, length(p));
-        a *= a;
-        vec3 c = mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.86, 0.62), vWarm);
-        gl_FragColor = vec4(c * a * vGlow * 1.4, 1.0);
-      }
-    `,
+    vertexShader: /* glsl */ `attribute vec2 aSeed;
+uniform float uTime;
+uniform float uPx;
+uniform vec2 uNear;
+varying float vGlow;
+varying float vWarm;
+void main() {
+vec4 mv = modelViewMatrix * vec4(position, 1.0);
+float d = -mv.z;
+float tw = 0.55 + 0.45 * sin(uTime * (0.8 + aSeed.x * 2.2) + aSeed.x * 60.0);
+float flash = pow(max(sin(uTime * 0.37 + aSeed.x * 91.0), 0.0), 60.0) * 2.5;
+vGlow = (tw + flash) * smoothstep(uNear.x, uNear.y, d);
+vWarm = aSeed.y;
+gl_PointSize = max(uPx * 0.16 / max(d, 1.0), 1.5);
+gl_Position = projectionMatrix * mv;
+}`,
+    fragmentShader: /* glsl */ `varying float vGlow;
+varying float vWarm;
+void main() {
+vec2 p = gl_PointCoord - 0.5;
+float a = smoothstep(0.5, 0.0, length(p));
+a *= a;
+vec3 c = mix(vec3(0.75, 0.86, 1.0), vec3(1.0, 0.86, 0.62), vWarm);
+gl_FragColor = vec4(c * a * vGlow * 1.4, 1.0);
+}`,
   });
 
 export function Crowd({ fogColor }: { fogColor: THREE.Color }) {
@@ -287,19 +271,14 @@ export function Crowd({ fogColor }: { fogColor: THREE.Color }) {
         uniforms: { uBase: { value: BASE.clone() } },
         transparent: true,
         depthWrite: false,
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uBase;
-          varying vec2 vUv;
-          void main() {
-            // Soft at the sides; at the stage end it thins out so the barrier still catches the light.
-            float a = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x) * smoothstep(1.0, 0.95, vUv.y);
-            gl_FragColor = vec4(uBase, a * 0.94);
-          }
-        `,
+        vertexShader: /* glsl */ `varying vec2 vUv;
+void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: /* glsl */ `uniform vec3 uBase;
+varying vec2 vUv;
+void main() {
+float a = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x) * smoothstep(1.0, 0.95, vUv.y);
+gl_FragColor = vec4(uBase, a * 0.94);
+}`,
       }),
     );
     const gw = (mobile ? 11 : 14) * 2 + 4;

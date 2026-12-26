@@ -1,20 +1,22 @@
-// Where everything stands (metres; the stage faces +z, the crowd stands between z = 13 and the barrier at z = -30),
-// and the colours the lights move towards. Shared by the scene pieces and the camera.
+// Where everything stands in the world (metres; the stage faces +z, the crowd stands between z = 9 and the barrier
+// at z = -30), and the colours the lights move towards. Shared by the scene pieces and the camera. The stage itself
+// is laid out in stage/stageLayout.ts; these are the few world positions other pieces need from it.
 import * as THREE from 'three';
-import { BANDS } from '@/lib/event';
 import { XP } from '@/lib/experience';
 import { xp } from '../state';
+import { LAYOUT, ORIGIN_Z } from '../stage/stageLayout';
 
+const { deck, arch, roof, towers } = LAYOUT;
 export const STAGE = {
-  front: -31, // the stage lip
-  centerZ: -35.5,
-  width: 30,
-  depth: 9,
-  height: 1.8,
+  front: ORIGIN_Z, // the stage lip
+  centerZ: ORIGIN_Z - deck.d / 2,
+  width: deck.w,
+  depth: deck.d,
+  height: deck.h,
   barrierZ: -30,
-  screen: { w: 18, h: 18 * (560 / 1024), y: 7.4, z: -39.5 },
-  side: { w: 5.2, h: 7.8, x: 21.5, y: 7.2, z: -37, turn: 0.35 },
-  truss: { x: 16.5, front: -33, back: -39, top: 16.5 },
+  screen: { w: arch.w, h: arch.h, y: deck.h + arch.h / 2, z: ORIGIN_Z + arch.z },
+  // The roof: beams hang 1.5 m below `top` (= under the front eave truss).
+  truss: { x: towers.x, front: ORIGIN_Z + roof.front, back: ORIGIN_Z + roof.back, top: roof.eave - roof.tieDepth / 2 + 1.5 },
 };
 
 /** The camera's walk through the crowd: head height, weaving gently, ending at the front barrier. */
@@ -48,13 +50,15 @@ export const isMobileView = () => typeof window !== 'undefined' && (Math.min(win
 const white = new THREE.Color('#ffffff');
 const sun = new THREE.Color('#FFD23F');
 const arrival = XP.arrivalColors.map((c) => new THREE.Color(c));
-const bandColors = BANDS.map((b) => new THREE.Color(b.color));
+const band = new THREE.Color();
+/** The current band's colour (from the line-up in xp.bands). */
+const bandColor = () => band.set(xp.bands[xp.band]?.color ?? '#ffffff');
 
 /** The colour beam i should be heading towards right now. */
 export function beamTarget(i: number, out: THREE.Color) {
   if (xp.phase === 'ending') return out.copy(i % 3 === 0 ? sun : white);
   if (xp.band < 0) return out.copy(arrival[i % arrival.length]);
-  const c = bandColors[xp.band];
+  const c = bandColor();
   // Mostly the band's colour, with white beams in between (like a real rig keeps some open white).
   return i % 3 === 1 ? out.copy(white) : i % 3 === 2 ? out.copy(c).lerp(white, 0.35) : out.copy(c);
 }
@@ -63,7 +67,7 @@ export function beamTarget(i: number, out: THREE.Color) {
 export function moodTarget(out: THREE.Color) {
   if (xp.phase === 'ending') return out.copy(sun).lerp(white, 0.4);
   if (xp.band < 0) return out.set('#8fc4ff');
-  return out.copy(bandColors[xp.band]).lerp(white, 0.35);
+  return out.copy(bandColor()).lerp(white, 0.35);
 }
 
 /** 1 right after a band comes on, fading to 0 within about a second. */

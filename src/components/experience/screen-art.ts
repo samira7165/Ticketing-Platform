@@ -1,15 +1,17 @@
-// Draws what the LED wall and the side screens show, onto plain canvases that the scene uses as glowing textures.
-// Band logos and member photos come from BANDS (lib/event.ts). A missing image shows the name in big type instead;
+// Draws what the LED screen shows, onto plain canvases that the scene uses as glowing textures.
+// Before the first band: the official Cholo Bangladesh logo. Then each band of the line-up (lib/event.ts): its logo
+// and name, then its members. A missing image shows the name in big type instead;
 // the page only passes paths that exist on disk, so nothing 404s.
 import type { Band } from '@/lib/event';
-import { pad2 } from '@/lib/experience';
+import { BRAND, pad2 } from '@/lib/experience';
 
 export const SCREEN = { w: 1024, h: 560 };
-export const SIDE = { w: 256, h: 384 };
+
 
 const INK = '#F3EEE4';
 const STAGE = '#141311';
 const MUTED = '#A9A293';
+const IDLE_TOP = '#1466e0';
 
 type Fonts = { display: string; body: string; mono: string; bn: string };
 let fonts: Fonts = { display: 'sans-serif', body: 'sans-serif', mono: 'monospace', bn: 'sans-serif' };
@@ -102,7 +104,20 @@ export function drawScreen(ctx: CanvasRenderingContext2D, view: ScreenView) {
   ctx.fillRect(0, 0, w, h);
   ctx.textBaseline = 'alphabetic';
 
-  if (view.mode === 'idle' || view.mode === 'ending') {
+  const brand = view.mode === 'idle' ? img(BRAND.screen) : null;
+  if (brand) {
+    // The official logo on GP blue, as on the real arch before the show.
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, IDLE_TOP);
+    g.addColorStop(1, '#0d4cbd');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    drawContain(ctx, brand, 90, 40, w - 180, h - 130);
+    ctx.textAlign = 'center';
+    ctx.font = `500 22px ${fonts.mono}`;
+    ctx.fillStyle = INK;
+    ctx.fillText('LIVE  ·  NIGHT 01', w / 2, h - 44);
+  } else if (view.mode === 'idle' || view.mode === 'ending') {
     ctx.fillStyle = view.mode === 'idle' ? '#0a1a2b' : '#1c1606';
     ctx.fillRect(0, 0, w, h);
     ctx.textAlign = 'center';
@@ -117,24 +132,37 @@ export function drawScreen(ctx: CanvasRenderingContext2D, view: ScreenView) {
     ctx.fillStyle = view.mode === 'idle' ? '#FFD23F' : '#19AAF8';
     ctx.fillText('চলো বাংলাদেশ', w / 2, 410);
   } else if (view.mode === 'logo') {
+    // The band's logo on a tile in the logo's own background colour, with the band's name underneath.
     const { band } = view;
     ctx.fillStyle = band.color;
     ctx.globalAlpha = 0.22;
     ctx.fillRect(0, 0, w, h);
     ctx.globalAlpha = 1;
     const logo = img(band.logo);
+    ctx.textAlign = 'center';
     if (logo) {
-      drawContain(ctx, logo, 120, 80, w - 240, h - 200);
+      const s = Math.min(700 / logo.width, 290 / logo.height);
+      const lw = logo.width * s;
+      const lh = logo.height * s;
+      const pad = 22;
+      roundRect(ctx, (w - lw) / 2 - pad, 46, lw + pad * 2, lh + pad * 2, 22);
+      ctx.fillStyle = band.logoBg ?? '#0b0b0b';
+      ctx.fill();
+      ctx.drawImage(logo, (w - lw) / 2, 46 + pad, lw, lh);
+      // Dimmed so white tiles stay under the bloom threshold and the logo stays sharp instead of glowing white.
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fill();
+      const size = fitText(ctx, band.name.toUpperCase(), 800, fonts.display, w - 120, 64);
+      ctx.fillStyle = INK;
+      ctx.fillText(band.name.toUpperCase(), w / 2, Math.min(46 + lh + pad * 2 + 30 + size, h - 92));
     } else {
-      ctx.textAlign = 'center';
       fitText(ctx, band.name, 800, fonts.display, w - 100, 150);
       ctx.fillStyle = INK;
       ctx.fillText(band.name, w / 2, h / 2 + 40);
     }
-    ctx.textAlign = 'center';
     ctx.font = `500 22px ${fonts.mono}`;
     ctx.fillStyle = band.color;
-    ctx.fillText(`BAND ${pad2(view.index + 1)} / ${pad2(view.total)}  ·  NIGHT ${pad2(band.night)}`, w / 2, h - 52);
+    ctx.fillText(`BAND ${pad2(view.index + 1)} / ${pad2(view.total)}  ·  NIGHT ${pad2(band.night)}`, w / 2, h - 44);
   } else {
     const { band } = view;
     ctx.fillStyle = band.color;
@@ -197,7 +225,7 @@ export function drawScreen(ctx: CanvasRenderingContext2D, view: ScreenView) {
 /** The transition between two views: horizontal slices slip sideways and the wall flashes. amount: 1 → 0. */
 export function glitch(ctx: CanvasRenderingContext2D, amount: number, seed: number) {
   if (amount <= 0) return;
-  const { w, h } = SCREEN;
+  const { width: w, height: h } = ctx.canvas;
   let r = seed;
   const rand = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
   const slices = 10;
@@ -211,29 +239,35 @@ export function glitch(ctx: CanvasRenderingContext2D, amount: number, seed: numb
   ctx.fillRect(0, 0, w, h);
 }
 
-// ── Side screens ──
-export function drawSide(ctx: CanvasRenderingContext2D, band: Band | null, ending: boolean) {
-  const { w, h } = SIDE;
+// ── The arch screen ──
+/** The background colour each view fills the screen with (so the arch's dome around the content matches it). */
+function background(view: ScreenView) {
+  if (view.mode === 'idle') return img(BRAND.screen) ? IDLE_TOP : '#0a1a2b';
+  if (view.mode === 'ending') return '#140d10';
+  const c = parseInt(view.band.color.slice(1), 16);
+  const k = view.mode === 'logo' ? 0.22 : 0.14;
+  const mix = (v: number, base: number) => Math.round(base + (v - base) * k);
+  return `rgb(${mix((c >> 16) & 255, 5)}, ${mix((c >> 8) & 255, 5)}, ${mix(c & 255, 6)})`;
+}
+
+/**
+ * The arch-shaped LED screen: the same content as before (drawScreen's canvas), placed in the lower part of the
+ * arch, with the dome above it filled in the view's colour and a soft glow.
+ */
+export function composeArch(ctx: CanvasRenderingContext2D, content: HTMLCanvasElement, view: ScreenView) {
+  const { width: w, height: h } = ctx.canvas;
   ctx.save();
-  ctx.fillStyle = '#050506';
+  ctx.fillStyle = background(view);
   ctx.fillRect(0, 0, w, h);
-  const color = ending ? '#FFD23F' : band?.color ?? '#19AAF8';
-  ctx.fillStyle = color;
-  ctx.globalAlpha = 0.85;
+  const glow = ctx.createRadialGradient(w / 2, h * 0.3, 10, w / 2, h * 0.3, w * 0.62);
+  glow.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
+  glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
-  ctx.globalAlpha = 1;
-  ctx.translate(w / 2, h / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = STAGE;
-  if (band && !ending) {
-    fitText(ctx, band.name, 800, fonts.display, h - 40, 64);
-    ctx.fillText(band.name, 0, 0);
-  } else {
-    ctx.font = `700 64px ${fonts.bn}`;
-    ctx.fillText('চলো', 0, 0);
-  }
+  const cw = w * 0.92;
+  const ch = (cw * SCREEN.h) / SCREEN.w;
+  const top = (h - ch) * 0.45; // a little above the middle, so it clears the crowd's heads
+  scanlines(ctx, w, top);
+  ctx.drawImage(content, (w - cw) / 2, top, cw, ch);
   ctx.restore();
-  scanlines(ctx, w, h);
 }

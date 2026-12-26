@@ -3,6 +3,8 @@
 
 // Cholo Bangladesh is a one-day concert. The site keeps a single "day" record (id 1) for registration,
 // passes, the line-up and songs, so stored data and admin tools keep working.
+import { bandLogo } from './bands';
+
 export type DayConfig = {
   id: 1;
   label: string;
@@ -78,31 +80,51 @@ export const SONGS: Song[] = [
   { title: '[SONG TITLE]', band: '[BAND]', night: 1, bn: bnPlaceholder, ro: roPlaceholder },
 ];
 
-// Immersive mode (/experience): the bands that appear one by one on the LED wall. Placeholders only: add real
-// names, logos, member photos and songs once the artists have given permission. Images go in
-// public/bands/<id>/ (logo.png and one photo per member); a missing image shows the name in type instead.
+// Immersive mode (/experience): the bands that appear one by one on the arch screen, in line-up order (Admin →
+// Content, headliner first, like the home page). Names come from the line-up and logos from lib/bands.ts. Members
+// and songs are placeholders until the artists have given permission: member photos go in
+// public/bands/<id>/member-1.jpg, member-2.jpg… (a missing photo shows a silhouette instead).
 // `color` tints the stage lights while that band is on the screen. `night` is 1: Cholo Bangladesh is one night.
 export type BandMember = { name: string; role: string; photo: string };
-export type Band = { id: string; name: string; night: number; logo: string; color: string; members: BandMember[]; songs: string[] };
-
-const placeholderBand = (n: number, color: string, members: number): Band => {
-  const id = `band-${String(n).padStart(2, '0')}`;
-  return {
-    id,
-    name: `[BAND NAME ${n}]`,
-    night: 1,
-    logo: `/bands/${id}/logo.png`,
-    color,
-    members: Array.from({ length: members }, (_, i) => ({ name: '[MEMBER NAME]', role: '[ROLE]', photo: `/bands/${id}/member-${i + 1}.jpg` })),
-    songs: ['[SONG TITLE 1]', '[SONG TITLE 2]', '[SONG TITLE 3]', '[SONG TITLE 4]'],
-  };
+export type Band = {
+  id: string;
+  name: string;
+  night: number;
+  logo: string;
+  /** The logo image's own background colour, so it sits on a matching tile; absent when there is no logo file. */
+  logoBg?: string;
+  color: string;
+  members: BandMember[];
+  songs: string[];
 };
 
-export const BANDS: Band[] = [
-  placeholderBand(1, '#19AAF8', 4), // GP blue
-  placeholderBand(2, '#FF3D8B', 5), // pink
-  placeholderBand(3, '#FFB020', 4), // amber
-  placeholderBand(4, '#3DDC84', 3), // green
-  placeholderBand(5, '#8B5CFF', 5), // violet
-  placeholderBand(6, '#FF6B4A', 4), // coral
-];
+// Stage colours, given to the bands in turn: GP blue, pink, amber, green, violet, coral.
+const BAND_COLORS = ['#19AAF8', '#FF3D8B', '#FFB020', '#3DDC84', '#8B5CFF', '#FF6B4A'];
+const MEMBERS = 4;
+
+/** The line-up's band names in show order: the headliner first (if set), then every other band. */
+export function lineupNames(night: { headliner?: string; bands?: string[] } | undefined): string[] {
+  const names = [...(night?.headliner ? [night.headliner] : []), ...(night?.bands ?? []).filter((b) => b !== night?.headliner)];
+  return names.length ? names : Array.from({ length: 6 }, (_, i) => `[BAND NAME ${i + 1}]`);
+}
+
+/** One Band per line-up name, with its logo from lib/bands.ts when there is one. Ids are unique and stable. */
+export function lineupBands(names: string[]): Band[] {
+  const seen = new Set<string>();
+  return names.map((name, i) => {
+    const known = bandLogo(name);
+    let id = known?.slug ?? (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `band-${i + 1}`);
+    while (seen.has(id)) id = `${id}-${i + 1}`;
+    seen.add(id);
+    return {
+      id,
+      name,
+      night: 1,
+      logo: known?.logo ?? `/bands/${id}/logo.png`,
+      logoBg: known?.bg,
+      color: BAND_COLORS[i % BAND_COLORS.length],
+      members: Array.from({ length: MEMBERS }, (_, k) => ({ name: '[MEMBER NAME]', role: '[ROLE]', photo: `/bands/${id}/member-${k + 1}.jpg` })),
+      songs: ['[SONG TITLE 1]', '[SONG TITLE 2]', '[SONG TITLE 3]', '[SONG TITLE 4]'],
+    };
+  });
+}

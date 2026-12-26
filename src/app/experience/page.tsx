@@ -5,7 +5,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Metadata } from 'next';
 import { getContent } from '@/lib/content';
-import { BANDS } from '@/lib/event';
+import { lineupBands, lineupNames } from '@/lib/event';
+import { BRAND } from '@/lib/experience';
 import { Experience } from '@/components/experience/Experience';
 import './experience.css';
 
@@ -18,12 +19,13 @@ export const metadata: Metadata = {
 
 function renderExperience() {
   const content = getContent();
-  // Only images that exist are handed to the page, so missing logos and photos fall back to type without 404s.
-  const paths = BANDS.flatMap((b) => [b.logo, ...b.members.map((m) => m.photo)]);
+  // Only images that exist are handed to the page, so missing logos, photos and brand art fall back without 404s.
+  const bands = lineupBands(lineupNames(content.nights[0]));
+  const paths = [...bands.flatMap((b) => [b.logo, ...b.members.map((m) => m.photo)]), BRAND.sign, BRAND.screen, ...BRAND.logo];
   const available = paths.filter((p) => existsSync(join(process.cwd(), 'public', p)));
   return (
     <main className="xp-main">
-      <Experience venue={content.event.venue} lineup={content.nights[0]?.bands ?? []} available={available} />
+      <Experience venue={content.event.venue} lineup={content.nights[0]?.bands ?? []} bands={bands} available={available} />
     </main>
   );
 }
