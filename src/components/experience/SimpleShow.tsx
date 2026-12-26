@@ -1,0 +1,74 @@
+'use client';
+
+// The simple version of the experience, for reduced motion, devices without WebGL and low-memory phones:
+// the same story as plain cards with Previous / Next, the same song requests and registration. Nothing moves.
+import type { Band } from '@/lib/event';
+import { BANDS } from '@/lib/event';
+import { pad2 } from '@/lib/experience';
+
+export const SIMPLE_STEPS = BANDS.length + 2; // intro, one card per band, ending
+
+function Portrait({ band, photo, available }: { band: Band; photo: string; available: Set<string> }) {
+  if (available.has(photo)) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photo} alt="" loading="lazy" decoding="async" />;
+  }
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <rect width="100" height="100" fill={band.color} opacity="0.35" />
+      <circle cx="50" cy="40" r="17" fill="#141311" />
+      <ellipse cx="50" cy="100" rx="38" ry="30" fill="#141311" />
+    </svg>
+  );
+}
+
+export function SimpleShow({ step, available, reason, onPrev, onNext, ending }: {
+  step: number;
+  available: Set<string>;
+  reason: string;
+  onPrev: () => void;
+  onNext: () => void;
+  ending: React.ReactNode;
+}) {
+  const band = step >= 1 && step <= BANDS.length ? BANDS[step - 1] : null;
+  return (
+    <div className="xp-simple">
+      <p className="xp-simple-why mono">{reason}</p>
+      <div className="xp-simple-stage">
+        {step === 0 && (
+          <div className="xp-glass xp-simple-card">
+            <p className="label">Night 01 · Cholo Bangladesh</p>
+            <h1 className="display xp-simple-title">You&apos;re in the crowd.</h1>
+            <p className="xp-simple-copy">Meet the {BANDS.length} bands one by one, request a song from each, and get your free pass on the way.</p>
+          </div>
+        )}
+        {band && (
+          <div className="xp-glass xp-simple-card" style={{ '--band': band.color } as React.CSSProperties}>
+            <p className="label">Band {pad2(step)} / {pad2(BANDS.length)} · Night {pad2(band.night)}</p>
+            <div className="xp-simple-logo">
+              {available.has(band.logo)
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={band.logo} alt={band.name} loading="lazy" decoding="async" />
+                : <h1 className="display">{band.name}</h1>}
+            </div>
+            <ul className="xp-members" aria-label={`${band.name}: members`}>
+              {band.members.map((m, i) => (
+                <li key={i} className="xp-member">
+                  <Portrait band={band} photo={m.photo} available={available} />
+                  <strong>{m.name}</strong>
+                  <span className="mono">{m.role}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {step === SIMPLE_STEPS - 1 && ending}
+      </div>
+      <div className="xp-simple-nav">
+        <button type="button" className="btn btn-ghost-light" onClick={onPrev} disabled={step === 0}>Previous</button>
+        <span className="mono" aria-hidden="true">{pad2(step + 1)} / {pad2(SIMPLE_STEPS)}</span>
+        <button type="button" className="btn btn-paper" onClick={onNext} disabled={step === SIMPLE_STEPS - 1}>Next</button>
+      </div>
+    </div>
+  );
+}

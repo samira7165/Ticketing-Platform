@@ -4,22 +4,13 @@ import { getContent } from '@/lib/content';
 function renderFooter() {
   const EVENT = getContent().event;
   return (
-    <footer style={{ background: 'var(--ink)', color: 'var(--muted-dark)' }}>
-      {/* The close: the hero's outlined চলো comes back and fills with sun as the page ends */}
-      <div className="outro" data-progress="read">
-        <p className="outro-line">See you at the gate.</p>
-        <div className="outro-word bn" aria-hidden="true">
-          <span className="outro-stroke">চলো</span>
-          <span className="outro-fill">চলো</span>
-        </div>
-      </div>
-      <div className="wrap" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16, padding: '40px 32px', fontSize: 14 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/cholo-bangladesh-480.webp" width={480} height={263} alt="Cholo Bangladesh" style={{ height: 56, width: 'auto' }} />
-          Presented by Grameenphone
+    <footer className="site-footer">
+      <div className="wrap site-footer-inner">
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
+          <span className="logo-gp" aria-hidden="true">GP</span>
+          <span><strong style={{ color: 'var(--paper)', fontWeight: 600 }}>{EVENT.name}</strong> · Presented by Grameenphone</span>
         </span>
-        <span>Terms · Privacy · Help: {EVENT.hotline}</span>
+        <span className="mono" style={{ fontSize: 13 }}>Terms · Privacy · Help: {EVENT.hotline}</span>
       </div>
     </footer>
   );

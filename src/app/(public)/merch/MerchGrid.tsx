@@ -7,11 +7,12 @@ import { localGamePoints } from '@/lib/game';
 
 const KINDS = ['All', 'Wallpaper', 'Sticker pack', 'Ringtone', 'AR frame', 'Badge'] as const;
 
-export function MerchGrid({ items }: { items: MerchItem[] }) {
+/** The merch table. `children` is the page heading (server-rendered), shown beside the player's points. */
+export function MerchGrid({ items, children }: { items: MerchItem[]; children?: React.ReactNode }) {
   const [tab, setTab] = useState<(typeof KINDS)[number]>('All');
   const [hasPass, setHasPass] = useState(false);
   const [claimed, setClaimed] = useState<Record<number, boolean>>({});
-  const [points, setPoints] = useState(0);
+  const [points, setPoints] = useState<number | null>(null);
 
   useEffect(() => {
     try {
@@ -28,64 +29,74 @@ export function MerchGrid({ items }: { items: MerchItem[] }) {
   }
 
   const shown = items.filter((m) => tab === 'All' || m.kind === tab);
+  const pts = points ?? 0;
 
   return (
-    <section className="wrap" style={{ paddingBottom: 96 }}>
-      <div role="tablist" aria-label="Merch type" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 28 }}>
-        {KINDS.map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            style={{ minHeight: 44, padding: '0 18px', borderRadius: 999, border: '2px solid var(--ink)', background: tab === k ? 'var(--ink)' : '#fff', color: tab === k ? 'var(--paper)' : 'var(--ink)', fontWeight: 600, fontSize: 15 }}>
-            {k}
-          </button>
-        ))}
-      </div>
-
-      {!hasPass && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between', background: 'var(--ink)', color: 'var(--paper)', borderRadius: 20, padding: '20px 24px', marginBottom: 24 }}>
-          <span style={{ fontWeight: 600 }}>Register for the concert to unlock the free items.</span>
-          <Link className="btn btn-sun" href="/register">Get your pass</Link>
+    <>
+      <header className="wrap merch-head">
+        <div className="merch-head-copy">{children}</div>
+        <div className="merch-points" aria-live="polite">
+          <span className="label">Your points</span>
+          <span className="display merch-points-n">{points === null ? '—' : pts.toLocaleString('en-US')}</span>
+          <Link className="u-link merch-points-link" href="/game/finish-the-line">Earn more in the game</Link>
         </div>
-      )}
+      </header>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 280px), 1fr))', gap: 20 }}>
-        {shown.map((m, i) => {
-          const got = !!claimed[m.id];
-          const short = m.unlockPoints ? Math.max(m.unlockPoints - points, 0) : 0;
-          const locked = !!m.unlockAtGate || !hasPass || short > 0;
-          return (
-            <article key={m.id} className="card rv" data-progress="view" style={{ '--d': i % 3, overflow: 'hidden', display: 'flex', flexDirection: 'column', borderRadius: 22 } as React.CSSProperties}>
-              <div style={{ height: 220, background: m.swatch, position: 'relative', display: 'flex', alignItems: 'flex-end', padding: 18 }}>
-                <span className={`${m.art.match(/[ঀ-৿]/) ? 'bn' : 'display'} merch-art`} style={{ fontWeight: 800, fontSize: 44, lineHeight: 0.95, color: m.ink }}>{m.art}</span>
-                <span style={{ position: 'absolute', top: 14, left: 14, background: 'var(--paper)', fontSize: 12, fontWeight: 700, padding: '6px 10px', borderRadius: 999 }}>{m.kind}</span>
-              </div>
-              <div style={{ padding: '18px 20px 20px', display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
-                <p style={{ margin: 0, fontWeight: 700, fontSize: 18 }}>{m.title}</p>
-                <p style={{ margin: 0, fontSize: 14, color: 'var(--muted-2)' }}>{m.detail}</p>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: 14, gap: 12 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: m.unlockAtGate || (m.unlockPoints && short > 0) ? '#8A4B00' : got ? '#1F7A45' : 'var(--muted-2)' }}>
-                    {m.unlockAtGate ? 'Unlocks at gate check-in'
-                      : got ? 'Saved to your pass'
-                      : m.unlockPoints ? (
-                        short > 0 ? (
-                          <>Unlocks at {m.unlockPoints} game points{hasPass && <><br /><Link href="/game/finish-the-line" style={{ color: 'inherit' }}>{points > 0 ? `${short} to go. Play` : 'Play the game'}</Link></>}</>
-                        ) : `Unlocked with ${m.unlockPoints} game points`
-                      )
-                      : 'Free for GP pass holders'}
-                  </span>
-                  {got && m.file ? (
-                    <a className="btn" href={m.file} download style={{ minHeight: 44, padding: '0 18px', background: 'var(--ink)', color: 'var(--paper)', fontSize: 14 }}>Download</a>
-                  ) : (
-                    <button className="btn" disabled={locked || got} onClick={() => claim(m.id)}
-                      style={{ minHeight: 44, padding: '0 18px', fontSize: 14, background: locked ? 'var(--sand)' : got ? 'var(--ink)' : 'var(--sun)', color: locked ? '#5A606A' : got ? 'var(--paper)' : 'var(--ink)' }}>
-                      {locked ? 'Locked' : got ? 'Claimed' : 'Claim'}
-                    </button>
-                  )}
+      <section className="wrap merch-body" aria-label="Merch items">
+        <div role="tablist" aria-label="Merch type" className="merch-filters">
+          {KINDS.map((k) => (
+            <button key={k} role="tab" aria-selected={tab === k} className="merch-filter" onClick={() => setTab(k)}>{k}</button>
+          ))}
+        </div>
+
+        {!hasPass && (
+          <div className="merch-nopass">
+            <span>Register for the concert to unlock the free items.</span>
+            <Link className="btn btn-sun" href="/register" data-magnetic>Get your pass</Link>
+          </div>
+        )}
+
+        <div className="merch-grid">
+          {shown.map((m) => {
+            const got = !!claimed[m.id];
+            const short = m.unlockPoints ? Math.max(m.unlockPoints - pts, 0) : 0;
+            const locked = !!m.unlockAtGate || !hasPass || short > 0;
+            const bangla = /[ঀ-৿]/.test(m.art);
+            return (
+              <article key={m.id} className="sleeve">
+                <div className="sleeve-art" style={{ background: m.swatch, color: m.ink }}>
+                  <span className="sleeve-ring" aria-hidden="true" />
+                  <span className="mono sleeve-kind">{m.kind}</span>
+                  <span className={`${bangla ? 'bn' : 'display'} sleeve-word`} aria-hidden="true">{m.art}</span>
                 </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-    </section>
+                <div className="sleeve-info">
+                  <h2 className="sleeve-title">{m.title}</h2>
+                  <p className="sleeve-detail">{m.detail}</p>
+                  <div className="sleeve-foot">
+                    <span className={`mono sleeve-unlock${got ? ' is-got' : ''}`}>
+                      {m.unlockAtGate ? 'Unlocks at gate check-in'
+                        : got ? 'Saved to your pass'
+                        : m.unlockPoints ? (
+                          short > 0 ? (
+                            <>Unlocks at {m.unlockPoints} game points{hasPass && <><br /><Link href="/game/finish-the-line" className="u-link">{pts > 0 ? `${short} to go. Play` : 'Play the game'}</Link></>}</>
+                          ) : `Unlocked with ${m.unlockPoints} game points`
+                        )
+                        : 'Free for GP pass holders'}
+                    </span>
+                    {got && m.file ? (
+                      <a className="btn btn-paper sleeve-btn" href={m.file} download>Download</a>
+                    ) : (
+                      <button className={`btn sleeve-btn ${locked ? 'is-locked' : got ? 'btn-paper' : 'btn-sun'}`} disabled={locked || got} onClick={() => claim(m.id)}>
+                        {locked ? 'Locked' : got ? 'Claimed' : 'Claim'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    </>
   );
 }

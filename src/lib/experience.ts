@@ -1,0 +1,85 @@
+// Immersive mode (/experience): every number worth tuning, and how the scroll story is laid out.
+// No three.js here, so the page shell can import it without loading the 3D bundle.
+import { BANDS } from './event';
+
+export const XP = {
+  // Walk: screens of scrolling from the arrival in the crowd to the first band on the LED wall.
+  walkScreens: 2,
+  // How quickly the camera catches up with the scroll (higher = snappier, lower = floatier walk).
+  follow: 2.6,
+  // Head bob while walking: height in metres, and metres per step.
+  bob: { height: 0.045, stride: 1.4 },
+  // Cursor look-around in the scroll story (degrees), and how fast the head follows the cursor.
+  look: { yaw: 25, pitch: 10, ease: 3 },
+  // Free look ("Look around 360°"): degrees per dragged pixel, and the orbit's limits.
+  orbit: { speed: 0.3, minRadius: 26, maxRadius: 48, minY: 2.8, maxY: 18 },
+  // Scene sizes. Phones and small screens get the smaller numbers.
+  // crowd: silhouettes in the mid crowd. phones: twinkling phone lights over the far crowd (no bodies there).
+  crowd: { desktop: 500, mobile: 340 },
+  beams: { desktop: 16, mobile: 12 },
+  beamDimOnScreen: 0.7, // beam brightness while a band is on the LED wall (1 = no change)
+  phones: { desktop: 220, mobile: 140 },
+  // Crowd look. foreground: big blurred people just ahead of you (5–8). farFade: metres over which mid-crowd
+  // bodies dissolve into the haze (beyond it only phone lights remain). rim: strength of the stage-light outline.
+  // sway: body sway in metres; wave: how far raised hands wave, in metres.
+  silhouettes: { foreground: 7, farFade: [30, 40], rim: 1.25, sway: 0.035, wave: 0.2 },
+  confetti: { desktop: 520, mobile: 260 },
+  fixtures: 16,
+  // Highest device pixel ratio the canvas renders at.
+  dpr: { desktop: 1.5, mobile: 1 },
+  // Field of view: landscape screens, and portrait phones (wider, so the stage still fits).
+  fov: { landscape: 50, portrait: 70 },
+  // Haze (fog density) and the LED glow (Bloom).
+  fog: 0.0125,
+  bloom: { intensity: 0.85, radius: 0.5, threshold: 0.7 },
+  // LED wall brightness (above 1 glows through Bloom; too high and text blurs).
+  screenGlow: 0.92,
+  vignette: { offset: 1.05, darkness: 1.1 },
+  // Beam colours before the first band (the photo's mix: white, blue, pink, amber). Each band's own colour is in
+  // BANDS (lib/event.ts) and tints the beams, haze and crowd rim light while that band is on the screen.
+  arrivalColors: ['#FFFFFF', '#19AAF8', '#FF3D8B', '#FFB020'],
+  // The LED wall's glitch transition between bands, in seconds.
+  glitch: 0.45,
+} as const;
+
+// ── The story ──
+// One screen of scroll per step: arrival, the walk, then two steps per band (logo, then members), then the ending.
+export type Step =
+  | { kind: 'arrival'; index: number }
+  | { kind: 'walk'; index: number }
+  | { kind: 'logo' | 'members'; index: number; band: number }
+  | { kind: 'ending'; index: number };
+
+export const STEPS: Step[] = [
+  { kind: 'arrival', index: 0 },
+  ...Array.from({ length: XP.walkScreens - 1 }, (_, i) => ({ kind: 'walk' as const, index: i + 1 })),
+  ...BANDS.flatMap((_, band) => [
+    { kind: 'logo' as const, band },
+    { kind: 'members' as const, band },
+  ]).map((s, i) => ({ ...s, index: XP.walkScreens + i })),
+  { kind: 'ending', index: XP.walkScreens + BANDS.length * 2 },
+];
+
+export const FIRST_BAND_STEP = XP.walkScreens;
+export const ENDING_STEP = STEPS.length - 1;
+
+/** How far along the camera path (0–1) a scroll position (in steps, fractional) puts you. The walk covers most of
+ *  the way; the band steps creep closer; the ending reaches the front barrier. */
+export function pathAt(step: number) {
+  const keys: [number, number][] = [[0, 0], [FIRST_BAND_STEP, 0.78], [ENDING_STEP - 1, 0.93], [ENDING_STEP, 1]];
+  if (step <= 0) return 0;
+  for (let i = 1; i < keys.length; i++) {
+    const [s1, u1] = keys[i];
+    const [s0, u0] = keys[i - 1];
+    if (step <= s1) return u0 + ((step - s0) / (s1 - s0)) * (u1 - u0);
+  }
+  return 1;
+}
+
+export const pad2 = (n: number) => String(n).padStart(2, '0');
+
+// The visitor's last choice between the normal site and the experience. Remembered, never used to redirect.
+export const MODE_KEY = 'gpc-mode';
+export function rememberMode(mode: 'normal' | 'immersive') {
+  try { localStorage.setItem(MODE_KEY, mode); } catch {}
+}

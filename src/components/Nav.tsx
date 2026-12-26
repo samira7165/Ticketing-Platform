@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { rememberMode } from '@/lib/experience';
 
 export function Nav() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -41,8 +42,8 @@ export function Nav() {
         }}
       >
         <Link href="/" className="logo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="logo-mark" src="/brand/cholo-bangladesh-480.webp" width={480} height={263} alt="Cholo Bangladesh" />
+          <span className="logo-gp" aria-hidden="true">GP</span>
+          <span className="logo-name">Cholo Bangladesh</span>
         </Link>
         <button
           ref={toggleRef}
@@ -57,7 +58,7 @@ export function Nav() {
         </button>
         <div className="nav-links" id="main-nav-links">
           <Link className="link" href="/#lineup">Line-up</Link>
-          <Link className="link" href="/#days">Registration</Link>
+          <Link className="link" href="/#doors">Doors</Link>
           <Link className="link" href="/merch" aria-current={here('/merch')}>Merch</Link>
           <Link className="link" href="/lyrics" aria-current={here('/lyrics')}>Lyrics</Link>
           <Link className="link" href="/game" aria-current={here('/game')}>Game</Link>
@@ -66,8 +67,9 @@ export function Nav() {
           <Link className="link" href="/moments" aria-current={here('/moments')}>Moments</Link>
           <Link className="link" href="/contest" aria-current={here('/contest')}>Contest</Link>
           <Link className="link" href="/requests" aria-current={here('/requests')}>Request a song</Link>
+          <Link className="link" href="/experience" onClick={() => rememberMode('immersive')}>Immersive</Link>
         </div>
-        <Link className="btn btn-sun nav-cta" href="/register">Get your pass</Link>
+        <Link className="btn btn-sun nav-cta" href="/register" data-magnetic>Get your pass</Link>
       </nav>
       <span className="nav-progress" aria-hidden="true" />
     </header>

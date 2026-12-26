@@ -7,3 +7,6 @@ out
 next-env.d.ts
 # content saved from /admin (see src/lib/content.ts)
 /data/
+
+# Playwright output from scripts/screenshots.mjs
+/.screenshots/

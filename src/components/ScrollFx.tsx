@@ -19,7 +19,7 @@
 //   [data-marquee]          track speed follows scroll velocity and flips with scroll direction.
 //   [data-tilt]             leans toward the pointer (fine pointers only).
 //   [data-spot]             writes --mx / --my for a light that follows the pointer.
-// The document gets --scroll (0→1 page progress). Reduced motion: reveals only, no movement.
+// The nav's progress line gets --scroll (0→1 page progress). Reduced motion: reveals only, no movement.
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
@@ -106,6 +106,8 @@ export function ScrollFx() {
     let dir = 1;
     let raf = 0;
     let lastT = performance.now();
+    let lastScroll = '';
+    const navLine = document.querySelector<HTMLElement>('.nav-progress');
     const narrow = matchMedia('(max-width: 899px)');
     let tucked = false;
     let tuckTravel = 0;
@@ -132,8 +134,11 @@ export function ScrollFx() {
         if (want !== tucked) { tucked = want; root.classList.toggle('nav-tuck', tucked); }
       } else if (tucked) { tucked = false; root.classList.remove('nav-tuck'); }
 
+      // Page progress for the nav line. Written only when it changes, and on the line itself: a custom
+      // property on <html> would restyle the whole document every frame.
       const max = root.scrollHeight - vh();
-      root.style.setProperty('--scroll', max > 0 ? (y / max).toFixed(4) : '0');
+      const sc = max > 0 ? (y / max).toFixed(3) : '0';
+      if (sc !== lastScroll) { lastScroll = sc; navLine?.style.setProperty('--scroll', sc); }
 
       if (progressDirty) {
         progressDirty = false;

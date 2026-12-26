@@ -1,0 +1,157 @@
+'use client';
+
+// The 3D concert. Loaded with next/dynamic (ssr: false) by Experience.tsx, so none of three.js is in any other
+// page's bundle. Reads the shared `xp` state every frame; never re-renders on scroll.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { ENDING_STEP, pathAt, XP } from '@/lib/experience';
+import { xp } from './state';
+import { Venue } from './scene/Venue';
+import { Crowd } from './scene/Crowd';
+import { Lights } from './scene/Lights';
+import { Confetti } from './scene/Confetti';
+import { Effects } from './scene/Effects';
+import { damp, isMobileView, ORBIT_TARGET, STAGE, walkCurve } from './scene/layout';
+
+/** How far along the walk the camera may go and still fit the whole LED wall across the screen (narrow portrait
+ *  screens stop further back). The ending still walks all the way to the barrier. */
+const fitCache = { key: '', value: 1 };
+function fitLimit(vfov: number, aspect: number) {
+  const key = `${vfov}:${aspect.toFixed(3)}`;
+  if (fitCache.key === key) return fitCache.value;
+  fitCache.key = key;
+  fitCache.value = computeFit(vfov, aspect);
+  return fitCache.value;
+}
+function computeFit(vfov: number, aspect: number) {
+  const halfWidth = STAGE.screen.w / 2 + 1;
+  const distance = halfWidth / (Math.tan((vfov * DEG) / 2) * aspect);
+  const z = STAGE.screen.z + distance;
+  const p = new THREE.Vector3();
+  for (let i = 0; i <= 200; i++) {
+    walkCurve.getPointAt(i / 200, p);
+    if (p.z < z) return Math.max(0, (i - 1) / 200);
+  }
+  return 1;
+}
+
+const FOG = new THREE.Color('#06050a');
+const DEG = Math.PI / 180;
+
+/** Moves the camera: along the walk (scroll), with head bob and cursor look; or orbiting the stage (free look). */
+function CameraRig() {
+  const { camera, size } = useThree();
+  const cam = camera as THREE.PerspectiveCamera;
+  const s = useMemo(() => ({
+    u: 0, walk: 0, yaw: 0, pitch: 0,
+    look: new THREE.Vector3(0, 4.6, -40),
+    want: new THREE.Vector3(), wantLook: new THREE.Vector3(), p: new THREE.Vector3(),
+    orbit: null as null | { r: number; az: number; el: number },
+  }), []);
+  const length = useMemo(() => walkCurve.getLength(), []);
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const portrait = size.height > size.width;
+    const fov = portrait ? XP.fov.portrait : XP.fov.landscape;
+    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+
+    // Along the walk: the camera eases towards the scroll position; the bob follows the distance walked.
+    const before = s.u;
+    const cap = fitLimit(fov, size.width / size.height);
+    const last = ENDING_STEP - 1;
+    const goal = xp.stepF <= last
+      ? Math.min(pathAt(xp.stepF), cap)
+      : THREE.MathUtils.lerp(Math.min(pathAt(last), cap), 1, xp.stepF - last);
+    s.u = damp(s.u, goal, XP.follow, dt);
+    const speed = (Math.abs(s.u - before) * length) / Math.max(dt, 1e-3);
+    s.walk = damp(s.walk, Math.min(speed / 1.4, 1), 5, dt);
+    walkCurve.getPointAt(THREE.MathUtils.clamp(s.u, 0, 1), s.p);
+    const bob = Math.sin(((s.u * length) / XP.bob.stride) * Math.PI) * XP.bob.height * s.walk;
+    // Portrait: a touch higher and looking up a little, so the crowd sits lower in the frame.
+    s.want.set(s.p.x, s.p.y + bob + (portrait ? 0.12 : 0), s.p.z);
+    s.wantLook.set(0, THREE.MathUtils.lerp(4.3, 6.9, s.u) + (portrait ? 1.3 : 0), -40);
+
+    if (xp.orbiting) {
+      if (!s.orbit) {
+        // Start the orbit from wherever the camera is, pushed out to a safe distance from the stage.
+        const d = cam.position.clone().sub(ORBIT_TARGET);
+        const r = THREE.MathUtils.clamp(d.length(), XP.orbit.minRadius, XP.orbit.maxRadius);
+        s.orbit = { r, az: Math.atan2(d.x, d.z), el: Math.asin(THREE.MathUtils.clamp(d.y / d.length(), -1, 1)) };
+        xp.drag.az = 0;
+        xp.drag.el = 0;
+      }
+      const o = s.orbit;
+      const elMin = Math.asin(THREE.MathUtils.clamp((XP.orbit.minY - ORBIT_TARGET.y) / o.r, -1, 1));
+      const elMax = Math.asin(THREE.MathUtils.clamp((XP.orbit.maxY - ORBIT_TARGET.y) / o.r, -1, 1));
+      const az = o.az - xp.drag.az * DEG;
+      const el = THREE.MathUtils.clamp(o.el + xp.drag.el * DEG, elMin, elMax);
+      // Keep the drag inside the limits, so dragging back responds at once.
+      xp.drag.el = (el - o.el) / DEG;
+      s.want.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(o.r).add(ORBIT_TARGET);
+      s.wantLook.copy(ORBIT_TARGET);
+    } else {
+      s.orbit = null;
+    }
+
+    const follow = 1 - Math.exp(-(xp.orbiting ? 6 : 7) * dt);
+    cam.position.lerp(s.want, follow);
+    s.look.lerp(s.wantLook, follow);
+    cam.lookAt(s.look);
+
+    // Turning the head with the cursor (scroll story only, devices with a mouse).
+    const yaw = xp.orbiting ? 0 : -xp.pointer.x * XP.look.yaw * DEG;
+    const pitch = xp.orbiting ? 0 : -xp.pointer.y * XP.look.pitch * DEG;
+    s.yaw = damp(s.yaw, yaw, XP.look.ease, dt);
+    s.pitch = damp(s.pitch, pitch, XP.look.ease, dt);
+    cam.rotateY(s.yaw);
+    cam.rotateX(s.pitch);
+  });
+  return null;
+}
+
+function Ready({ onReady }: { onReady: () => void }) {
+  const done = useRef(false);
+  useFrame(() => {
+    if (done.current) return;
+    done.current = true;
+    xp.ready = true;
+    requestAnimationFrame(onReady);
+  });
+  return null;
+}
+
+export default function StageScene({ available, onReady }: { available: string[]; onReady: () => void }) {
+  const [visible, setVisible] = useState(true);
+  const mobile = useMemo(() => isMobileView(), []);
+  const images = useMemo(() => new Set(available), [available]);
+
+  // Stop rendering while the tab is hidden.
+  useEffect(() => {
+    const onVis = () => setVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  return (
+    <Canvas
+      className="xp-canvas-el"
+      frameloop={visible ? 'always' : 'never'}
+      dpr={[1, mobile ? XP.dpr.mobile : XP.dpr.desktop]}
+      gl={{ antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }}
+      camera={{ fov: XP.fov.landscape, near: 0.1, far: 170, position: [0, 1.68, 10] }}
+      aria-hidden="true"
+    >
+      <color attach="background" args={['#040307']} />
+      <fogExp2 attach="fog" args={[FOG, XP.fog]} />
+      <CameraRig />
+      <Venue available={images} />
+      <Crowd fogColor={FOG} />
+      <Lights />
+      <Confetti />
+      <Effects />
+      <Ready onReady={onReady} />
+    </Canvas>
+  );
+}

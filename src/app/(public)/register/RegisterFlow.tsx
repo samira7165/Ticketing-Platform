@@ -9,11 +9,23 @@ import type { DayWithStatus, Pass } from '@/lib/store';
 import { BandRow } from '@/components/BandLogos';
 import { QrBlock } from '@/components/QrBlock';
 import { PassArt } from '@/components/PassArt';
+import { TicketConfetti } from '@/components/motion/TicketConfetti';
+import { gsap, MOTION, prefersReducedMotion, useGSAP } from '@/lib/motion';
 
 type Step = 'form' | 'otp' | 'done';
 type SendRes = { ok: true; expiresInSec: number; resendInSec: number; devCode?: string };
 
-export function RegisterFlow({ venue, bands = [] }: { venue: string; bands?: string[] }) {
+const TITLES: Record<Step, string> = { form: 'Get your pass.', otp: 'Check your phone.', done: "You're in." };
+const STATUS_LABEL = { open: 'Open', upcoming: 'Upcoming', closed: 'Closed' } as const;
+
+// Used on /register, and inside the immersive mode's overlay (/experience). There, onPass hears about the new pass
+// (to send the song request that was waiting for it) and onClose replaces the links back to the home page.
+export function RegisterFlow({ venue, bands = [], onPass, onClose }: {
+  venue: string;
+  bands?: string[];
+  onPass?: (pass: Pass) => void;
+  onClose?: () => void;
+}) {
   const params = useSearchParams();
   const [days, setDays] = useState<DayWithStatus[] | null>(null);
   const [day, setDay] = useState<number | null>(Number(params.get('day')) || null);
@@ -31,6 +43,8 @@ export function RegisterFlow({ venue, bands = [] }: { venue: string; bands?: str
   const [now, setNow] = useState(Date.now());
   const [pass, setPass] = useState<Pass | null>(null);
   const otpRef = useRef<HTMLInputElement>(null);
+  const passRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     api<{ days: DayWithStatus[] }>('/days').then((r) => {
@@ -48,6 +62,15 @@ export function RegisterFlow({ venue, bands = [] }: { venue: string; bands?: str
     otpRef.current?.focus();
     return () => clearInterval(t);
   }, [step]);
+
+  // The pass drops in on success.
+  useGSAP(() => {
+    if (step !== 'done' || !passRef.current) return;
+    headRef.current?.focus();
+    if (prefersReducedMotion()) return;
+    gsap.from(passRef.current, { y: -140, rotation: -5, opacity: 0, duration: 0.75, ease: 'back.out(1.5)' });
+    gsap.from(passRef.current.querySelector('.stamp'), { scale: 1.9, opacity: 0, duration: 0.5, delay: 0.55, ease: MOTION.stampEase });
+  }, { dependencies: [step] });
 
   const gpValue = sameAsPhone ? phone : gp;
   const gpNorm = normaliseBdNumber(gpValue);
@@ -87,6 +110,7 @@ export function RegisterFlow({ venue, bands = [] }: { venue: string; bands?: str
         const saved = JSON.parse(localStorage.getItem('gpc-passes') || '[]');
         localStorage.setItem('gpc-passes', JSON.stringify([...saved.filter((p: Pass) => p.id !== r.pass.id), r.pass]));
       } catch {}
+      onPass?.(r.pass);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -100,27 +124,42 @@ export function RegisterFlow({ venue, bands = [] }: { venue: string; bands?: str
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   return (
-    <div style={{ width: '100%', maxWidth: 460, background: 'var(--paper)', border: '2px solid var(--ink)', borderRadius: 28, overflow: 'hidden' }}>
-      <div style={{ background: 'var(--ink)', color: 'var(--paper)', padding: '22px 24px 24px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Link href="/" style={{ textDecoration: 'none', fontWeight: 600, fontSize: 15, padding: '10px 0' }}>← Back</Link>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--muted-dark)' }}>Step {stepNum} of 3</span>
+    <div className="reg-card">
+      {step === 'done' && <TicketConfetti />}
+      <div className="reg-head">
+        <div className="reg-head-row">
+          {onClose
+            ? <button type="button" className="u-link reg-back" onClick={onClose}>← Back to the show</button>
+            : <Link href="/" className="u-link reg-back">← Back</Link>}
+          <span className="label">Step {String(stepNum).padStart(2, '0')} / 03</span>
         </div>
-        <h1 className="display" style={{ marginTop: 10, fontSize: 34 }}>
-          {step === 'form' ? 'Get your pass' : step === 'otp' ? 'Check your phone' : "You're in!"}
-        </h1>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginTop: 16 }} aria-hidden="true">
-          {[1, 2, 3].map((i) => <span key={i} style={{ height: 6, borderRadius: 999, background: i <= stepNum ? 'var(--gp)' : '#3A404A' }} />)}
+        <h1 ref={headRef} tabIndex={-1} className="display reg-title" aria-live="polite">{TITLES[step]}</h1>
+        <div className="reg-progress" aria-hidden="true">
+          {[1, 2, 3].map((i) => <span key={i} className={i <= stepNum ? 'is-on' : undefined} />)}
         </div>
       </div>
 
       {step === 'form' && (
-        <form onSubmit={(e) => { e.preventDefault(); sendOtp(); }} style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }} noValidate>
-          {/* One concert day: no picker, just where registration stands */}
-          <p className="reg-status" data-status={selectedDay?.status ?? 'loading'}>
-            <strong>{selectedDay?.concertDate && selectedDay.concertDate !== '[DATE]' ? `Concert · ${selectedDay.concertDate}` : 'Concert day'}</strong>
-            <span>{!days ? 'Checking…' : selectedDay?.status === 'open' ? `Registration open · ${selectedDay.left.toLocaleString()} passes left` : days[0]?.status === 'closed' ? 'Registration closed' : 'Registration opens soon'}</span>
-          </p>
+        <form onSubmit={(e) => { e.preventDefault(); sendOtp(); }} className="reg-body" noValidate>
+          <fieldset className="reg-nights">
+            <legend className="label">Pick your night</legend>
+            {!days ? (
+              <p className="reg-night is-loading" aria-live="polite">Checking registration…</p>
+            ) : days.map((d, i) => {
+              const on = d.id === day;
+              return (
+                <button key={d.id} type="button" className={`reg-night${on ? ' is-on' : ''}${d.status !== 'open' ? ' is-off' : ''}`}
+                  aria-pressed={on} disabled={d.status !== 'open'} onClick={() => setDay(d.id)}>
+                  <span className="display reg-night-n">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="reg-night-t">
+                    <strong>{d.concertDate && d.concertDate !== '[DATE]' ? `Concert · ${d.concertDate}` : d.label}</strong>
+                    <span className="mono">{d.status === 'open' ? `${d.left.toLocaleString('en-US')} passes left` : d.status === 'closed' ? 'Registration closed' : 'Registration opens soon'}</span>
+                  </span>
+                  <span className={`pill pill-${d.status}`}>{STATUS_LABEL[d.status]}</span>
+                </button>
+              );
+            })}
+          </fieldset>
           <BandRow bands={bands} />
 
           <label className="field">Full name
@@ -132,68 +171,73 @@ export function RegisterFlow({ venue, bands = [] }: { venue: string; bands?: str
           <div className="field">
             <label htmlFor="gp">Grameenphone number</label>
             <div className="input-gp">
-              <span>GP</span>
+              <span aria-hidden="true">GP</span>
               <input id="gp" type="tel" inputMode="numeric" value={gpValue} disabled={sameAsPhone} onChange={(e) => setGp(e.target.value)} placeholder="017XXXXXXXX or 013XXXXXXXX" />
             </div>
-            <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 500, fontSize: 14, marginTop: 4, minHeight: 32 }}>
-              <input type="checkbox" checked={sameAsPhone} onChange={(e) => setSameAsPhone(e.target.checked)} style={{ width: 18, height: 18 }} />
+            <label className="reg-check">
+              <input type="checkbox" checked={sameAsPhone} onChange={(e) => setSameAsPhone(e.target.checked)} />
               Same as my contact number
             </label>
-            <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--muted-2)' }}>The OTP will be sent to this number.</span>
+            <span className="reg-hint">The OTP will be sent to this number.</span>
           </div>
 
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn btn-sun" type="submit" disabled={busy} style={{ minHeight: 56, fontSize: 17 }}>
+          <button className="btn btn-sun reg-submit" type="submit" disabled={busy} data-magnetic>
             {busy ? 'Sending…' : 'Send OTP to my GP number'}
           </button>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--muted-2)', textAlign: 'center' }}>One pass per GP number.</p>
+          <p className="reg-hint" style={{ textAlign: 'center' }}>One pass per GP number.</p>
         </form>
       )}
 
       {step === 'otp' && (
-        <form onSubmit={(e) => { e.preventDefault(); verify(); }} style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5, color: 'var(--muted)' }}>
-            We sent a 6-digit code to <strong style={{ color: 'var(--ink)' }}>{maskNumber(gpNorm)}</strong>.{' '}
-            {secsLeft > 0 ? <>It expires in {mmss(secsLeft)}.</> : <>The code has expired.</>}
+        <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="reg-body">
+          <p className="reg-lead">
+            We sent a 6-digit code to <strong>{maskNumber(gpNorm)}</strong>.{' '}
+            <span aria-live="polite">{secsLeft > 0 ? <>It expires in {mmss(secsLeft)}.</> : <>The code has expired.</>}</span>
           </p>
           <label className="field">Enter code
-            <input ref={otpRef} className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••"
-              style={{ height: 72, textAlign: 'center', fontFamily: 'var(--display)', fontWeight: 800, fontSize: 34, letterSpacing: '0.4em', borderRadius: 16 }} />
+            <input ref={otpRef} className="input reg-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" />
           </label>
-          {devCode && <p style={{ margin: 0, fontSize: 13, color: '#8A4B00', background: '#FFF4CC', padding: '8px 12px', borderRadius: 10 }}>Dev mode: your code is <strong>{devCode}</strong></p>}
+          {devCode && <p className="reg-dev">Dev mode: your code is <strong className="mono">{devCode}</strong></p>}
           {error && <p className="error" role="alert">{error}</p>}
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <button type="button" onClick={() => { setStep('form'); setError(''); }} style={{ background: 'none', border: 0, padding: '12px 0', fontWeight: 600, fontSize: 14, textDecoration: 'underline' }}>Change number</button>
-            <button type="button" disabled={resendLeft > 0 || busy} onClick={sendOtp} style={{ background: 'none', border: 0, padding: '12px 0', fontWeight: 600, fontSize: 14, color: resendLeft > 0 ? '#5A606A' : 'var(--ink)', textDecoration: resendLeft > 0 ? 'none' : 'underline' }}>
+          <div className="reg-links">
+            <button type="button" className="reg-link" onClick={() => { setStep('form'); setError(''); }}>Change number</button>
+            <button type="button" className="reg-link" disabled={resendLeft > 0 || busy} onClick={sendOtp}>
               {resendLeft > 0 ? `Resend in ${mmss(resendLeft)}` : 'Resend code'}
             </button>
           </div>
-          <button className="btn btn-sun" type="submit" disabled={busy || secsLeft === 0} style={{ minHeight: 56, fontSize: 17 }}>
+          <button className="btn btn-sun reg-submit" type="submit" disabled={busy || secsLeft === 0} data-magnetic>
             {busy ? 'Checking…' : 'Verify and get my pass'}
           </button>
         </form>
       )}
 
       {step === 'done' && pass && (
-        <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ background: 'var(--ink)', color: 'var(--paper)', borderRadius: 22, overflow: 'hidden' }}>
-            <PassArt id={pass.id} night={pass.day} height={104} />
-            <div style={{ padding: 22 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Admit one</span>
-                <span style={{ background: 'var(--go)', color: 'var(--ink)', fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 999 }}>Verified</span>
+        <div className="reg-body">
+          <div ref={passRef} className="reg-pass on-paper">
+            <PassArt id={pass.id} night={pass.day} height={92} radius="22px 22px 0 0" />
+            <div className="reg-pass-main">
+              <div className="reg-pass-top">
+                <span className="label">Admit one</span>
+                <span className="label">Night {String(pass.day).padStart(2, '0')}</span>
               </div>
-              <p className="display" style={{ marginTop: 14, fontSize: 30 }}>{pass.name}</p>
-              <p style={{ margin: '6px 0 0', fontSize: 14, color: 'var(--muted-dark)' }}>{maskNumber(pass.gp)} · {venue}</p>
+              <p className="display reg-pass-name">{pass.name}</p>
+              <p className="mono reg-pass-meta">{maskNumber(pass.gp)} · {venue}</p>
             </div>
-            <div style={{ borderTop: '2px dashed #3A404A', margin: '0 16px' }} />
-            <div style={{ padding: 20, display: 'flex', justifyContent: 'center' }}><QrBlock seed={pass.id} /></div>
-            <p className="display" style={{ margin: '0 0 18px', textAlign: 'center', fontSize: 15, fontWeight: 700 }}>#{pass.id}</p>
+            <div className="reg-pass-tear" />
+            <div className="reg-pass-qr"><QrBlock seed={pass.id} /><span className="stamp">Verified</span></div>
+            <p className="mono reg-pass-id">#{pass.id}</p>
           </div>
-          <p style={{ margin: 0, fontSize: 14, color: 'var(--muted)', lineHeight: 1.5, textAlign: 'center' }}>A copy is on its way by SMS. Show this QR at the gate.</p>
-          <Link className="btn btn-gp" href="/merch" style={{ minHeight: 54 }}>Grab free digital merch</Link>
-          <Link className="btn btn-ghost" href="/" style={{ minHeight: 50, fontWeight: 600 }}>Back to home</Link>
+          <p className="reg-lead" style={{ textAlign: 'center' }}>A copy is on its way by SMS. Show this QR at the gate.</p>
+          {onClose ? (
+            <button type="button" className="btn btn-sun" onClick={onClose}>Back to the show</button>
+          ) : (
+            <>
+              <Link className="btn btn-sun" href="/merch" data-magnetic>Grab free digital merch</Link>
+              <Link className="btn btn-ghost" href="/">Back to home</Link>
+            </>
+          )}
         </div>
       )}
     </div>

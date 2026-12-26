@@ -1,0 +1,129 @@
+/* Immersive mode (/experience). Uses the site tokens from globals.css; dark glass panels, pill buttons, mono labels. */
+
+html.xp-snap { scroll-snap-type: y proximity; }
+.xp-main { background: #040307; color: var(--paper); --muted: #A9A293; min-height: 100vh; }
+.xp { position: relative; }
+
+/* ── top bar ── */
+.xp-bar { position: fixed; inset: 0 0 auto 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px clamp(16px, 3vw, 32px); pointer-events: none; }
+.xp-bar > * { pointer-events: auto; }
+.xp-switch { min-height: 44px; padding: 0 18px; font-size: 14px; background: rgba(20, 19, 17, .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+/* ── canvas and scroll story ── */
+.xp-canvas { position: fixed; inset: 0; z-index: 0; }
+.xp-canvas-el { width: 100% !important; height: 100% !important; display: block; }
+.xp-steps { position: relative; z-index: 1; pointer-events: none; }
+.xp-step { height: 100vh; scroll-snap-align: start; }
+.xp-drag { position: fixed; inset: 0; z-index: 5; cursor: grab; touch-action: none; }
+.xp-drag:active { cursor: grabbing; }
+
+/* ── glass ── */
+.xp-glass { background: rgba(20, 19, 17, .82); border: 1px solid rgba(243, 238, 228, .14); border-radius: 28px; color: var(--paper);
+  backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); }
+
+/* ── HUD ── */
+.xp-hud { position: fixed; inset: auto 0 0 0; z-index: 10; pointer-events: none; padding: 0 clamp(16px, 3vw, 32px) clamp(16px, 3vw, 28px);
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; min-height: 120px; }
+.xp-hud > * { pointer-events: auto; }
+.xp-hint { position: absolute; left: 50%; bottom: clamp(20px, 3.4vw, 34px); translate: -50% 0; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--paper); text-shadow: 0 1px 8px #000; white-space: nowrap; pointer-events: none; }
+.xp-hint-line { width: 2px; height: 34px; border-radius: 2px; background: var(--paper); transform-origin: 50% 0; animation: xp-hint 1.8s var(--ease-out) infinite; }
+@keyframes xp-hint { 0% { transform: scaleY(0); opacity: 1; } 70% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+.xp-progress { display: grid; gap: 4px; padding: 14px 18px; border-radius: 20px; background: rgba(20, 19, 17, .62); border: 1px solid rgba(243, 238, 228, .12);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); max-width: min(420px, 60vw); }
+.xp-progress-n { font-size: 13px; letter-spacing: .1em; color: var(--band, var(--gp)); }
+.xp-progress-name { font-size: clamp(22px, 2.6vw, 30px); line-height: 1; overflow-wrap: anywhere; }
+.xp-look { margin-left: auto; min-height: 48px; background: rgba(20, 19, 17, .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.xp-look.btn-sun { background: var(--sun); }
+.xp-look-hint { position: absolute; left: 50%; bottom: clamp(26px, 3.6vw, 40px); translate: -50% 0; margin: 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 1px 8px #000; pointer-events: none; }
+
+/* Member names as HTML on phones, where the LED wall is too small to read them. Hidden on larger screens. */
+.xp-members-strip { display: none; }
+
+/* ── request ── */
+.xp-request-btn { position: fixed; right: clamp(16px, 3vw, 32px); top: 50%; translate: 0 -50%; z-index: 12; min-height: 52px; padding: 0 24px; }
+.xp-request-panel { background: rgba(20, 19, 17, .94); position: fixed; z-index: 20; right: clamp(16px, 3vw, 32px); top: 50%; translate: 0 -50%; width: min(400px, calc(100vw - 32px));
+  max-height: calc(100vh - 120px); overflow: auto; padding: 22px 22px 18px; }
+.xp-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.xp-close { display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -8px -8px 0; border-radius: 50%; border: 1px solid rgba(243, 238, 228, .2); background: transparent; color: var(--paper); font-size: 16px; cursor: pointer; }
+.xp-close:hover { background: rgba(243, 238, 228, .08); }
+.xp-panel-title { margin: 10px 0 16px; font-size: clamp(26px, 3vw, 34px); line-height: 1; overflow-wrap: anywhere; }
+.xp-songs { margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
+.xp-song { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(243, 238, 228, .18); cursor: pointer; font-weight: 600; }
+.xp-song input { position: absolute; opacity: 0; pointer-events: none; }
+.xp-song::before { content: ''; flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; }
+.xp-song.is-on { background: var(--paper); color: var(--stage); border-color: var(--paper); }
+.xp-song.is-on::before { background: var(--stage); box-shadow: inset 0 0 0 3px var(--paper); }
+.xp-song:has(input:focus-visible) { outline: 3px solid var(--gp); outline-offset: 3px; }
+.xp-songs:disabled .xp-song { cursor: default; opacity: .6; }
+.xp-songs:disabled .xp-song.is-on { opacity: 1; }
+.xp-req-status p { margin: 14px 0 0; font-weight: 600; }
+.xp-ok { color: var(--go); }
+.xp-err { color: #ff8a70; }
+.xp-send { width: 100%; margin-top: 16px; }
+.xp-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+
+/* ── register overlay (the site's RegisterFlow) ── */
+.xp-register { position: fixed; inset: 0; z-index: 40; overflow: auto; background: rgba(8, 7, 9, .96); min-height: 0; padding: 72px 16px 48px; align-items: flex-start; }
+.xp-register .reg-back { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+
+/* ── ending ── */
+.xp-ending-wrap { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; padding: 88px 16px 120px; pointer-events: none; }
+.xp-ending { pointer-events: auto; width: min(560px, 100%); padding: clamp(24px, 4vw, 40px); text-align: center; }
+.xp-ending-title { margin: 12px 0 0; font-size: clamp(40px, 6vw, 68px); }
+.xp-ending-copy { margin: 14px auto 0; max-width: 40ch; color: var(--muted); line-height: 1.55; }
+.xp-ending-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }
+
+/* ── loading ── */
+.xp-loading { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; background: #040307; color: var(--paper); }
+.xp-loading p { margin: 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+
+/* ── simple version ── (the page scrolls normally here, so the top bar scrolls away with it) */
+.xp--simple .xp-bar { position: absolute; }
+.xp-simple { min-height: 100vh; padding: 88px clamp(16px, 4vw, 40px) 40px; display: grid; grid-template-rows: auto 1fr auto; gap: 20px; max-width: 1040px; margin: 0 auto; }
+.xp-simple-why { margin: 0; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.xp-simple-stage { display: grid; align-content: center; }
+.xp-simple-card { padding: clamp(22px, 4vw, 40px); }
+.xp-simple-title { margin: 12px 0 0; font-size: clamp(40px, 7vw, 76px); }
+.xp-simple-copy { margin: 16px 0 0; max-width: 46ch; color: var(--muted); line-height: 1.55; font-size: 17px; }
+.xp-simple-logo { margin: 14px 0 22px; }
+.xp-simple-logo h1 { font-size: clamp(36px, 7vw, 72px); color: var(--band, var(--paper)); overflow-wrap: anywhere; }
+.xp-simple-logo img { max-width: min(100%, 420px); max-height: 160px; object-fit: contain; }
+.xp-members { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.xp-member { display: grid; gap: 4px; padding: 10px; border-radius: 20px; background: var(--stage-2); border: 1px solid var(--line); }
+.xp-member img, .xp-member svg { width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; display: block; margin-bottom: 6px; }
+.xp-member strong { font-size: 15px; }
+.xp-member .mono { font-size: 12px; color: var(--muted); }
+.xp-simple-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.xp-simple-nav .mono { font-size: 13px; letter-spacing: .1em; color: var(--muted); }
+.xp-simple .xp-ending { margin: 0 auto; }
+.xp-simple ~ .xp-request-btn { top: auto; bottom: 100px; translate: none; }
+
+/* ── phones (portrait): the request button becomes a bottom bar ── */
+@media (max-width: 700px) {
+  .xp-switch { padding: 0 14px; font-size: 13px; }
+  .xp-logo .logo-name { font-size: 15px; }
+  .xp-request-btn { inset: auto 0 0 0; translate: none; top: auto; width: auto; margin: 0 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 999px; min-height: 54px; }
+  .xp--3d:has(.xp-request-btn) .xp-hud { padding-bottom: 82px; }
+  /* The hints sit above the bottom row of controls instead of between them. */
+  .xp-hint { bottom: 84px; }
+  .xp-look-hint { bottom: 80px; }
+  /* The request sheet covers the bottom of the screen: the HUD steps aside while it's open. */
+  .xp:has(.xp-request-panel) .xp-hud { visibility: hidden; }
+  .xp-hud { gap: 10px; flex-wrap: wrap; }
+  .xp-members-strip { display: flex; order: -1; flex: 1 0 100%; gap: 8px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+  .xp-members-strip li { flex: 0 0 auto; display: grid; gap: 2px; padding: 8px 12px; border-radius: 14px; background: rgba(20, 19, 17, .72); border: 1px solid rgba(243, 238, 228, .12); }
+  .xp-members-strip strong { font-size: 13px; }
+  .xp-members-strip .mono { font-size: 11px; color: var(--muted); }
+  .xp-progress { padding: 10px 14px; max-width: 56vw; }
+  .xp-look { min-height: 44px; padding: 0 16px; font-size: 14px; }
+  .xp-request-panel { inset: auto 0 0 0; top: auto; translate: none; width: auto; border-radius: 28px 28px 0 0; max-height: 78vh; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .xp-simple ~ .xp-request-btn { bottom: 0; }
+  .xp-simple:has(~ .xp-request-btn) { padding-bottom: 96px; }
+  .xp-ending-wrap { padding-bottom: 96px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-hint-line { animation: none; }
+}

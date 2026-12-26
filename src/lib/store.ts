@@ -57,6 +57,9 @@ export type GamePlay = {
 };
 export type GamePlayer = { gp: string; totalPoints: number; streak: number; lastDaily: string };
 
+// Immersive mode (/experience): one song request per band per GP number (POST /api/song-request).
+export type BandRequest = { id: string; gp: string; passId: string; night: number; bandId: string; song: string; createdAt: number };
+
 type Db = {
   otps: Map<string, OtpEntry>;
   passes: Map<string, Pass>; // key: `${gp}:${day}`
@@ -64,11 +67,12 @@ type Db = {
   requests: Map<string, SongRequest>; // key: request id
   gamePlays: Map<string, GamePlay>; // key: `${date}:${gp}`
   gamePlayers: Map<string, GamePlayer>; // key: gp
+  bandRequests: Map<string, BandRequest>; // key: `${gp}:${bandId}`
 };
 
 // OTPs use a separate expiring collection in MySQL and stay in memory in standalone development.
 type SavedRequest = Omit<SongRequest, 'voters'> & { voters: string[] };
-type Saved = { passes: Pass[]; settings: [number, DaySettings][]; requests: SavedRequest[]; gamePlays: GamePlay[]; gamePlayers: GamePlayer[] };
+type Saved = { passes: Pass[]; settings: [number, DaySettings][]; requests: SavedRequest[]; gamePlays: GamePlay[]; gamePlayers: GamePlayer[]; bandRequests?: BandRequest[] };
 const saved = jsonDoc<Saved | null>('store', () => null);
 const otpDoc = jsonDoc<[string, OtpEntry][]>('otps', () => []);
 
@@ -81,6 +85,7 @@ function hydrate(): Db {
     requests: new Map((s?.requests ?? []).map((r) => [r.id, { ...r, voters: new Set(r.voters) }])),
     gamePlays: new Map((s?.gamePlays ?? []).map((p) => [`${p.date}:${p.gp}`, { ...p, answers: p.answers.map((a) => a ?? undefined), starts: (p.starts ?? []).map((t) => t ?? undefined) }])),
     gamePlayers: new Map((s?.gamePlayers ?? []).map((p) => [p.gp, p])),
+    bandRequests: new Map((s?.bandRequests ?? []).map((r) => [`${r.gp}:${r.bandId}`, r])),
   };
 }
 
@@ -122,6 +127,7 @@ export const db: Db = {
   get requests() { return currentDb().requests; },
   get gamePlays() { return currentDb().gamePlays; },
   get gamePlayers() { return currentDb().gamePlayers; },
+  get bandRequests() { return currentDb().bandRequests; },
 };
 
 /** Call after changing anything in `db` (except OTPs). `now` writes before returning: use it when losing the change would matter. */
@@ -132,6 +138,7 @@ export function saveDb(now = false) {
     requests: [...db.requests.values()].map((r) => ({ ...r, voters: [...r.voters] })),
     gamePlays: [...db.gamePlays.values()],
     gamePlayers: [...db.gamePlayers.values()],
+    bandRequests: [...db.bandRequests.values()],
   };
   if (now) saved.flush();
   else saved.save();

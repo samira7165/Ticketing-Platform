@@ -37,6 +37,7 @@ MySQL transactions serialize writes to preserve existing registration limits and
 | `/game/guess-the-song` | *Guess the Song*: hear a short clip, pick the title from 4, 5 songs a game; personal best, share card |
 | `/game/guess-the-song/leaderboard` | Overall, daily and per-concert boards (per difficulty), best game per player |
 | `/game/finish-the-line` | *Finish the Line*: daily 5-round lyrics game for pass holders, leaderboard, points unlock merch (`/game/leaderboard` redirects to its board) |
+| `/experience` | Immersive mode: a 3D walk through the crowd to the stage, the bands one by one on the LED wall, song requests, registration in an overlay (see below) |
 | `/admin` | Staff sign-in for registrations, content, music, games, and account management |
 
 ## Where to change things
@@ -49,6 +50,7 @@ MySQL transactions serialize writes to preserve existing registration limits and
 - **SMS gateway:** `src/lib/sms.ts` — plug in the provider's API.
 - **Real merch files:** put them in `public/merch/` and set `file` on the item.
 - **Lyrics:** only add real lyrics once the bands/labels have given permission.
+- **Immersive mode bands:** `BANDS` in `src/lib/event.ts` (placeholders until the artists give permission). Logos and member photos go in `public/bands/<id>/` (`logo.png`, `member-1.jpg`, …); a missing image shows the name in type instead. Everything else worth tuning (walk speed, crowd size, beam count, bloom, orbit limits, the crowd's look in `XP.silhouettes`) is in `XP` in `src/lib/experience.ts`. The crowd's people are drawn as vector silhouettes in `src/components/experience/crowd/silhouettes.ts` (add or change shapes in `SHAPES`).
 
 ## Admin dashboard
 
@@ -157,6 +159,17 @@ Admin:
 - Game: `GET|PUT /api/admin/games/guess-the-song` (settings + readiness), `POST|DELETE …/thumbnail`,
   `GET …/sessions?date=&status=&q=&suspicious=1&format=csv`, `POST …/sessions` `{ id, invalid, reason }`,
   `GET …/leaderboard?board=&difficulty=&date=&night=&format=csv`, `GET …/analytics?from=&to=&night=&format=csv&section=daily|songs`
+
+### Immersive mode (/experience)
+
+- `POST /api/song-request` `{ gp, bandId, song, passId? }` → `{ ok, requestId }`. Needs a pass for that GP number
+  (`403` without one). When `passId` is sent it must match that pass (`403` otherwise); the site always sends it.
+  `bandId` is a `BANDS` id and `song` one of that band's `songs` (`400` otherwise). One request per band per GP number
+  (`409` for a second). Stored as `bandRequests` next to the other collections (JSON file or MySQL document); rate-limited per number and IP.
+- The page needs WebGL. With reduced motion, without WebGL, or on phones that report 2 GB of memory or less, it shows a simple
+  step-by-step version instead (also at `/experience?view=simple`). Same requests and registration either way.
+- The home page links to it ("Enter the experience") and so does the nav ("Immersive"). The last choice is kept in
+  `localStorage` (`gpc-mode`) only to word that link; nobody is redirected.
 
 ### FFmpeg (required for the music library)
 

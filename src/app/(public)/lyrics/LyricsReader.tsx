@@ -45,58 +45,62 @@ export function LyricsReader({ songs }: { songs: Song[] }) {
   };
 
   return (
-    <div className="wrap" style={{ paddingTop: 40, paddingBottom: 96, display: 'flex', flexWrap: 'wrap', gap: 28, alignItems: 'flex-start' }}>
-      <nav aria-label="Songs" style={{ flex: '1 1 300px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <p className="eyebrow" style={{ color: 'var(--sun)', marginBottom: 8 }}>Set list · {songs.length} songs</p>
-        {songs.map((s, i) => {
-          const on = i === song;
-          return (
-            <button key={i} onClick={() => setSong(i)} aria-current={on ? 'true' : undefined}
-              style={{ textAlign: 'left', minHeight: 64, padding: '12px 16px', borderRadius: 16, border: `2px solid ${on ? 'var(--sun)' : '#3A3E8C'}`, background: on ? 'var(--sun)' : 'transparent', color: on ? 'var(--ink)' : 'var(--paper)', display: 'flex', gap: 14, alignItems: 'center' }}>
-              <span className="display" style={{ fontSize: 22, width: 28 }}>{i + 1}</span>
-              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span style={{ fontWeight: 700, fontSize: 16 }}>{s.title}</span>
-                <span style={{ fontSize: 13, opacity: 0.85 }}>{s.band}</span>
-              </span>
-            </button>
-          );
-        })}
+    <div className="wrap lyr">
+      <nav aria-label="Songs" className="lyr-list">
+        <p className="label">Set list · {songs.length} songs</p>
+        <ol>
+          {songs.map((s, i) => {
+            const on = i === song;
+            return (
+              <li key={i}>
+                <button onClick={() => setSong(i)} aria-current={on ? 'true' : undefined} className={`lyr-song${on ? ' is-on' : ''}`}>
+                  <span className="mono lyr-song-n">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="lyr-song-t">
+                    <span className="display">{s.title}</span>
+                    <span className="lyr-song-band">{s.band}</span>
+                  </span>
+                  <span className="lyr-dot" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
       </nav>
 
       <section
         tabIndex={0}
         aria-label="Lyrics reader"
+        className="lyr-sheet on-paper"
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); go(line + 1); }
           if (e.key === 'ArrowUp') { e.preventDefault(); go(line - 1); }
-        }}
-        style={{ flex: '999 1 520px', minWidth: 0, background: 'var(--paper)', color: 'var(--ink)', borderRadius: 28, padding: 'clamp(24px, 4vw, 40px)' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start' }}>
-          <div>
-            <p className="eyebrow" style={{ color: 'var(--indigo)' }}>{cur.band}</p>
-            <h1 className="display" style={{ marginTop: 8, fontSize: 'clamp(36px, 5vw, 56px)' }}>{cur.title}</h1>
+        }}>
+        <div className="lyr-sheet-head">
+          <div style={{ minWidth: 0 }}>
+            <p className="label">{cur.band}</p>
+            <h2 className="display lyr-title">{cur.title}</h2>
           </div>
-          <div style={{ display: 'flex', gap: 6, background: 'var(--sand)', borderRadius: 999, padding: 4 }}>
-            <button className="bn" aria-pressed={bn} onClick={() => setBn(true)} style={{ minHeight: 40, padding: '0 16px', borderRadius: 999, border: 0, background: bn ? 'var(--ink)' : 'transparent', color: bn ? 'var(--paper)' : 'var(--ink)', fontWeight: 700, fontSize: 15 }}>বাংলা</button>
-            <button aria-pressed={!bn} onClick={() => setBn(false)} style={{ minHeight: 40, padding: '0 16px', borderRadius: 999, border: 0, background: !bn ? 'var(--ink)' : 'transparent', color: !bn ? 'var(--paper)' : 'var(--ink)', fontWeight: 600, fontSize: 14 }}>Romanised</button>
+          <div className="lyr-toggle" role="group" aria-label="Lyrics script">
+            <button className="bn" aria-pressed={bn} onClick={() => setBn(true)}>বাংলা</button>
+            <button aria-pressed={!bn} onClick={() => setBn(false)}>Romanised</button>
           </div>
         </div>
 
-        {scrollSing && <p style={{ margin: '20px 0 0', fontSize: 14, color: 'var(--muted-2)' }}>Scroll slowly. The line in the middle of your screen is the one to sing.</p>}
-        <div className="lyric-lines" style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 6 }} aria-live="polite">
+        {scrollSing && <p className="lyr-note">Scroll slowly. The line in the middle of your screen is the one to sing.</p>}
+        <div className="lyric-lines" aria-live="polite">
           {lines.map((t, i) => (
-            <p key={i} ref={(el) => { lineEls.current[i] = el; }} data-i={i} className={`${bn ? 'bn' : 'display'} lyric-line${i === line ? ' is-on' : i < line ? ' is-past' : ''}`} onClick={() => go(i)}>
+            <p key={i} ref={(el) => { lineEls.current[i] = el; }} data-i={i} className={`${bn ? 'bn' : ''} lyric-line${i === line ? ' is-on' : i < line ? ' is-past' : ''}`} onClick={() => go(i)}>
               {t}
             </p>
           ))}
         </div>
 
-        <div style={{ marginTop: 32, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-          <button className="btn btn-ghost" onClick={() => go(line - 1)} style={{ fontWeight: 600, fontSize: 15 }}>Previous line</button>
-          <button className="btn btn-sun" onClick={() => go(line + 1)} style={{ fontSize: 15 }}>Sing next line</button>
-          <span style={{ fontSize: 14, color: 'var(--muted-2)', marginLeft: 8 }}>Line {line + 1} of {lines.length} · ↑ ↓ keys work too</span>
+        <div className="lyr-ctrl">
+          <button className="btn btn-ghost" onClick={() => go(line - 1)}>Previous line</button>
+          <button className="btn btn-sun" onClick={() => go(line + 1)}>Sing next line</button>
+          <span className="mono lyr-pos">Line {line + 1} of {lines.length} · ↑ ↓ keys work too</span>
         </div>
-        <p style={{ margin: '28px 0 0', fontSize: 13, color: 'var(--muted-2)' }}>Lyrics shown with permission of the artists. [Credit line]</p>
+        <p className="lyr-credit">Lyrics shown with permission of the artists. [Credit line]</p>
       </section>
     </div>
   );
