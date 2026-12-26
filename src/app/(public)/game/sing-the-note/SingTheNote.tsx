@@ -871,7 +871,7 @@ export function SingTheNote() {
             {calib.hz ? `Hearing ${calib.hz} Hz. Keep it steady…` : 'Listening…'}
           </p>
           {micHint && (
-            <p role="status" style={{ margin: 0, padding: '10px 14px', borderRadius: 12, background: '#2A2F38', lineHeight: 1.5 }}>
+            <p role="status" style={{ margin: 0, padding: '10px 14px', borderRadius: 12, background: 'var(--line)', lineHeight: 1.5 }}>
               {micHint}{' '}
               {calib.suspended && <button className="gts-link" onClick={() => ctxRef.current?.resume()}>Turn sound on</button>}
             </p>

@@ -51,7 +51,7 @@ export default async function MomentPage({ params }: Props) {
             : <img src={m.mediaUrl} alt={m.caption || `${m.name}'s moment from ${m.year}`} />}
         </div>
         <div className={s.singleText}>
-          <p className="eyebrow" style={{ color: '#1B6FD1' }}>Cholo Bangladesh {m.year}</p>
+          <p className="eyebrow" style={{ color: 'var(--muted-light)' }}>Cholo Bangladesh {m.year}</p>
           <h1 className="display" style={{ fontSize: 'clamp(32px, 4.5vw, 56px)', marginTop: 8 }}>{m.caption || `${m.name}’s moment`}</h1>
           <p className={s.muted} style={{ fontSize: 16 }}>Shared by {m.name}</p>
           <ShareButtons id={m.id} kind={m.kind} year={m.year} mediaUrl={m.mediaUrl} />

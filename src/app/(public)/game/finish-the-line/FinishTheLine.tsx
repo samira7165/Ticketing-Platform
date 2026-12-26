@@ -436,7 +436,7 @@ export function FinishTheLine({ unlocks }: { unlocks: Unlock[] }) {
               const r = fullRound(i);
               if (!res || !r) return null;
               return (
-                <li key={i} style={{ borderTop: '1px solid #2A2F38', paddingTop: 10 }}>
+                <li key={i} style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--muted-dark)' }}>{i + 1}. {r.title} · {r.band}</p>
                   <p className={lang === 'bn' ? 'bn' : ''} style={{ margin: '4px 0 0', fontSize: 18, fontWeight: 700 }}>
                     {r.prompt[lang]} <span style={{ color: 'var(--go)' }}>{r.options[res.answer][lang]}</span>

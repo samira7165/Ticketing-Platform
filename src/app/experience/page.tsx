@@ -9,6 +9,7 @@ import { lineupBands, lineupNames } from '@/lib/event';
 import { BRAND } from '@/lib/experience';
 import { Experience } from '@/components/experience/Experience';
 import './experience.css';
+import '@/components/experience/hud/hud.css';
 
 // Immersive mode: a first-person walk through the crowd to the stage. Outside the (public) group on purpose:
 // it has its own minimal top bar instead of the site's nav and footer. The normal site is unchanged.
@@ -25,7 +26,7 @@ function renderExperience() {
   const available = paths.filter((p) => existsSync(join(process.cwd(), 'public', p)));
   return (
     <main className="xp-main">
-      <Experience venue={content.event.venue} lineup={content.nights[0]?.bands ?? []} bands={bands} available={available} />
+      <Experience venue={content.event.venue} lineup={content.nights[0]?.bands ?? []} bands={bands} songs={content.songs} available={available} />
     </main>
   );
 }

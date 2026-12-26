@@ -182,7 +182,7 @@ export function RegisterFlow({ venue, bands = [], onPass, onClose }: {
           </div>
 
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn btn-sun reg-submit" type="submit" disabled={busy} data-magnetic>
+          <button className="btn btn-sun reg-submit" type="submit" disabled={busy}>
             {busy ? 'Sending…' : 'Send OTP to my GP number'}
           </button>
           <p className="reg-hint" style={{ textAlign: 'center' }}>One pass per GP number.</p>
@@ -207,7 +207,7 @@ export function RegisterFlow({ venue, bands = [], onPass, onClose }: {
               {resendLeft > 0 ? `Resend in ${mmss(resendLeft)}` : 'Resend code'}
             </button>
           </div>
-          <button className="btn btn-sun reg-submit" type="submit" disabled={busy || secsLeft === 0} data-magnetic>
+          <button className="btn btn-sun reg-submit" type="submit" disabled={busy || secsLeft === 0}>
             {busy ? 'Checking…' : 'Verify and get my pass'}
           </button>
         </form>
@@ -234,7 +234,7 @@ export function RegisterFlow({ venue, bands = [], onPass, onClose }: {
             <button type="button" className="btn btn-sun" onClick={onClose}>Back to the show</button>
           ) : (
             <>
-              <Link className="btn btn-sun" href="/merch" data-magnetic>Grab free digital merch</Link>
+              <Link className="btn btn-sun" href="/merch">Grab free digital merch</Link>
               <Link className="btn btn-ghost" href="/">Back to home</Link>
             </>
           )}

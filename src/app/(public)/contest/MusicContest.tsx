@@ -77,7 +77,7 @@ export function MusicContest() {
     <div style={{ display: 'grid', gap: 24 }}>
       <div className="game-stage" style={{ display: 'grid', gap: 22 }}>
         <div style={{ display: 'grid', gap: 10 }}>
-          <span className="game-pill" style={{ justifySelf: 'start', background: c.state.open ? 'var(--go)' : '#2A2F38', color: c.state.open ? 'var(--ink)' : 'var(--paper)' }}>
+          <span className="game-pill" style={{ justifySelf: 'start', background: c.state.open ? 'var(--go)' : 'var(--line)', color: c.state.open ? 'var(--ink)' : 'var(--paper)' }}>
             {c.state.open ? 'Entries open' : c.state.phase === 'upcoming' ? 'Opening soon' : 'Entries closed'}
           </span>
           {c.state.message && <p style={{ margin: 0, color: 'var(--muted-dark)' }}>{c.state.message}</p>}
@@ -265,12 +265,12 @@ function MyEntryRow({ entry: e, onChange }: { entry: MyEntry; onChange: () => vo
       setBusy(false);
     }
   }
-  const badge = e.result === 'winner' ? { text: 'Winner!', bg: 'var(--sun)' } : e.result === 'not-selected' ? { text: 'Not selected this time', bg: '#2A2F38' } : { text: 'Received', bg: 'var(--go)' };
+  const badge = e.result === 'winner' ? { text: 'Winner!', bg: 'var(--sun)' } : e.result === 'not-selected' ? { text: 'Not selected this time', bg: 'var(--line)' } : { text: 'Received', bg: 'var(--go)' };
   return (
     <article className="contest-entry">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
         <p style={{ margin: 0, fontFamily: 'var(--display)', fontWeight: 800, fontSize: 22 }}>{e.title}</p>
-        <span className="game-pill" style={{ background: badge.bg, color: badge.bg === '#2A2F38' ? 'var(--paper)' : 'var(--ink)' }}>{badge.text}</span>
+        <span className="game-pill" style={{ background: badge.bg, color: badge.bg === 'var(--line)' ? 'var(--paper)' : 'var(--ink)' }}>{badge.text}</span>
       </div>
       <p style={{ margin: 0, fontSize: 14, color: 'var(--muted-dark)' }}>Sent {fmtDate(e.createdAt)}{e.sunoUrl && <> · <a className="gts-link" href={e.sunoUrl} target="_blank" rel="noopener noreferrer">Suno link ↗</a></>}</p>
       <audio controls preload="none" src={e.audioUrl} style={{ width: '100%' }} />

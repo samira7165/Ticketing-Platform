@@ -5,14 +5,16 @@
 // Key handlers live here only, so nothing changes on the rest of the site.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { api } from '@/lib/api';
 import type { Band } from '@/lib/event';
 import type { Pass } from '@/lib/store';
 import { BRAND, makeStory, pad2, rememberMode, XP } from '@/lib/experience';
 import { xp } from './state';
 import { EndingCard, type RequestState } from './Overlays';
-const RequestPanel = dynamic(() => import('./RequestPanel').then((m) => m.RequestPanel), { ssr: false });
+import type { ZoneId } from './hud/zones';
+import type { ContentSong, Feature } from './hud/ZoneContent';
+// The HUD shows once the stage is ready, so its code loads alongside the scene rather than before it.
+const Hud = dynamic(() => import('./hud/Hud').then((m) => m.Hud), { ssr: false });
 // The simple version only loads when it is used (reduced motion, no WebGL, ?view=simple).
 const SimpleShow = dynamic(() => import('./SimpleShow').then((m) => m.SimpleShow), { ssr: false });
 
@@ -53,7 +55,7 @@ function latestPass(): Pass | null {
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
-export function Experience({ venue, lineup, bands, available }: { venue: string; lineup: string[]; bands: Band[]; available: string[] }) {
+export function Experience({ venue, lineup, bands, songs, available }: { venue: string; lineup: string[]; bands: Band[]; songs: ContentSong[]; available: string[] }) {
   // The story follows the line-up: a logo step and a members step per band. The scene reads it from xp.
   const story = useMemo(() => makeStory(bands.length), [bands.length]);
   const { steps: STEPS, firstBand: FIRST_BAND_STEP, ending: ENDING_STEP, simpleSteps: SIMPLE_STEPS } = story;
@@ -62,7 +64,12 @@ export function Experience({ venue, lineup, bands, available }: { venue: string;
   const [ready, setReady] = useState(false);
   const [step, setStep] = useState(0);
   const [look, setLook] = useState(false);
-  const [panel, setPanel] = useState(false);
+  const [panel, setPanel] = useState(false); // the simple version's request panel
+  // The 3D HUD: the open zone panel, the zone picked on the map, and a feature open in full.
+  const [zone, setZoneState] = useState<ZoneId | null>(null);
+  const [selected, setSelected] = useState<ZoneId>('request');
+  const [feature, setFeature] = useState<Feature | null>(null);
+  const setZone = useCallback((id: ZoneId | null) => { setZoneState(id); if (id) setSelected(id); }, []);
   const [register, setRegister] = useState(false);
   const [req, setReq] = useState<RequestState>({ status: 'idle' });
   const [sent, setSent] = useState<Sent>({});
@@ -70,8 +77,6 @@ export function Experience({ venue, lineup, bands, available }: { venue: string;
   const pending = useRef<{ band: number; song: string } | null>(null);
   const stepRef = useRef(0);
   const availableSet = useRef(new Set(available)).current;
-  const requestBtn = useRef<HTMLButtonElement>(null);
-  const panelWasOpen = useRef(false);
   // Intro title: the official logo above the stage for about 2.5 s after the stage appears, or until you scroll.
   const [intro, setIntro] = useState(true);
   const introLogo = BRAND.logo.find((p) => availableSet.has(p)) ?? null;
@@ -82,11 +87,6 @@ export function Experience({ venue, lineup, bands, available }: { venue: string;
   }, [ready]);
   useEffect(() => { if (step > 0) setIntro(false); }, [step]);
 
-  // The request button is hidden while its panel is open; when the panel closes, focus goes back to it.
-  useEffect(() => {
-    if (panelWasOpen.current && !panel) requestBtn.current?.focus();
-    panelWasOpen.current = panel;
-  }, [panel]);
 
   // Which band (if any) the visitor is on, in either version.
   const band = mode === 'simple'
@@ -184,11 +184,13 @@ export function Experience({ venue, lineup, bands, available }: { venue: string;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (register) return; // RegisterFlow's own fields; the overlay has its own close button
+        if (feature) { setFeature(null); e.preventDefault(); return; }
         if (panel) { setPanel(false); e.preventDefault(); return; }
+        if (zone) { setZone(null); e.preventDefault(); return; }
         if (look) { setLook(false); e.preventDefault(); }
         return;
       }
-      if (register || panel || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (register || panel || feature || isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const onButton = e.target instanceof HTMLElement && e.target.closest('button, a');
       if (look && mode === '3d') {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { xp.drag.az += (e.key === 'ArrowLeft' ? -1 : 1) * 12; e.preventDefault(); return; }
@@ -200,7 +202,7 @@ export function Experience({ venue, lineup, bands, available }: { venue: string;
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode, register, panel, look, goTo]);
+  }, [mode, register, panel, feature, zone, look, goTo, setZone]);
 
   useEffect(() => { if (mode === 'simple') stepRef.current = step; }, [mode, step]);
 
@@ -251,21 +253,12 @@ export function Experience({ venue, lineup, bands, available }: { venue: string;
   const onUp = () => { drag.current = null; };
 
   const current = band >= 0 ? bands[band] : null;
-  const s3 = STEPS[step];
   const showLoader = mode === 'checking' || (mode === '3d' && !ready);
 
   const endingCard = <EndingCard onGetPass={() => setRegister(true)} />;
 
   return (
     <div className={`xp xp--${mode}${look ? ' is-looking' : ''}`}>
-      <header className="xp-bar">
-        <Link href="/" className="logo xp-logo">
-          <span className="logo-gp" aria-hidden="true">GP</span>
-          <span className="logo-name">Cholo Bangladesh</span>
-        </Link>
-        <Link href="/" className="btn btn-ghost-light xp-switch" onClick={() => rememberMode('normal')}>Switch to normal site</Link>
-      </header>
-
       <p className="sr-only" aria-live="polite" aria-atomic="true">{announce}</p>
 
       {mode === '3d' && (
@@ -293,43 +286,24 @@ export function Experience({ venue, lineup, bands, available }: { venue: string;
             ))}
           </div>
 
-          <div className="xp-hud">
-            {step < FIRST_BAND_STEP && !look && (
-              <p className="xp-hint"><span aria-hidden="true" className="xp-hint-line" />Scroll to move closer</p>
-            )}
-            {current && !look && s3?.kind === 'members' && (
-              <ul className="xp-members-strip" aria-hidden="true">
-                {current.members.map((m, i) => <li key={i}><strong>{m.name}</strong><span className="mono">{m.role}</span></li>)}
-              </ul>
-            )}
-            {current && !look && (
-              <div className="xp-progress" style={{ '--band': current.color } as React.CSSProperties}>
-                <span className="mono xp-progress-n">{pad2(band + 1)} / {pad2(bands.length)}</span>
-                <span className="display xp-progress-name">{current.name}</span>
-                <span className="label">{s3?.kind === 'members' ? 'The band' : 'On the screen'}</span>
-              </div>
-            )}
-            <button type="button" className={`btn ${look ? 'btn-sun' : 'btn-ghost-light'} xp-look`} onClick={() => setLook((v) => !v)} aria-pressed={look}>
-              {look ? 'Back to the show' : 'Look around 360°'}
-            </button>
-            {look && <p className="xp-look-hint mono">Drag to look around</p>}
-          </div>
+          {look && <p className="xp-look-hint mono">Drag to look around</p>}
+          {ready && (
+            <Hud bands={bands} band={band} step={step} ending={ending} look={look} behind={register || !!feature} available={availableSet} songs={songs}
+              zone={zone} selected={selected} feature={feature} onCloseFeature={() => setFeature(null)} req={req} sentSong={current ? sent[current.id]?.song ?? null : null}
+              onZone={setZone} onFeature={setFeature} onLook={() => setLook((v) => !v)} onGetPass={() => setRegister(true)}
+              onSend={(song) => sendRequest(band, song)}
+              goBand={(b) => goTo(b < 0 ? 0 : b >= bands.length ? ENDING_STEP : FIRST_BAND_STEP + b * 2)} />
+          )}
           {ending && !look && <div className="xp-ending-wrap">{endingCard}</div>}
         </>
       )}
 
       {mode === 'simple' && (
         <SimpleShow step={step} bands={bands} available={availableSet} reason={reason} ending={endingCard}
+          panel={panel} setPanel={setPanel} req={req} sentSong={current ? sent[current.id]?.song ?? null : null} onSend={(song) => sendRequest(band, song)}
           onPrev={() => setStep((v) => Math.max(0, v - 1))} onNext={() => setStep((v) => Math.min(SIMPLE_STEPS - 1, v + 1))} />
       )}
 
-      {current && !look && !panel && (
-        <button ref={requestBtn} type="button" className="btn btn-sun xp-request-btn" onClick={() => setPanel(true)}>Request a song</button>
-      )}
-      {current && panel && (
-        <RequestPanel key={current.id} band={current} index={band} total={bands.length} state={req} sentSong={sent[current.id]?.song ?? null}
-          onSend={(song) => sendRequest(band, song)} onClose={() => setPanel(false)} />
-      )}
 
       {register && (
         <RegisterOverlay venue={venue} lineup={lineup} onPass={onPass} onClose={() => { setRegister(false); pending.current = null; }} />

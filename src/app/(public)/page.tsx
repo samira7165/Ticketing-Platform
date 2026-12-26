@@ -28,8 +28,6 @@ const STEPS = [
   ['04', 'Show your QR at the gate', 'No printing. One pass per GP number.'],
 ] as const;
 
-const MARQUEE = ['Free for GP users', 'OTP verified entry', 'One night only', 'Digital merch', 'Sing every word'];
-
 function renderHome() {
   // One concert day: a single registration window and a single line-up.
   const days = daysWithStatus();
@@ -39,8 +37,9 @@ function renderHome() {
   const openDay = day?.status === 'open' ? day : undefined;
   const date = night?.date || day?.concertDate || '[DATE]';
   const cta = openDay ? 'Register now' : 'Get your pass';
-  // Soundcheck previews are placeholders until real files are added to public/audio/soundcheck.
-  const soundcheck = SOUNDCHECK.map((t) => ({ ...t, available: existsSync(join(/* turbopackIgnore: true */ process.cwd(), 'public', t.src)) }));
+  // Soundcheck previews appear once real files are added to public/audio/soundcheck.
+  // Only tracks whose file exists are offered; with none, the player isn't shown at all.
+  const soundcheck = SOUNDCHECK.map((t) => ({ ...t, available: existsSync(join(/* turbopackIgnore: true */ process.cwd(), 'public', t.src)) })).filter((t) => t.available);
 
   // The crate: the headliner first (if one is set), then every other band in line-up order.
   const names = [...(night?.headliner ? [night.headliner] : []), ...(night?.bands ?? []).filter((b) => b !== night?.headliner)];
@@ -57,8 +56,7 @@ function renderHome() {
       <section className="hero" data-m="hero" aria-labelledby="hero-title">
         <div className="wrap hero-grid">
           <div className="hero-copy">
-            <ModeChoice />
-            <p className="label">Side stage 01 — Free for GP customers</p>
+            <p className="label">Free for Grameenphone customers</p>
             <h1 id="hero-title" className="display hero-h1">
               <span className="line"><span style={{ '--i': 0 } as React.CSSProperties}>Cholo,</span></span>
               <span className="line"><span style={{ '--i': 1, color: 'var(--gp)' } as React.CSSProperties}>Bangladesh.</span></span>
@@ -66,13 +64,14 @@ function renderHome() {
             <p className="bn hero-bn" lang="bn">এক রাত। এক গলা। পুরো দেশ।</p>
             <p className="hero-body">One night, one crowd. Register with your GP number, verify by OTP and your pass lands on your phone.</p>
             <div className="hero-cta">
-              <Link className="btn btn-sun" href="/register" data-magnetic>{cta}</Link>
+              <Link className="btn btn-sun" href="/register">{cta}</Link>
+              <ModeChoice />
               <span className="hero-status">
                 <span className={`pill pill-${day?.status ?? 'upcoming'}`}>{STATUS_LABEL[day?.status ?? 'upcoming']}</span>
                 <span className="mono">{openDay ? `${openDay.left.toLocaleString('en-US')} passes left` : day?.status === 'closed' ? 'Registration closed' : `Opens ${day ? fmt(day.opensAt) : 'soon'}`}</span>
               </span>
             </div>
-            <Soundcheck tracks={soundcheck} />
+            {soundcheck.length > 0 && <Soundcheck tracks={soundcheck} />}
           </div>
 
           <div className="stubs" aria-hidden="true">
@@ -99,24 +98,12 @@ function renderHome() {
         </div>
       </section>
 
-      {/* MARQUEE */}
-      <div className="marquee" role="img" aria-label={MARQUEE.join(', ')}>
-        <div className="marquee-track" data-m="marquee" aria-hidden="true">
-          {[0, 1].map((copy) => (
-            <span key={copy} className="marquee-set">
-              {MARQUEE.map((t, i) => (
-                <span key={t}>{t} <span className="star" style={{ color: i % 2 ? 'var(--sun)' : 'var(--gp)' }}>✦</span> </span>
-              ))}
-            </span>
-          ))}
-        </div>
-      </div>
 
       {/* CHAPTER 01: THE PASS */}
       <section className="chapter ch-pass" id="how" data-m="pass" aria-labelledby="ch1-title">
         <div className="wrap ch-pass-grid">
           <div>
-            <p className="label">Chapter 01 — The pass</p>
+            <p className="label">The pass</p>
             <h2 id="ch1-title" className="display h-chapter">From your phone to the front row.</h2>
             <ol className="steps" data-m="steps">
               {STEPS.map(([n, t, s]) => (
@@ -157,7 +144,7 @@ function renderHome() {
       {/* CHAPTER 03: THE DOORS */}
       <section className="chapter ch-doors" id="doors" data-m="doors" aria-labelledby="ch3-title">
         <div className="wrap">
-          <p className="label">Chapter 03 — The doors</p>
+          <p className="label">Registration</p>
           <h2 id="ch3-title" className="display h-chapter">Doors close when the passes run out.</h2>
           <p className="ch-intro">Registration closes when the window ends or the passes run out, whichever comes first. One pass per GP number.</p>
           <ol className="doors">
@@ -182,7 +169,7 @@ function renderHome() {
       <section className="chapter ch-back" id="backstage" data-m="back" aria-labelledby="ch4-title">
         <div className="wrap back-head">
           <div>
-            <p className="label">Chapter 04 — Backstage</p>
+            <p className="label">Before the show</p>
             <h2 id="ch4-title" className="display h-chapter">Before the lights go down.</h2>
           </div>
           <div className="hairline-progress back-progress" aria-hidden="true"><span data-m="back-progress" /></div>
@@ -204,11 +191,6 @@ function renderHome() {
               <span className="display back-title">Five lyrics, each missing its ending.</span>
               <span className="back-go">Play now <span aria-hidden="true">→</span></span>
             </Link></li>
-            <li><div className="back-card back-soon">
-              <span className="label">Set list predictor</span>
-              <span className="display back-title">Guess the set before the band plays it.</span>
-              <span className="back-go mono">Coming soon</span>
-            </div></li>
           </ul>
         </div>
       </section>
@@ -216,9 +198,8 @@ function renderHome() {
       {/* ENCORE */}
       <section className="encore" aria-labelledby="encore-title">
         <div className="wrap" data-m="encore">
-          <p className="label">Encore</p>
           <h2 id="encore-title" className="display encore-h">Your night is <span style={{ color: 'var(--sun)' }}>waiting.</span></h2>
-          <Link className="btn btn-sun encore-btn" href="/register" data-magnetic>Get your pass</Link>
+          <Link className="btn btn-sun encore-btn" href="/register">Get your pass</Link>
         </div>
       </section>
     </LandingMotion>
@@ -243,7 +224,7 @@ function DoorRow({ d, i }: { d: DayWithStatus; i: number }) {
         </p>
       </div>
       <span className={`pill pill-${d.status}`}>{STATUS_LABEL[d.status]}</span>
-      {d.status === 'open' ? <Link className="btn btn-sun door-cta" href="/register" data-magnetic>Register now</Link> : <span className="door-cta" />}
+      {d.status === 'open' ? <Link className="btn btn-sun door-cta" href="/register">Register now</Link> : <span className="door-cta" />}
     </li>
   );
 }

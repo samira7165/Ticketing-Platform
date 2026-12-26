@@ -52,7 +52,7 @@ export function MerchGrid({ items, children }: { items: MerchItem[]; children?: 
         {!hasPass && (
           <div className="merch-nopass">
             <span>Register for the concert to unlock the free items.</span>
-            <Link className="btn btn-sun" href="/register" data-magnetic>Get your pass</Link>
+            <Link className="btn btn-sun" href="/register">Get your pass</Link>
           </div>
         )}
 
@@ -65,7 +65,6 @@ export function MerchGrid({ items, children }: { items: MerchItem[]; children?: 
             return (
               <article key={m.id} className="sleeve">
                 <div className="sleeve-art" style={{ background: m.swatch, color: m.ink }}>
-                  <span className="sleeve-ring" aria-hidden="true" />
                   <span className="mono sleeve-kind">{m.kind}</span>
                   <span className={`${bangla ? 'bn' : 'display'} sleeve-word`} aria-hidden="true">{m.art}</span>
                 </div>

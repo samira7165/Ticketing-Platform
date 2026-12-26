@@ -190,7 +190,9 @@ export function Stage({ available }: { available: Set<string> }) {
   const stageLight = useMemo(() => new THREE.PointLight('#ffffff', L.light.stage, 30, 1.6), []);
   const crowdLight = useMemo(() => new THREE.PointLight('#ffffff', 60, 40, 1.8), []);
   const mood = useMemo(() => new THREE.Color(), []);
-  const cue = useMemo(() => ({ band: -1, ending: -1e9, arrival: false, start: -1, review: process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).has('pyro') }), []);
+  const cue = useMemo(() => ({ band: -1, ending: -1e9, arrival: false, start: -1 }), []);
+  // ?pyro (dev server only): the full show, repeating, for review shots. A build-time constant in production.
+  const review = process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).has('pyro');
   const { size, viewport } = useThree();
 
   // Fonts and the official logo first (the screen and the sign draw them), then redraw.
@@ -237,11 +239,11 @@ export function Stage({ available }: { available: Set<string> }) {
     };
     if (!cue.arrival && xp.ready && t - cue.start > 1.2) { cue.arrival = true; fire(L.cues.arrival, 0.35, false); }
     // ?pyro (dev server only, for review shots): the full show, repeating.
-    if (cue.review && t - cue.ending > L.cues.endingEvery && xp.phase !== 'ending') { cue.ending = t; fire(L.cues.ending, 1, true); }
+    if (review && t - cue.ending > L.cues.endingEvery && xp.phase !== 'ending') { cue.ending = t; fire(L.cues.ending, 1, true); }
     if (xp.band >= 0 && xp.band !== cue.band && xp.phase !== 'ending') { cue.band = xp.band; fire(L.cues.band, 1, true); }
     if (xp.band < 0) cue.band = -1;
     if (xp.phase === 'ending' && t - cue.ending > L.cues.endingEvery) { cue.ending = t; fire(L.cues.ending, 1, true); }
-    if (xp.phase !== 'ending' && !cue.review) cue.ending = -1e9;
+    if (xp.phase !== 'ending' && !review) cue.ending = -1e9;
     for (const m of [pyroFan.material, pyroCross.material, smoke.material]) m.uniforms.uTime.value = t;
     smoke.material.uniforms.uPx.value = (size.height * viewport.dpr) / (2 * Math.tan(((state.camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
 

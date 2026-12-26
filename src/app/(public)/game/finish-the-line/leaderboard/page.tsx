@@ -5,8 +5,8 @@ export const metadata = { title: 'Game leaderboard — Cholo Bangladesh' };
 export default function LeaderboardPage() {
   return (
     <>
-      <section className="wrap page-head" data-progress="exit" data-ghost="চলো" style={{ paddingTop: 72, paddingBottom: 28, maxWidth: 880 }}>
-        <p className="eyebrow rv" style={{ color: '#1B6FD1' }}>Finish the Line</p>
+      <section className="wrap page-head" style={{ paddingTop: 72, paddingBottom: 28, maxWidth: 880 }}>
+        <p className="eyebrow rv" style={{ color: 'var(--muted-light)' }}>Finish the Line</p>
         <h1 className="display rv" style={{ '--d': 1, marginTop: 10, fontSize: 'clamp(48px, 7vw, 96px)', lineHeight: 0.95, letterSpacing: '-0.04em' } as React.CSSProperties}>
           Who knows<br />every word?
         </h1>

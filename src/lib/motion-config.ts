@@ -29,9 +29,6 @@ export const MOTION = {
   // lift = px the flight arcs upward at its middle; spin = extra degrees at the middle; the copy cross-fades
   // into the real pass from fadeAt (0–1) of the flight. fromRotation must match .stub-drift-2 .stub in landing.css.
   handoff: { ease: 'power2.inOut', lift: 80, spin: -8, fadeAt: 0.78, fromRotation: 7 },
-  // Marquee: px per frame at rest, and how much scroll velocity adds
-  marqueeBase: 0.6,
-  marqueeVelocity: 0.012,
   // Pins (as % of the viewport height). Chapter 01: name, number, QR, stamp.
   passPin: 280,
   crateFlipVh: 90, // per card, capped by crateMaxVh for long line-ups
@@ -42,8 +39,6 @@ export const MOTION = {
   countDuration: 1.4,
   // Encore
   encoreFrom: 0.92,
-  // Magnetic buttons
-  magnetMax: 8,
   // Register success
   confetti: { count: 60, duration: 1.8 },
 } as const;
@@ -75,10 +70,10 @@ export function scrollToY(y: number) {
 }
 
 // ── Deferred GSAP ──
-// The landing page and the site-wide magnetic buttons load GSAP (and Lenis) only once the visitor engages:
+// The landing page loads GSAP (and Lenis) only once the visitor engages:
 // the first scroll, wheel, touch, pointer move or key press (or straight away if the page opens scrolled or
 // at an anchor), and then when the main thread is idle. Until then nothing needs to move: every element
-// rests in its final, readable state in CSS, the hero lines and marquee are CSS animations, and the
+// rests in its final, readable state in CSS, the hero lines are CSS animations, and the
 // pinned layouts are plain CSS. So the first paint never waits for, or competes with, GSAP.
 export type MotionLib = typeof import('./motion');
 let motionLib: Promise<MotionLib> | null = null;

@@ -1,6 +1,6 @@
 'use client';
 
-// Chapter 02, the set list: the line-up as a crate of record cards. On desktop the section pins and
+// The set list: the line-up as a crate of record cards. On desktop the section pins and
 // scrolling flips the top card up and away to reveal the next; the counter follows. Prev/next buttons
 // scroll to the matching card while pinned, and simply flip the cards everywhere else (touch: a short
 // tween; reduced motion: an instant change). Without JavaScript the cards are a plain list.
@@ -76,7 +76,7 @@ export function Crate({ cards, date, status, statusLabel }: { cards: CrateCard[]
     <section ref={root} className="chapter ch-crate on-paper" id="lineup" aria-labelledby="ch2-title">
       <div className="wrap crate-grid">
         <div className="crate-copy">
-          <p className="label">Chapter 02 — The set list</p>
+          <p className="label">The line-up</p>
           <h2 id="ch2-title" className="display h-chapter">{n > 1 ? `${n} bands. One night.` : 'One night. One stage.'}</h2>
           <p className="crate-hint">{n > 1 ? 'Keep scrolling to flip through the crate.' : 'The full line-up lands here soon.'}</p>
           {n > 1 && (

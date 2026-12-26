@@ -69,7 +69,7 @@ export function Nav() {
           <Link className="link" href="/requests" aria-current={here('/requests')}>Request a song</Link>
           <Link className="link" href="/experience" onClick={() => rememberMode('immersive')}>Immersive</Link>
         </div>
-        <Link className="btn btn-sun nav-cta" href="/register" data-magnetic>Get your pass</Link>
+        <Link className="btn btn-sun nav-cta" href="/register">Get your pass</Link>
       </nav>
       <span className="nav-progress" aria-hidden="true" />
     </header>

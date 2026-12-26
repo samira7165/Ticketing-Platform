@@ -13,10 +13,23 @@ import { Lights } from './scene/Lights';
 import { Confetti } from './scene/Confetti';
 import { Effects } from './scene/Effects';
 import { damp, isMobileView, ORBIT_TARGET, STAGE, walkCurve } from './scene/layout';
+import { CameraProbe } from './hud/CameraProbe';
 
 /** How far along the walk the camera may go and still fit the whole LED wall across the screen (narrow portrait
  *  screens stop further back). The ending still walks all the way to the barrier. */
 const fitCache = { key: '', value: 1 };
+// Review shots on the dev server only: ?camera=x,y,z holds the camera at a fixed point looking at the stage, &fov=n
+// sets the lens. A build-time constant, so none of this ships in production.
+const DEV = process.env.NODE_ENV !== 'production';
+let review: { at: THREE.Vector3; fov: number } | null | undefined;
+function reviewCamera() {
+  if (review !== undefined) return review;
+  const q = new URLSearchParams(window.location.search);
+  const v = q.get('camera')?.split(',').map(Number);
+  review = !v || v.length !== 3 || !v.every(Number.isFinite) ? null : { at: new THREE.Vector3(v[0], v[1], v[2]), fov: Number(q.get('fov')) || 0 };
+  return review;
+}
+
 function fitLimit(vfov: number, aspect: number) {
   const key = `${vfov}:${aspect.toFixed(3)}`;
   if (fitCache.key === key) return fitCache.value;
@@ -50,21 +63,14 @@ function CameraRig() {
     orbit: null as null | { r: number; az: number; el: number },
   }), []);
   const length = useMemo(() => walkCurve.getLength(), []);
-  // ?camera=x,y,z (dev server only) holds the camera at a fixed point looking at the stage for review shots; &fov=n sets the lens.
-  const fixed = useMemo(() => {
-    if (process.env.NODE_ENV === 'production') return null;
-    const q = new URLSearchParams(window.location.search);
-    const v = q.get('camera')?.split(',').map(Number);
-    if (!v || v.length !== 3 || !v.every(Number.isFinite)) return null;
-    return { at: new THREE.Vector3(v[0], v[1], v[2]), fov: Number(q.get('fov')) || 0 };
-  }, []);
+  const fixed = DEV ? reviewCamera() : null;
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     const portrait = size.height > size.width;
     const fov = portrait ? XP.fov.portrait : XP.fov.landscape;
     if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
-    if (fixed) {
+    if (DEV && fixed) {
       if (fixed.fov && cam.fov !== fixed.fov) { cam.fov = fixed.fov; cam.updateProjectionMatrix(); }
       cam.position.copy(fixed.at);
       cam.lookAt(0, 9, STAGE.centerZ);
@@ -186,6 +192,7 @@ export default function StageScene({ available, onReady }: { available: string[]
       <Confetti />
       <Effects />
       {process.env.NODE_ENV !== 'production' && <Stats />}
+      <CameraProbe />
       <Ready onReady={onReady} />
     </Canvas>
   );

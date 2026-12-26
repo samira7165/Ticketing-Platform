@@ -20,10 +20,10 @@ export const GAMES: GameEntry[] = [
   {
     id: 'guess-the-song',
     title: 'Guess the Song',
-    tagline: 'Think you know your music? Listen, guess and prove it!',
+    tagline: 'Hear a short clip and name the song before the timer runs out.',
     href: '/game/guess-the-song',
     leaderboardHref: '/game/guess-the-song/leaderboard',
-    bg: 'var(--ink)', fg: 'var(--paper)', accent: 'var(--sun)', badge: 'New',
+    bg: 'var(--ink)', fg: 'var(--paper)', accent: 'var(--sun)', badge: '',
     status: 'live',
   },
   {
@@ -32,7 +32,7 @@ export const GAMES: GameEntry[] = [
     tagline: 'Five lyrics, each missing its ending. Pick the right one before the clock runs out.',
     href: '/game/finish-the-line',
     leaderboardHref: '/game/finish-the-line/leaderboard',
-    bg: 'var(--indigo)', fg: 'var(--paper)', accent: 'var(--go)', badge: 'Daily',
+    bg: 'var(--gp)', fg: 'var(--ink)', accent: 'var(--ink)', badge: 'Daily',
     status: 'live',
   },
   {
@@ -40,7 +40,7 @@ export const GAMES: GameEntry[] = [
     title: 'Sargam Beat',
     tagline: 'Sing Sa, Re, Ga or Ma to raise and lower a ball through gaps in a scrolling obstacle course.',
     href: '/game/sa-re-ga-run',
-    bg: '#102c29', fg: '#f5fff1', accent: '#dcff79', badge: 'Voice',
+    bg: 'var(--night)', fg: 'var(--paper)', accent: 'var(--sun)', badge: 'Uses your mic',
     status: 'live',
   },
   {

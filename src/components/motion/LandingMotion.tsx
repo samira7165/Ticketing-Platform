@@ -58,38 +58,6 @@ export function LandingMotion({ children }: { children: React.ReactNode }) {
         });
       });
 
-      // Marquee: base speed plus scroll velocity; scrolling up runs it backwards.
-      const track = one('[data-m="marquee"]');
-      if (track) {
-        track.classList.add('is-driven');
-        let x = 0;
-        let dir = -1;
-        let boost = 0;
-        // Half the track is one copy of the text. Measured on refresh, never per frame (that would force layout).
-        let w = track.scrollWidth / 2;
-        const st = ScrollTrigger.create({
-          trigger: track,
-          start: 'top bottom',
-          end: 'bottom top',
-          onRefresh: () => { w = track.scrollWidth / 2; },
-          onUpdate: (self) => {
-            dir = self.direction === 1 ? -1 : 1;
-            boost = Math.min(Math.abs(self.getVelocity()) * MOTION.marqueeVelocity, 24);
-          },
-        });
-        const tick = (_t: number, dt: number) => {
-          if (!st.isActive) return;
-          const f = dt / 16.67;
-          boost *= 0.92 ** f;
-          x += dir * (MOTION.marqueeBase + boost) * f;
-          if (!w) return;
-          if (x <= -w) x += w;
-          if (x > 0) x -= w;
-          gsap.set(track, { x });
-        };
-        gsap.ticker.add(tick);
-        return () => { gsap.ticker.remove(tick); track.classList.remove('is-driven'); gsap.set(track, { clearProps: 'transform' }); };
-      }
     });
 
     // ── chapter 01, 03, encore: the same timelines; pinned + scrubbed on desktop, played once elsewhere ──

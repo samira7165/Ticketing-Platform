@@ -2,8 +2,12 @@
 
 // The simple version of the experience, for reduced motion, devices without WebGL and low-memory phones:
 // the same story as plain cards with Previous / Next, the same song requests and registration. Nothing moves.
+import { useEffect, useRef } from 'react';
+import Link from 'next/link';
 import type { Band } from '@/lib/event';
-import { pad2 } from '@/lib/experience';
+import type { RequestState } from './Overlays';
+import { RequestPanel } from './RequestPanel';
+import { pad2, rememberMode } from '@/lib/experience';
 
 
 
@@ -21,8 +25,14 @@ function Portrait({ band, photo, available }: { band: Band; photo: string; avail
   );
 }
 
-export function SimpleShow({ step, bands, available, reason, onPrev, onNext, ending }: {
+export function SimpleShow({ step, bands, available, reason, onPrev, onNext, ending, panel, setPanel, req, sentSong, onSend }: {
   step: number;
+  /** The song request panel (open state lives in Experience, which closes it on Esc). */
+  panel: boolean;
+  setPanel: (open: boolean) => void;
+  req: RequestState;
+  sentSong: string | null;
+  onSend: (song: string) => void;
   bands: Band[];
   available: Set<string>;
   reason: string;
@@ -33,7 +43,22 @@ export function SimpleShow({ step, bands, available, reason, onPrev, onNext, end
   // Cards: intro, one per band, ending.
   const SIMPLE_STEPS = bands.length + 2;
   const band = step >= 1 && step <= bands.length ? bands[step - 1] : null;
+  // When the request panel closes, focus goes back to its button.
+  const requestBtn = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !panel) requestBtn.current?.focus();
+    wasOpen.current = panel;
+  }, [panel]);
   return (
+    <>
+    <header className="xp-bar">
+      <Link href="/" className="logo xp-logo">
+        <span className="logo-gp" aria-hidden="true">GP</span>
+        <span className="logo-name">Cholo Bangladesh</span>
+      </Link>
+      <Link href="/" className="btn btn-ghost-light xp-switch" onClick={() => rememberMode('normal')}>Switch to normal site</Link>
+    </header>
     <div className="xp-simple">
       <p className="xp-simple-why mono">{reason}</p>
       <div className="xp-simple-stage">
@@ -73,5 +98,13 @@ export function SimpleShow({ step, bands, available, reason, onPrev, onNext, end
         <button type="button" className="btn btn-paper" onClick={onNext} disabled={step === SIMPLE_STEPS - 1}>Next</button>
       </div>
     </div>
+    {band && !panel && (
+      <button ref={requestBtn} type="button" className="btn btn-sun xp-request-btn" onClick={() => setPanel(true)}>Request a song</button>
+    )}
+    {band && panel && (
+      <RequestPanel key={band.id} band={band} index={step - 1} total={bands.length} state={req} sentSong={sentSong}
+        onSend={onSend} onClose={() => setPanel(false)} />
+    )}
+    </>
   );
 }

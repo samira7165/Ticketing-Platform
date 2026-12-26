@@ -4,12 +4,11 @@ import { MusicArt } from '@/components/MusicArt';
 
 export const metadata = { title: 'Music games — Cholo Bangladesh' };
 
-// Games hub: one card per game from lib/games/registry.ts.
+// Games hub: one card per live game from lib/games/registry.ts. Games marked 'soon' stay off the page.
 export default function GamesHub() {
   return (
     <>
-      <section className="wrap page-head" data-progress="exit" data-ghost="চলো" style={{ paddingTop: 72, paddingBottom: 28 }}>
-        <p className="eyebrow rv" style={{ color: '#1B6FD1' }}>Play while you wait for the gates</p>
+      <section className="wrap page-head" style={{ paddingTop: 72, paddingBottom: 28 }}>
         <h1 className="display rv" style={{ '--d': 1, marginTop: 10, fontSize: 'clamp(48px, 7vw, 96px)', lineHeight: 0.95, letterSpacing: '-0.04em' } as React.CSSProperties}>
           Music<br />games.
         </h1>
@@ -18,11 +17,11 @@ export default function GamesHub() {
         </p>
       </section>
       <section className="wrap games-grid" style={{ paddingBottom: 96 }}>
-        {GAMES.map((g, i) => (
+        {GAMES.filter((g) => g.status === 'live').map((g, i) => (
           <article key={g.id} className="game-card rv" style={{ '--d': i, background: g.bg, color: g.fg } as React.CSSProperties}>
             <div className="game-card-art" aria-hidden="true">
               <MusicArt variant={g.id} accent={g.accent} />
-              <span className="game-card-badge" style={{ background: g.accent, color: g.bg === 'var(--sand)' ? 'var(--paper)' : 'var(--ink)' }}>{g.badge}</span>
+              {g.badge && <span className="game-card-badge" style={{ background: g.accent, color: g.accent === 'var(--ink)' ? 'var(--paper)' : 'var(--ink)' }}>{g.badge}</span>}
             </div>
             <div style={{ display: 'grid', gap: 10, padding: '22px 24px 24px' }}>
               <h2 className="display" style={{ fontSize: 34 }}>{g.title}</h2>

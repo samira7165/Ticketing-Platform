@@ -33,16 +33,11 @@ html[data-intro='play'] .intro-stub { transform-origin: 0 0; animation: intro-st
 .hero-grid { display: grid; grid-template-columns: 1fr; gap: 56px; align-items: center; }
 @media (min-width: 1024px) { .hero-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px; } }
 .hero-copy { min-width: 0; container-type: inline-size; }
-/* The way into immersive mode (/experience): a small pill above the hero label. */
-.mode-choice { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 18px; padding: 0 16px 0 6px; border-radius: 999px;
-  border: 1px solid var(--line-2); color: var(--paper); text-decoration: none; font-weight: 600; font-size: 15px; transition: border-color .2s, background-color .2s; }
-.mode-choice:hover { border-color: var(--paper); background: rgba(243, 238, 228, .06); }
-.mode-choice-tag { padding: 6px 10px; border-radius: 999px; background: var(--gp); color: var(--stage); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
 .hero-h1 { margin-top: 22px; font-size: min(clamp(64px, 10vw, 148px), 17.5cqi); line-height: .86; letter-spacing: -0.05em; }
 .hero-h1 .line { display: block; overflow: hidden; padding-bottom: .1em; margin-bottom: -.1em; }
 /* Entrance, in reading order: the tickets land first (the hero visual), the headline lines rise next, the call to
    action settles last. 80 ms stagger. The tickets and CTA use the separate translate/scale properties, so they never
-   fight .stub's CSS rotation or the GSAP tilt on .stub-tilt (transform) or the magnetic pull on the button. The
+   fight .stub's CSS rotation or the GSAP tilt on .stub-tilt (transform). The
    CTA only moves, never fades, and the body copy doesn't animate, so all the text paints at first paint (LCP).
    With the intro tear playing, everything waits for it (+0.8 s). */
 .hero-h1 .line > span { display: block; animation: line-rise .8s var(--ease-out) backwards; animation-delay: calc(.16s + var(--i, 0) * .08s); }
@@ -116,15 +111,6 @@ html[data-intro] .hero-cta { animation-delay: 1.16s; }
 @media (max-width: 1023px) { .stubs { width: min(100%, 440px); } }
 @media (max-width: 480px) { .stub { padding: 14px 14px 12px; border-radius: 16px; } .stub-tear { margin-inline: -14px; } .stub-name { margin-top: 16px; } .stub-foot b { font-size: 30px; } .stub-meta { font-size: 11px; } }
 
-/* ───────── marquee ───────── */
-.marquee { overflow: hidden; white-space: nowrap; padding: 22px 0; border-block: 1px solid var(--line); }
-.marquee-track { display: inline-flex; animation: marquee 36s linear infinite; will-change: transform; }
-.marquee-set { display: inline-flex; flex: 0 0 auto; }
-.marquee-set > span { padding-right: .5em; font-family: var(--display); font-weight: 700; font-size: clamp(26px, 3.6vw, 44px); letter-spacing: -0.03em; }
-.marquee .star { padding-inline: .35em; }
-.marquee-track.is-driven { animation: none; }
-@keyframes marquee { to { transform: translate3d(-50%, 0, 0); } }
-@media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
 
 /* ───────── chapter 01: the pass ───────── */
 .ch-pass-grid { display: grid; grid-template-columns: 1fr; gap: 56px; align-items: center; }
@@ -225,11 +211,16 @@ a.back-card:hover .back-go [aria-hidden] { transform: translateX(6px); }
 .back-gp { background: var(--gp); }
 .back-sun { background: var(--sun); }
 .back-paper { background: var(--paper); }
-.back-soon { border: 1.5px dashed var(--line-3); color: var(--paper); }
-.back-soon .label, .back-soon .back-go { color: var(--muted); }
 /* desktop: vertical scroll drives the row sideways (LandingMotion pins it) */
 .back-viewport.is-pinned { overflow: visible; scroll-snap-type: none; }
 .ch-back:has(.is-pinned) .back-progress { display: block; }
+/* wide screens: the three cards fit, so they sit in the page column like everything else (nothing to scroll or pin) */
+@media (min-width: 1100px) {
+  .back-row { width: auto; max-width: 1320px; margin-inline: auto; }
+  .back-row > li { flex: 1 1 0; min-width: 0; }
+  .back-card { width: 100%; }
+  .ch-back:has(.is-pinned) .back-progress { display: none; }
+}
 
 /* ───────── encore ───────── */
 .encore { padding-block: clamp(96px, 16vw, 200px); border-top: 1px solid var(--line); text-align: center; }
