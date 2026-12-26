@@ -97,8 +97,8 @@ export function LyricsReader({ songs }: { songs: Song[] }) {
 
         <div className="lyr-ctrl">
           <button className="btn btn-ghost" onClick={() => go(line - 1)}>Previous line</button>
-          <button className="btn btn-sun" onClick={() => go(line + 1)}>Sing next line</button>
-          <span className="mono lyr-pos">Line {line + 1} of {lines.length} · ↑ ↓ keys work too</span>
+          <button className="btn btn-sun" onClick={() => go(line + 1)}>Next line</button>
+          <span className="mono lyr-pos">Line {line + 1} of {lines.length}<span className="lyr-keys"> · ↑ ↓ keys work too</span></span>
         </div>
         <p className="lyr-credit">Lyrics shown with permission of the artists. [Credit line]</p>
       </section>

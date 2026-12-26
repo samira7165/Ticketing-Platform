@@ -29,7 +29,7 @@ export type GuessConfig = {
 export const DEFAULT_CONFIG: GuessConfig = {
   enabled: true,
   title: 'Guess the Song',
-  description: 'Think you know your music? Listen, guess and prove it!',
+  description: 'Hear a short clip and name the song before the timer runs out.',
   questionsPerSession: 5,
   difficulties: {
     easy: { enabled: false, clipSeconds: 8, answerSeconds: 15 },

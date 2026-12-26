@@ -487,6 +487,16 @@ main:has(> .stage) { background: var(--stage); }
 .reg-pass-tear::after { right: -11px; }
 .reg-pass-qr { position: relative; padding: 20px 22px; display: flex; justify-content: flex-start; }
 .reg-pass-id { margin: 0 0 20px; text-align: center; font-size: 14px; }
+/* after the pass: choose immersive or the normal site (remembered in lib/experience.ts → MODE_KEY) */
+.reg-mode { display: grid; gap: 10px; }
+.reg-mode-q { margin: 8px 0 2px; font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -0.02em; }
+.reg-mode-opt { display: grid; gap: 4px; padding: 16px 18px; border-radius: 18px; border: 1px solid var(--line-2); color: var(--paper); text-decoration: none; transition: border-color .2s, background-color .2s; }
+.reg-mode-opt:hover { border-color: var(--paper); }
+.reg-mode-opt.is-xp { background: var(--sun); border-color: var(--sun); color: var(--stage); }
+.reg-mode-opt.is-xp:hover { background: #ffdc66; }
+.reg-mode-t { font-weight: 700; font-size: 17px; }
+.reg-mode-s { font-size: 14px; line-height: 1.45; opacity: .8; }
+.reg-mode-note { margin: 2px 0 0; font-size: 13px; color: var(--muted); text-align: center; }
 .reg-body > .btn { min-height: 54px; }
 @media (max-width: 400px) { .reg-pass .stamp { font-size: 16px; right: 10px; padding: 4px 10px; } }
 
@@ -495,6 +505,9 @@ main:has(> .stage) { background: var(--stage); }
 .confetti-ticket { position: absolute; left: 0; top: 0; width: 14px; height: 9px; border-radius: 2px; will-change: transform, opacity;
   -webkit-mask: radial-gradient(circle at 50% 0, transparent 2px, #000 2.5px) top / 100% 51% no-repeat, radial-gradient(circle at 50% 100%, transparent 2px, #000 2.5px) bottom / 100% 51% no-repeat;
           mask: radial-gradient(circle at 50% 0, transparent 2px, #000 2.5px) top / 100% 51% no-repeat, radial-gradient(circle at 50% 100%, transparent 2px, #000 2.5px) bottom / 100% 51% no-repeat; }
+
+/* checkboxes: a comfortable size everywhere (their labels are the tap target too) */
+:where(input[type='checkbox']) { width: 20px; height: 20px; flex: none; margin-block: 2px 0; }
 
 /* line-up logos on the registration card (components/BandLogos.tsx) */
 .band-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
@@ -522,6 +535,13 @@ main:has(> .stage) { background: var(--stage); }
 .sleeve-art { position: relative; aspect-ratio: 1; border-radius: 22px; overflow: hidden; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid var(--line); }
 .sleeve-kind { align-self: flex-start; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
 .sleeve-word { position: relative; font-weight: 800; font-size: clamp(40px, 5vw, 56px); line-height: .9; letter-spacing: -0.04em; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  /* phones: shorter tiles, so a row of merch isn't a whole screen each */
+  .sleeve-art { aspect-ratio: 16 / 10; padding: 16px 18px; }
+  .sleeve-word { font-size: 38px; }
+  .merch-grid { gap: 28px 16px; }
+  .merch-points { min-width: 0; }
+}
 .sleeve-word.bn { font-weight: 700; letter-spacing: 0; line-height: 1.1; }
 .sleeve-info { display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .sleeve-title { margin: 0; font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: -0.02em; }
@@ -567,4 +587,9 @@ main:has(> .stage) { background: var(--stage); }
 @media (max-width: 899px) {
   .lyric-lines { padding-block: 30vh; }
   .lyric-line { font-size: 22px; }
+  /* the line buttons stay under your thumb while you scroll the song */
+  .lyr-ctrl { position: sticky; bottom: 0; z-index: 2; margin: 24px -12px 0; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--paper-2); }
+  .lyr-ctrl .btn { flex: 1 1 0; }
+  .lyr-pos { flex-basis: 100%; margin: 0; text-align: center; }
 }
+@media (hover: none) { .lyr-keys { display: none; } }

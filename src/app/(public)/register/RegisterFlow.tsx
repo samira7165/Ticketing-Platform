@@ -10,6 +10,7 @@ import { BandRow } from '@/components/BandLogos';
 import { QrBlock } from '@/components/QrBlock';
 import { PassArt } from '@/components/PassArt';
 import { TicketConfetti } from '@/components/motion/TicketConfetti';
+import { rememberMode } from '@/lib/experience';
 import { gsap, MOTION, prefersReducedMotion, useGSAP } from '@/lib/motion';
 
 type Step = 'form' | 'otp' | 'done';
@@ -172,7 +173,7 @@ export function RegisterFlow({ venue, bands = [], onPass, onClose }: {
             <label htmlFor="gp">Grameenphone number</label>
             <div className="input-gp">
               <span aria-hidden="true">GP</span>
-              <input id="gp" type="tel" inputMode="numeric" value={gpValue} disabled={sameAsPhone} onChange={(e) => setGp(e.target.value)} placeholder="017XXXXXXXX or 013XXXXXXXX" />
+              <input id="gp" type="tel" inputMode="numeric" value={gpValue} disabled={sameAsPhone} onChange={(e) => setGp(e.target.value)} placeholder="017XXXXXXXX" />
             </div>
             <label className="reg-check">
               <input type="checkbox" checked={sameAsPhone} onChange={(e) => setSameAsPhone(e.target.checked)} />
@@ -233,10 +234,18 @@ export function RegisterFlow({ venue, bands = [], onPass, onClose }: {
           {onClose ? (
             <button type="button" className="btn btn-sun" onClick={onClose}>Back to the show</button>
           ) : (
-            <>
-              <Link className="btn btn-sun" href="/merch">Grab free digital merch</Link>
-              <Link className="btn btn-ghost" href="/">Back to home</Link>
-            </>
+            <nav className="reg-mode" aria-labelledby="reg-mode-q">
+              <p id="reg-mode-q" className="reg-mode-q">How do you want to see the concert?</p>
+              <Link className="reg-mode-opt is-xp" href="/experience" onClick={() => rememberMode('immersive')}>
+                <span className="reg-mode-t">Immersive</span>
+                <span className="reg-mode-s">Stand in the 3D crowd, watch each band take the stage and request songs.</span>
+              </Link>
+              <Link className="reg-mode-opt" href="/" onClick={() => rememberMode('normal')}>
+                <span className="reg-mode-t">Normal site</span>
+                <span className="reg-mode-s">Simple pages for the line-up, merch, lyrics and games. Lighter on data.</span>
+              </Link>
+              <p className="reg-mode-note">You can switch any time from the menu.</p>
+            </nav>
           )}
         </div>
       )}

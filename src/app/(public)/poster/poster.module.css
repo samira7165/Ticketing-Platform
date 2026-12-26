@@ -28,6 +28,7 @@
 
 .swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .swatch { width: 30px; height: 30px; padding: 0; border: 2px solid var(--ink); border-radius: 50%; cursor: pointer; }
+@media (pointer: coarse) { .swatches { gap: 8px; } .swatch { width: 38px; height: 38px; } }
 .swatch[aria-pressed='true'] { outline: 3px solid var(--gp); outline-offset: 2px; }
 .picker { width: 34px; height: 34px; padding: 0; border: 2px dashed var(--ink); border-radius: 50%; background: none; cursor: pointer; }
 .picker::-webkit-color-swatch-wrapper { padding: 3px; }
