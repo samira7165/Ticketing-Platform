@@ -2,7 +2,7 @@
 
 // The 3D concert. Loaded with next/dynamic (ssr: false) by Experience.tsx, so none of three.js is in any other
 // page's bundle. Reads the shared `xp` state every frame; never re-renders on scroll.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { pathAt, XP } from '@/lib/experience';
@@ -14,6 +14,9 @@ import { Confetti } from './scene/Confetti';
 import { Effects } from './scene/Effects';
 import { damp, isMobileView, ORBIT_TARGET, STAGE, walkCurve } from './scene/layout';
 import { CameraProbe } from './hud/CameraProbe';
+
+// The band members on stage: their own chunk, fetched once the stage is showing.
+const Lineup = lazy(() => import('./lineup/Lineup'));
 
 /** How far along the walk the camera may go and still fit the whole LED wall across the screen (narrow portrait
  *  screens stop further back). The ending still walks all the way to the barrier. */
@@ -61,6 +64,7 @@ function CameraRig() {
     look: new THREE.Vector3(0, 4.6, -40),
     want: new THREE.Vector3(), wantLook: new THREE.Vector3(), p: new THREE.Vector3(),
     orbit: null as null | { r: number; az: number; el: number },
+    frame: 0, framePos: new THREE.Vector3(), frameLook: new THREE.Vector3(),
   }), []);
   const length = useMemo(() => walkCurve.getLength(), []);
   const fixed = DEV ? reviewCamera() : null;
@@ -106,7 +110,14 @@ function CameraRig() {
       const o = s.orbit;
       const elMin = Math.asin(THREE.MathUtils.clamp((XP.orbit.minY - ORBIT_TARGET.y) / o.r, -1, 1));
       const elMax = Math.asin(THREE.MathUtils.clamp((XP.orbit.maxY - ORBIT_TARGET.y) / o.r, -1, 1));
-      const az = o.az - xp.drag.az * DEG;
+      let az = o.az - xp.drag.az * DEG;
+      // Flat members on stage (photos, videos): never let the look-around reach their side-on view.
+      if (xp.lookClamp > 0) {
+        const lim = xp.lookClamp * DEG;
+        const a = Math.atan2(Math.sin(az), Math.cos(az));
+        const held = THREE.MathUtils.clamp(a, -lim, lim);
+        if (held !== a) { az = held; xp.drag.az = (o.az - az) / DEG; }
+      }
       const el = THREE.MathUtils.clamp(o.el + xp.drag.el * DEG, elMin, elMax);
       // Keep the drag inside the limits, so dragging back responds at once.
       xp.drag.el = (el - o.el) / DEG;
@@ -114,6 +125,14 @@ function CameraRig() {
       s.wantLook.copy(ORBIT_TARGET);
     } else {
       s.orbit = null;
+      // The line-up on stage: down from the walk into the pit, lower and closer, so every member fits the frame.
+      const f = xp.framing;
+      s.frame = damp(s.frame, f ? f.amount : 0, XP.lineup.camera.ease, dt);
+      if (f) { s.framePos.set(...f.pos); s.frameLook.set(...f.look); }
+      if (s.frame > 0.001) {
+        s.want.lerp(s.framePos, s.frame);
+        s.wantLook.lerp(s.frameLook, s.frame);
+      }
     }
 
     const follow = 1 - Math.exp(-(xp.orbiting ? 6 : 7) * dt);
@@ -122,8 +141,10 @@ function CameraRig() {
     cam.lookAt(s.look);
 
     // Turning the head with the cursor (scroll story only, devices with a mouse).
-    const yaw = xp.orbiting ? 0 : -xp.pointer.x * XP.look.yaw * DEG;
-    const pitch = xp.orbiting ? 0 : -xp.pointer.y * XP.look.pitch * DEG;
+    // Framed on the line-up, the head barely turns, so the band stays in shot.
+    const turn = xp.orbiting ? 0 : 1 - 0.85 * s.frame;
+    const yaw = -xp.pointer.x * XP.look.yaw * DEG * turn;
+    const pitch = -xp.pointer.y * XP.look.pitch * DEG * turn;
     s.yaw = damp(s.yaw, yaw, XP.look.ease, dt);
     s.pitch = damp(s.pitch, pitch, XP.look.ease, dt);
     cam.rotateY(s.yaw);
@@ -164,6 +185,7 @@ function Ready({ onReady }: { onReady: () => void }) {
 
 export default function StageScene({ available, onReady }: { available: string[]; onReady: () => void }) {
   const [visible, setVisible] = useState(true);
+  const [shown, setShown] = useState(false);
   const mobile = useMemo(() => isMobileView(), []);
   const images = useMemo(() => new Set(available), [available]);
 
@@ -193,7 +215,8 @@ export default function StageScene({ available, onReady }: { available: string[]
       <Effects />
       {process.env.NODE_ENV !== 'production' && <Stats />}
       <CameraProbe />
-      <Ready onReady={onReady} />
+      {shown && <Suspense fallback={null}><Lineup available={images} /></Suspense>}
+      <Ready onReady={() => { setShown(true); onReady(); }} />
     </Canvas>
   );
 }

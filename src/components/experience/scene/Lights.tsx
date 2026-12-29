@@ -51,18 +51,22 @@ export function Lights() {
   }), []);
 
   const target = useMemo(() => new THREE.Color(), []);
-  const ends = useMemo(() => ({ mix: 0, dim: 1 }), []);
+  const ends = useMemo(() => ({ mix: 0, dim: 1, level: 1, t: 0 }), []);
 
-  useFrame((state, dt) => {
-    const t = state.clock.elapsedTime;
+  useFrame((_, dt) => {
+    // The beams' own clock: it stops while a band's members come on stage, so the beams hold still.
+    if (!xp.beamsHold) ends.t += dt;
+    const t = ends.t;
     const b = burst();
+    ends.level = damp(ends.level, xp.stageDim, xp.stageDim < 1 ? 5 : 3, dt);
     ends.mix = damp(ends.mix, xp.phase === 'ending' ? 1 : 0, 2.5, dt);
     const e = ends.mix;
     const pulse = 0.75 + 0.25 * Math.sin(t * Math.PI * 4); // two soft pulses a second at the ending
     const colorRate = 1 - Math.exp(-2.2 * dt);
     // While a band is on the LED wall the beams ease off a little, so they don't wash out the screen.
     ends.dim = damp(ends.dim, xp.band >= 0 && xp.phase !== 'ending' ? XP.beamDimOnScreen : 1, 2, dt);
-    const dim = ends.dim;
+    const dim = ends.dim * ends.level;
+    let aims = 0;
     for (let i = 0; i < beams.length; i++) {
       const bm = beams[i];
       const edge = bm.x / (STAGE.width / 2);
@@ -82,9 +86,15 @@ export function Lights() {
         rz = THREE.MathUtils.lerp(rz, Math.PI - edge * 0.22 + Math.sin(t * 1.1) * 0.2, e);
       }
       bm.group.rotation.set(rx, 0, rz);
+      if (bm.hung && aims < xp.beamAims.length) {
+        // Where this beam meets the deck (the cone points down -y, turned by rx then rz): for the members' rim light.
+        const dy = -Math.cos(rz) * Math.cos(rx);
+        if (dy < -0.05) xp.beamAims[aims++] = bm.group.position.x + Math.sin(rz) * ((STAGE.height - bm.group.position.y) / dy);
+      }
       (bm.mat.uniforms.uColor.value as THREE.Color).lerp(beamTarget(i, target), colorRate);
       bm.mat.uniforms.uIntensity.value = (bm.hung ? 0.32 : 0.22) * dim * (1 + b * 1.6) * (1 - e + e * (0.55 + pulse * 0.35));
     }
+    xp.beamAimCount = aims;
     moodTarget(target);
     for (const h of haze) (h.mat.uniforms.uColor.value as THREE.Color).lerp(target, colorRate);
   });

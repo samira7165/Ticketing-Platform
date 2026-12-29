@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Metadata } from 'next';
 import { getContent } from '@/lib/content';
-import { lineupBands, lineupNames } from '@/lib/event';
+import { lineupBands, lineupNames, memberFiles } from '@/lib/event';
 import { BRAND } from '@/lib/experience';
 import { Experience } from '@/components/experience/Experience';
 import './experience.css';
@@ -22,7 +22,8 @@ function renderExperience() {
   const content = getContent();
   // Only images that exist are handed to the page, so missing logos, photos and brand art fall back without 404s.
   const bands = lineupBands(lineupNames(content.nights[0]));
-  const paths = [...bands.flatMap((b) => [b.logo, ...b.members.map((m) => m.photo)]), BRAND.sign, BRAND.screen, ...BRAND.logo];
+  // Members: photo, WebP copy, depth map, videos, poster, splat (lib/event.ts memberFiles).
+  const paths = [...bands.flatMap((b) => [b.logo, ...b.members.flatMap(memberFiles)]), BRAND.sign, BRAND.screen, ...BRAND.logo];
   const available = paths.filter((p) => existsSync(join(process.cwd(), 'public', p)));
   return (
     <main className="xp-main">

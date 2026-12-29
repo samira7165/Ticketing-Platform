@@ -171,6 +171,62 @@ Admin:
 - The home page links to it ("Enter the experience") and so does the nav ("Immersive"). The last choice is kept in
   `localStorage` (`gpc-mode`) only to word that link; nobody is redirected.
 
+#### Band members on stage
+
+On each band's second step the members rise onto the stage as photo cut-outs (see `MEMBERS_PLAN.md`). To add a band's
+members:
+
+1. Put one full-body photo per member (feet in shot, from the band or the organisers, never from the internet) in
+   `assets-src/members/<band-id>/<member-slug>.jpg`. The band id is the logo slug in `src/lib/bands.ts`.
+2. Run `node scripts/prepare-members.mjs` (or `… <band-id>` for one band). Photos that already have a transparent
+   background are used as they are; others need `rembg` on your PATH (`pip install "rembg[cli]"`), or cut them out
+   yourself. Out come `public/bands/<band-id>/members/<slug>.png` + `.webp`, trimmed and 1600 px tall. Set
+   `MEMBERS_DEPTH_CMD` to also make an optional depth map (desktop relief).
+3. Paste the printed lines into `BAND_MEMBERS` in `src/lib/event.ts` and fill in names, roles and an optional `bio`.
+   The line-up order comes from the roles (vocals centre, guitars beside, bass next, keys at the side, drums on the
+   riser); `position: 'left-2'` etc. overrides it.
+
+A member without a photo shows as a dark silhouette. Every number (spacing, timings, lights, camera) is in `XP.lineup`
+in `src/lib/experience.ts`. To check the line-up without real photos, run `node scripts/make-test-members.mjs` once and
+open `/experience?members=test` on the dev server (the first three bands get 7, 4 and 5 grey test members).
+
+**Real footage (video members).** A member filmed on a green screen plays as a looping cut-out instead of a photo.
+Each member is shown as the best option available: a Gaussian splat, then video, then photo, then a silhouette.
+
+1. Film each member alone, full body with the feet in shot, 8–15 s in an idle concert pose with natural movement,
+   in front of an evenly lit green screen. Put the clips in `assets-src/members/<band-id>/<member-slug>.mp4` (or `.mov`).
+2. Run `node scripts/prepare-member-video.mjs` (or `… <band-id>`). It needs ffmpeg and ffprobe on your PATH. It does
+   these steps:
+   - keys out the green, including where the green falls into shadow, while keeping black clothes and hair;
+   - removes green spill and softens the edge by 1 px;
+   - crops to the person and scales to 1600 px tall;
+   - crossfades the last 0.3 s into the first, so the loop has no seam.
+
+   It writes `<slug>.webm` (VP9 with alpha), `<slug>-720.webm` for phones and a `<slug>.png`/`.webp` poster frame, and
+   warns if a clip is over 3 MB (trim with `--start`/`--end`). If green remains, lower `--high` (default 55). If the
+   person's edges go see-through, raise `--low` (default 20).
+3. Add the printed `video: { … }` to each member in `BAND_MEMBERS`, plus `height` (1.70–1.85 m) if you know it.
+
+**Safari** can't play VP9 with alpha. It needs HEVC with alpha in a `.mov`, which only Apple's encoder writes, so this
+step needs a Mac:
+
+1. Run the script with `--prores` to also get `<slug>.prores.mov` (ProRes 4444 with alpha).
+2. On a Mac, run either:
+   `avconvert --preset PresetHEVCHighestQualityWithAlpha --source <slug>.prores.mov --output <slug>.mov`
+   or `ffmpeg -i <slug>.prores.mov -c:v hevc_videotoolbox -alpha_quality 0.75 -tag:v hvc1 -b:v 2M <slug>.mov`.
+3. Put `<slug>.mov` next to the WebM and add `mov: '/bands/<id>/members/<slug>.mov'` to the member's `video`.
+
+Without it, Safari shows the poster frame.
+
+**Gaussian splats (optional, real 3D).** A member with `splat: '/bands/<id>/members/<slug>.splat'` (`.ply` and `.spz`
+work too) is drawn as a splat with Spark (`@sparkjsdev/spark`). It is fitted to the member's height with the feet on
+the stage, and the camera may look all the way around it. Splats load only on desktops with a fast connection; phones,
+slow connections and Data Saver get the video or photo. Captures are usually stored upside down (y-down), and that is
+the default. Set `splatUp: 'y'` if a splat appears upside down.
+
+To try all three, run `node scripts/make-test-videos.mjs` and then `node scripts/prepare-member-video.mjs test`. In the
+`?members=test` line-up, Warfaze then has two video members and a splat member, and Miles has one video member.
+
 ### FFmpeg (required for the music library)
 
 Uploads are analysed and clips are cut with FFmpeg on the server (no paid or third-party APIs).

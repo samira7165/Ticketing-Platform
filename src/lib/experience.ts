@@ -34,11 +34,48 @@ export const XP = {
   // LED wall brightness (above 1 glows through Bloom; too high and text blurs).
   screenGlow: 0.92,
   vignette: { offset: 1.05, darkness: 1.1 },
+  // Film grain over the whole frame (0 = none), so the filmed band members and the 3D share one "camera".
+  grain: 0.035,
+  // Depth of field while a band's members are on stage (desktop): blur per metre away from them, and its maximum.
+  dof: { aperture: 0.00022, maxBlur: 0.0035 },
   // Beam colours before the first band (the photo's mix: white, blue, pink, amber). Each band's own colour is in
   // lineupBands (lib/event.ts) and tints the beams, haze and crowd rim light while that band is on the screen.
   arrivalColors: ['#FFFFFF', '#19AAF8', '#FF3D8B', '#FFB020'],
   // The LED wall's glitch transition between bands, in seconds.
   glitch: 0.45,
+  // The band line-up on stage (a band's second step; see MEMBERS_PLAN.md). Distances in metres, times in seconds.
+  lineup: {
+    height: 1.85, // the tallest a member can be, for framing the camera
+    // A member's real height: members[].height, kept within min…max (people on a stage read as 1.70–1.85 m).
+    person: { height: 1.78, min: 1.7, max: 1.85 },
+    spacing: { wide: 1.7, portrait: 1.05 }, // between members in the front row
+    maxWidth: 14, // the front row never gets wider than this
+    front: -5, // stage z of the middle of the front row, 4 m in front of the arch screen (at -9); the ends curve back by `arc`
+    arc: 1.5,
+    riser: { w: 3.2, d: 2.2, h: 0.9, z: -7.4 }, // the drum riser, back centre
+    dimTo: 0.2, // stage light level while the members come on
+    enterDelay: 0.35, // after the step starts, before the first member
+    stagger: 0.18, // between members coming on, left to right
+    lift: 0.6, // a member's rise from under the stage
+    overshoot: 1.5, // how far the rise overshoots before it settles (easeOutBack strength)
+    warm: 0.5, // white spotlight → band colour, after the rise
+    exitStagger: 0.09, // between members sinking away, in reverse order
+    exitLift: 0.3, // a member's sink
+    hoverScale: 1.04,
+    dimOthers: 0.72, // light level of the other members while one is hovered or focused
+    light: 0.8, // photo / video brightness under its spotlight (higher blooms white clothes)
+    ambient: 0.22, // how much of the stage's mood colour also falls on the members
+    lookClamp: 35, // degrees either side of the stage front the look-around may turn while flat members are on stage
+    rim: 1.6, // strength of the band-coloured backlight on the edges
+    depth: 0.25, // relief from a depth map, desktop only
+    texture: { desktop: 2048, mobile: 1024 }, // longest side of a member photo once loaded
+    // Camera while the members are on: this high, with this much room either side of the line-up (the distance is
+    // worked out from the line-up's width and height and the screen's shape, so heads and labels always fit).
+    // fill: the share of the screen's width the line-up may take (the HUD's side panels need the rest).
+    // height: just above the deck (1.8 m), so we look up at the band a little and still see their feet over the
+    // stage's front edge (from any lower, the edge hides them).
+    camera: { height: 2.15, margin: 0.6, ease: 2.2, fill: { wide: 0.7, portrait: 0.94 } },
+  },
 } as const;
 
 // ── The story ──

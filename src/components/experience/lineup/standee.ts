@@ -1,0 +1,255 @@
+// The pieces of a band member on stage: the photo standee's material, the silhouette used when there's no photo,
+// photo loading, the soft contact shadow, the ankle haze, and the low-poly props (mic stands, drum kit, amps).
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { XP } from '@/lib/experience';
+import type { Slot } from './layout';
+
+const L = XP.lineup;
+
+/**
+ * The standee, for photos and video alike: the footage, unlit, multiplied by the light that falls on it (the member's
+ * spotlight plus the stage's mood colour, set per frame from the scene), with a slight contrast lift so it sits in the
+ * same contrasty stage light as the 3D around it. Edges: the alpha is eroded by ~1.5 px and softened by a small blur,
+ * and any green left at the edge is pulled out (despill), so there's no halo and no hard cut line. A rim light in the
+ * band colour runs inside the edge, stronger at the top and on the side facing the nearest beam (uRimSide: -1 left …
+ * 1 right). With a depth map the plane is subdivided and pushed forward (desktop photos only).
+ */
+export function standeeMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: null as THREE.Texture | null },
+      uDepth: { value: null as THREE.Texture | null },
+      uDepthAmt: { value: 0 },
+      uTexel: { value: new THREE.Vector2(1 / 512, 1 / 1024) },
+      uLight: { value: new THREE.Color(0, 0, 0) },
+      uContrast: { value: 1.08 },
+      uRim: { value: new THREE.Color('#ffffff') },
+      uRimAmt: { value: 0 },
+      uRimSide: { value: 0 },
+      uOpacity: { value: 1 },
+      // 1 for video: three uploads video frames as they are (sRGB), unlike images, so this shader decodes them.
+      uSrgb: { value: 0 },
+    },
+    transparent: true,
+    vertexShader: /* glsl */ `uniform sampler2D uDepth;
+uniform float uDepthAmt;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec3 p = position;
+  if (uDepthAmt > 0.0) p.z += texture2D(uDepth, uv).r * uDepthAmt;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`,
+    fragmentShader: /* glsl */ `uniform sampler2D uMap;
+uniform vec2 uTexel;
+uniform vec3 uLight, uRim;
+uniform float uContrast, uRimAmt, uRimSide, uOpacity, uSrgb;
+varying vec2 vUv;
+vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+float a(vec2 o) { return texture2D(uMap, vUv + o * uTexel).a; }
+void main() {
+  vec4 c = texture2D(uMap, vUv);
+  if (uSrgb > 0.5) c.rgb = toLinear(c.rgb);
+  // Erode (nearest transparency ~1.5 px away) and soften (the four diagonals 1 px away), then a smooth ramp.
+  float er = min(min(a(vec2(1.5, 0.0)), a(vec2(-1.5, 0.0))), min(a(vec2(0.0, 1.5)), a(vec2(0.0, -1.5))));
+  float bl = (a(vec2(1.0, 1.0)) + a(vec2(-1.0, 1.0)) + a(vec2(1.0, -1.0)) + a(vec2(-1.0, -1.0))) * 0.25;
+  float alpha = smoothstep(0.1, 0.9, min(c.a, mix(er, bl, 0.5)));
+  if (alpha < 0.02) discard;
+  // Despill: no channel of green beyond what red and blue allow.
+  c.g = min(c.g, max(c.r, c.b) * 1.05 + 0.02);
+  vec3 col = clamp((c.rgb - 0.5) * uContrast + 0.5, 0.0, 1.0) * uLight;
+  // Rim: inside the edge (nearest transparency within 5 px), weighted to the side that faces the beam.
+  float n5 = min(min(a(vec2(5.0, 0.0)), a(vec2(-5.0, 0.0))), min(a(vec2(0.0, 5.0)), min(a(vec2(3.5, 3.5)), a(vec2(-3.5, 3.5)))));
+  float side = a(vec2(-5.0, 0.0)) - a(vec2(5.0, 0.0)); // > 0: the edge faces right
+  float facing = 0.45 + 0.55 * clamp(0.5 + 0.5 * side * uRimSide, 0.0, 1.0);
+  col += uRim * uRimAmt * (1.0 - n5) * facing * (0.35 + 0.65 * vUv.y);
+  gl_FragColor = vec4(col, alpha * uOpacity);
+}`,
+  });
+}
+
+// ── Silhouette, when a member has no photo yet (the crowd's flat dark look, facing the crowd) ──
+let silhouettes: Map<string, THREE.CanvasTexture> | null = null;
+/** A dark full-body figure; guitarists and bassists hold an instrument. Width : height = 0.5. */
+export function silhouette(role: Slot['role']) {
+  silhouettes ??= new Map();
+  const key = role === 'guitar' || role === 'bass' ? 'guitar' : role === 'vocal' ? 'vocal' : 'plain';
+  let t = silhouettes.get(key);
+  if (t) return t;
+  const W = 256;
+  const H = 512;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#16171c';
+  g.strokeStyle = '#16171c';
+  g.lineCap = 'round';
+  const cx = W / 2;
+  // head, neck, torso
+  g.beginPath(); g.ellipse(cx, 52, 25, 31, 0, 0, Math.PI * 2); g.fill();
+  g.fillRect(cx - 10, 76, 20, 22);
+  g.beginPath();
+  g.moveTo(cx - 52, 104); g.quadraticCurveTo(cx, 88, cx + 52, 104);
+  g.lineTo(cx + 44, 270); g.lineTo(cx - 44, 270); g.closePath(); g.fill();
+  // legs
+  g.lineWidth = 34;
+  g.beginPath(); g.moveTo(cx - 22, 262); g.lineTo(cx - 28, 496); g.stroke();
+  g.beginPath(); g.moveTo(cx + 22, 262); g.lineTo(cx + 28, 496); g.stroke();
+  // arms
+  g.lineWidth = 22;
+  if (key === 'guitar') {
+    g.beginPath(); g.moveTo(cx - 48, 112); g.quadraticCurveTo(cx - 62, 190, cx - 18, 214); g.stroke();
+    g.beginPath(); g.moveTo(cx + 48, 112); g.quadraticCurveTo(cx + 70, 160, cx + 62, 176); g.stroke();
+    // the instrument across the body
+    g.beginPath(); g.ellipse(cx - 18, 228, 46, 36, -0.5, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 12;
+    g.beginPath(); g.moveTo(cx - 10, 214); g.lineTo(cx + 92, 150); g.stroke();
+  } else if (key === 'vocal') {
+    g.beginPath(); g.moveTo(cx - 48, 112); g.quadraticCurveTo(cx - 64, 200, cx - 54, 262); g.stroke();
+    g.beginPath(); g.moveTo(cx + 48, 112); g.quadraticCurveTo(cx + 60, 120, cx + 20, 70); g.stroke(); // mic to mouth
+  } else {
+    g.beginPath(); g.moveTo(cx - 48, 112); g.quadraticCurveTo(cx - 64, 200, cx - 54, 262); g.stroke();
+    g.beginPath(); g.moveTo(cx + 48, 112); g.quadraticCurveTo(cx + 64, 200, cx + 54, 262); g.stroke();
+  }
+  t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  silhouettes.set(key, t);
+  return t;
+}
+
+// ── Photos ──
+/** pad: the transparent margin above the head and below the feet, as a share of the height (20 px from the scripts). */
+export type Photo = { texture: THREE.Texture; aspect: number; texel: THREE.Vector2; depth: THREE.Texture | null; pad: number };
+/** The scripts pad every cut-out with 20 px of transparency above and below. */
+export const PAD_PX = 20;
+const photos = new Map<string, Promise<Photo | null>>();
+const ready = new Map<string, Photo | null>();
+
+function loadImg(src: string) {
+  return new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+/** Loads a member's cut-out (the WebP copy when there is one), capped at `max` px, and its depth map if wanted. */
+export function loadPhoto(photo: string, depth: string | undefined, available: Set<string>, max: number, withDepth: boolean) {
+  const webp = photo.replace(/\.png$/, '.webp');
+  const src = available.has(webp) ? webp : available.has(photo) ? photo : null;
+  if (!src) return Promise.resolve(null);
+  let p = photos.get(src);
+  if (!p) {
+    p = Promise.all([loadImg(src), withDepth && depth && available.has(depth) ? loadImg(depth) : Promise.resolve(null)]).then(([img, dimg]) => {
+      if (!img) { ready.set(src, null); return null; }
+      const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      let texture: THREE.Texture;
+      let w = img.naturalWidth;
+      let h = img.naturalHeight;
+      if (scale < 1) {
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+        const cv = document.createElement('canvas');
+        cv.width = w;
+        cv.height = h;
+        cv.getContext('2d')!.drawImage(img, 0, 0, w, h);
+        texture = new THREE.CanvasTexture(cv);
+      } else {
+        texture = new THREE.Texture(img);
+        texture.needsUpdate = true;
+      }
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      let dtex: THREE.Texture | null = null;
+      if (dimg) { dtex = new THREE.Texture(dimg); dtex.needsUpdate = true; }
+      const out: Photo = { texture, aspect: w / h, texel: new THREE.Vector2(1 / w, 1 / h), depth: dtex, pad: PAD_PX / img.naturalHeight };
+      ready.set(src, out);
+      return out;
+    });
+    photos.set(src, p);
+  }
+  return p;
+}
+/** The loaded photo for a member right now (undefined while loading, null when there is none). */
+export function photoNow(photo: string, available: Set<string>) {
+  const webp = photo.replace(/\.png$/, '.webp');
+  const src = available.has(webp) ? webp : available.has(photo) ? photo : null;
+  return src ? ready.get(src) : null;
+}
+/** Frees every loaded photo except those listed (the current and the next band's). */
+export function disposePhotosExcept(keep: Set<string>) {
+  for (const [src, p] of ready) {
+    if (keep.has(src) || keep.has(src.replace(/\.webp$/, '.png'))) continue;
+    p?.texture.dispose();
+    p?.depth?.dispose();
+    ready.delete(src);
+    photos.delete(src);
+  }
+}
+
+// ── Floor pieces ──
+/** A soft dark ellipse under the feet. */
+export function shadowMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uOpacity: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `uniform float uOpacity; varying vec2 vUv;
+void main() { vec2 d = (vUv - 0.5) * 2.0; float a = 1.0 - smoothstep(0.0, 1.0, dot(d, d)); gl_FragColor = vec4(0.0, 0.0, 0.0, a * a * uOpacity); }`,
+  });
+}
+
+/** Low haze at ankle height across the line-up: brightest at the floor, gone by knee height, soft at the ends. */
+export function hazeMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color('#ffffff') }, uOpacity: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv;
+void main() { float y = 1.0 - smoothstep(0.0, 1.0, vUv.y); float x = smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
+gl_FragColor = vec4(uColor * y * y * x * uOpacity, 1.0); }`,
+  });
+}
+
+// ── Props: one merged dark mesh per line-up ──
+const cyl = (r0: number, r1: number, h: number, x: number, y: number, z: number, seg = 10) =>
+  new THREE.CylinderGeometry(r0, r1, h, seg).translate(x, y + h / 2, z);
+const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
+
+/** Mic stands in front of singers, a drum kit on the riser, an amp behind each guitarist and bassist, and the riser. */
+export function buildProps(slots: Slot[], riser: { w: number; d: number; h: number; zWorld: number; y: number }, deckY: number) {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const s of slots) {
+    if (s.role === 'vocal') {
+      const z = s.z + 0.45;
+      parts.push(cyl(0.16, 0.16, 0.03, s.x, s.y, z, 14), cyl(0.012, 0.012, 1.45, s.x, s.y, z, 6));
+      parts.push(new THREE.CylinderGeometry(0.025, 0.018, 0.16, 8).rotateX(-1.2).translate(s.x, s.y + 1.52, z - 0.05));
+    }
+    if (s.role === 'guitar' || s.role === 'bass') parts.push(box(0.7, 0.75, 0.38, s.x, deckY, s.z - 1));
+  }
+  const drums = slots.find((s) => s.drums);
+  if (drums) {
+    const y = riser.y;
+    const z = riser.zWorld + 0.55;
+    parts.push(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 16).rotateX(Math.PI / 2).translate(0, y + 0.29, z)); // bass drum
+    parts.push(cyl(0.18, 0.18, 0.2, -0.45, y + 0.55, z - 0.1, 12), cyl(0.18, 0.18, 0.2, 0.45, y + 0.55, z - 0.1, 12)); // toms
+    parts.push(cyl(0.2, 0.2, 0.42, 0.75, y, z - 0.25, 12), cyl(0.19, 0.19, 0.12, -0.7, y + 0.5, z - 0.1, 12)); // floor tom, snare
+    for (const [x, h] of [[-1.05, 1.15], [1.1, 1.25], [-0.6, 1.3]] as const) {
+      parts.push(cyl(0.01, 0.01, h, x, y, z - 0.2, 6), cyl(0.24, 0.24, 0.01, x, y + h, z - 0.2, 16)); // cymbal stands
+    }
+  }
+  if (drums) parts.push(box(riser.w, riser.h, riser.d, 0, deckY, riser.zWorld));
+  if (!parts.length) return null;
+  const geo = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)).map((p) => { p.deleteAttribute('uv'); return p; }));
+  parts.forEach((p) => p.dispose());
+  return geo;
+}
+
+export const propMaterial = new THREE.MeshStandardMaterial({ color: '#111216', roughness: 0.7, metalness: 0.2 });

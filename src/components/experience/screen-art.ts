@@ -1,6 +1,6 @@
 // Draws what the LED screen shows, onto plain canvases that the scene uses as glowing textures.
 // Before the first band: the official Cholo Bangladesh logo. Then each band of the line-up (lib/event.ts): its logo
-// and name, then its members. A missing image shows the name in big type instead;
+// and name, then the logo small while its members stand on the stage. A missing image shows the name in big type instead;
 // the page only passes paths that exist on disk, so nothing 404s.
 import type { Band } from '@/lib/event';
 import { BRAND, pad2 } from '@/lib/experience';
@@ -9,8 +9,6 @@ export const SCREEN = { w: 1024, h: 560 };
 
 
 const INK = '#F3EEE4';
-const STAGE = '#141311';
-const MUTED = '#A9A293';
 const IDLE_TOP = '#1466e0';
 
 type Fonts = { display: string; body: string; mono: string; bn: string };
@@ -51,7 +49,7 @@ export function loadImage(src: string, available: Set<string>) {
 /** Loads a band's logo and member photos (called for the current and the next band only). */
 export function preloadBand(band: Band | undefined, available: Set<string>) {
   if (!band) return Promise.resolve();
-  return Promise.all([loadImage(band.logo, available), ...band.members.map((m) => loadImage(m.photo, available))]).then(() => {});
+  return loadImage(band.logo, available).then(() => {});
 }
 const img = (src: string) => loaded.get(src) ?? null;
 
@@ -69,13 +67,6 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, weight: number, fa
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
-}
-
-function drawCover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, w: number, h: number) {
-  const s = Math.max(w / image.width, h / image.height);
-  const iw = image.width * s;
-  const ih = image.height * s;
-  ctx.drawImage(image, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
 }
 
 function drawContain(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, w: number, h: number) {
@@ -164,59 +155,33 @@ export function drawScreen(ctx: CanvasRenderingContext2D, view: ScreenView) {
     ctx.fillStyle = band.color;
     ctx.fillText(`BAND ${pad2(view.index + 1)} / ${pad2(view.total)}  ·  NIGHT ${pad2(band.night)}`, w / 2, h - 44);
   } else {
+    // The members are on the stage itself now (lineup/Lineup.tsx): the wall keeps the band's logo, small, at the top,
+    // and leaves the rest dark so it doesn't compete with them.
     const { band } = view;
     ctx.fillStyle = band.color;
-    ctx.globalAlpha = 0.14;
+    ctx.globalAlpha = 0.1;
     ctx.fillRect(0, 0, w, h);
     ctx.globalAlpha = 1;
-    ctx.textAlign = 'left';
-    ctx.font = `500 20px ${fonts.mono}`;
-    ctx.fillStyle = band.color;
-    ctx.fillText(`THE BAND  ·  ${pad2(view.index + 1)} / ${pad2(view.total)}`, 56, 70);
-    fitText(ctx, band.name, 800, fonts.display, w - 112, 56);
-    ctx.fillStyle = INK;
-    ctx.fillText(band.name, 56, 128);
-
-    const n = band.members.length;
-    const gap = 22;
-    const cardW = Math.min(200, (w - 112 - gap * (n - 1)) / n);
-    const cardH = 330;
-    const x0 = (w - (cardW * n + gap * (n - 1))) / 2;
-    const y0 = 168;
-    band.members.forEach((m, i) => {
-      const x = x0 + i * (cardW + gap);
-      roundRect(ctx, x, y0, cardW, cardH, 18);
-      ctx.fillStyle = '#1F1D1A';
+    ctx.textAlign = 'center';
+    const logo = img(band.logo);
+    if (logo) {
+      const s = Math.min(340 / logo.width, 130 / logo.height);
+      const lw = logo.width * s;
+      const lh = logo.height * s;
+      const pad = 14;
+      // Low enough to stay in shot when the camera drops to frame the line-up.
+      const top = 120;
+      roundRect(ctx, (w - lw) / 2 - pad, top, lw + pad * 2, lh + pad * 2, 14);
+      ctx.fillStyle = band.logoBg ?? '#0b0b0b';
       ctx.fill();
-      ctx.save();
-      roundRect(ctx, x, y0, cardW, cardH - 92, 18);
-      ctx.clip();
-      const photo = img(m.photo);
-      if (photo) {
-        drawCover(ctx, photo, x, y0, cardW, cardH - 92);
-      } else {
-        // A portrait silhouette in the band's colour.
-        ctx.fillStyle = band.color;
-        ctx.globalAlpha = 0.35;
-        ctx.fillRect(x, y0, cardW, cardH - 92);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = STAGE;
-        ctx.beginPath();
-        ctx.arc(x + cardW / 2, y0 + 92, 42, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(x + cardW / 2, y0 + cardH - 92, cardW * 0.42, 84, 0, Math.PI, 0);
-        ctx.fill();
-      }
-      ctx.restore();
-      ctx.textAlign = 'left';
-      fitText(ctx, m.name, 700, fonts.body, cardW - 28, 22);
+      ctx.drawImage(logo, (w - lw) / 2, top + pad, lw, lh);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fill();
+    } else {
+      fitText(ctx, band.name, 800, fonts.display, 520, 64);
       ctx.fillStyle = INK;
-      ctx.fillText(m.name, x + 14, y0 + cardH - 52);
-      ctx.font = `500 15px ${fonts.mono}`;
-      ctx.fillStyle = MUTED;
-      ctx.fillText(m.role.toUpperCase(), x + 14, y0 + cardH - 24);
-    });
+      ctx.fillText(band.name, w / 2, 200);
+    }
   }
   scanlines(ctx, w, h);
   ctx.restore();

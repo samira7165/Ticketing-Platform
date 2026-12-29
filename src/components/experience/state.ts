@@ -21,6 +21,21 @@ export const xp = {
   story: { firstBand: 2, ending: 2 },
   /** Set by the scene once the first frame has drawn. */
   ready: false,
+  /** The band line-up (lineup/Lineup.tsx) drives these while members come on stage: the stage light level (0–1),
+   *  frozen beams, a pyro cue (performance.now()), and where the camera should frame the line-up (null = walk). */
+  stageDim: 1,
+  beamsHold: false,
+  pyroAt: -1e9,
+  framing: null as null | { pos: [number, number, number]; look: [number, number, number]; amount: number },
+  /** While flat (photo / video) members are on stage: how far (degrees) the look-around may turn from the stage front,
+   *  so they're never seen side-on. 0 = no limit. */
+  lookClamp: 0,
+  /** A splat member is showing (the depth of field skips frames with splats: they don't write depth). */
+  splatsOn: false,
+  /** Where the hung beams currently hit the deck (x, metres), written by scene/Lights.tsx: the rim light on a member
+   *  is stronger on the side facing the nearest one. */
+  beamAims: new Float32Array(16),
+  beamAimCount: 0,
 };
 
 export type XpState = typeof xp;

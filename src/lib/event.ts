@@ -82,10 +82,44 @@ export const SONGS: Song[] = [
 
 // Immersive mode (/experience): the bands that appear one by one on the arch screen, in line-up order (Admin →
 // Content, headliner first, like the home page). Names come from the line-up and logos from lib/bands.ts. Members
-// and songs are placeholders until the artists have given permission: member photos go in
-// public/bands/<id>/member-1.jpg, member-2.jpg… (a missing photo shows a silhouette instead).
-// `color` tints the stage lights while that band is on the screen. `night` is 1: Cholo Bangladesh is one night.
-export type BandMember = { name: string; role: string; photo: string };
+// and songs are placeholders until the artists have given permission. Members come from BAND_MEMBERS below; their
+// photos are full-body cut-outs in public/bands/<id>/members/ (made by scripts/prepare-members.mjs). A missing photo
+// shows a silhouette instead. `color` tints the stage lights while that band is on stage. `night` is 1.
+/** Where a member stands in the 3D line-up, when the automatic order (by role) isn't right. */
+export type MemberSpot = 'center' | 'left-1' | 'left-2' | 'left-3' | 'left-4' | 'right-1' | 'right-2' | 'right-3' | 'right-4' | 'drums';
+export type BandMember = {
+  name: string;
+  role: string;
+  /** Full-body cut-out PNG with a transparent background. A .webp beside it is used when it exists. */
+  photo: string;
+  /** Optional depth map for the photo (white = near), for a little real relief on desktop. */
+  depth?: string;
+  position?: MemberSpot;
+  bio?: string;
+  /** Real height in metres (1.70–1.85; 1.78 when not given). Sets the cut-out's size on stage. */
+  height?: number;
+  /** A short looping clip of the member, cut out (scripts/prepare-member-video.mjs). Played in place of the photo.
+   *  webm: VP9 with alpha (Chrome, Edge, Firefox; a "-720.webm" beside it is used on phones); mov: HEVC with alpha
+   *  (Safari); poster: the frame shown until it plays, and if it can't (defaults to the photo). */
+  video?: { webm?: string; mov?: string; poster?: string };
+  /** A Gaussian splat of the member (.splat, .ply or .spz), shown on fast desktop connections: real 3D, so the camera
+   *  may look around it freely. Captures are usually stored y-down; set splatUp: 'y' if it shows upside down. */
+  splat?: string;
+  splatUp?: 'y' | '-y';
+};
+
+/** Every file a member may use, for the page's list of what exists on disk. */
+export function memberFiles(m: BandMember): string[] {
+  const v = m.video;
+  return [
+    m.photo, m.photo.replace(/\.png$/, '.webp'),
+    ...(m.depth ? [m.depth] : []),
+    ...(v?.webm ? [v.webm, v.webm.replace(/\.webm$/, '-720.webm')] : []),
+    ...(v?.mov ? [v.mov] : []),
+    ...(v?.poster ? [v.poster, v.poster.replace(/\.png$/, '.webp')] : []),
+    ...(m.splat ? [m.splat] : []),
+  ];
+}
 export type Band = {
   id: string;
   name: string;
@@ -101,6 +135,19 @@ export type Band = {
 // Stage colours, given to the bands in turn: GP blue, pink, amber, green, violet, coral.
 const BAND_COLORS = ['#19AAF8', '#FF3D8B', '#FFB020', '#3DDC84', '#8B5CFF', '#FF6B4A'];
 const MEMBERS = 4;
+const memberPhoto = (band: string, slug: string) => `/bands/${band}/members/${slug}.png`;
+
+/**
+ * Band members by band id (the id is the logo slug in lib/bands.ts, e.g. 'warfaze'). Fill these in once a band has
+ * sent its details and photos; photo slugs match the files scripts/prepare-members.mjs writes. Bands not listed here
+ * show four placeholder members. Roles drive the stage order: "vocal" stands in the middle, "drum" goes on the riser.
+ *
+ *   warfaze: [
+ *     { name: '[MEMBER NAME]', role: 'Lead vocals', photo: memberPhoto('warfaze', 'member-1') },
+ *     { name: '[MEMBER NAME]', role: 'Drums', photo: memberPhoto('warfaze', 'member-2'), bio: 'One line about them.' },
+ *   ],
+ */
+export const BAND_MEMBERS: Record<string, BandMember[]> = {};
 
 /** The line-up's band names in show order: the headliner first (if set), then every other band. */
 export function lineupNames(night: { headliner?: string; bands?: string[] } | undefined): string[] {
@@ -123,7 +170,7 @@ export function lineupBands(names: string[]): Band[] {
       logo: known?.logo ?? `/bands/${id}/logo.png`,
       logoBg: known?.bg,
       color: BAND_COLORS[i % BAND_COLORS.length],
-      members: Array.from({ length: MEMBERS }, (_, k) => ({ name: '[MEMBER NAME]', role: '[ROLE]', photo: `/bands/${id}/member-${k + 1}.jpg` })),
+      members: BAND_MEMBERS[id] ?? Array.from({ length: MEMBERS }, (_, k) => ({ name: '[MEMBER NAME]', role: '[ROLE]', photo: memberPhoto(id, `member-${k + 1}`) })),
       songs: ['[SONG TITLE 1]', '[SONG TITLE 2]', '[SONG TITLE 3]', '[SONG TITLE 4]'],
     };
   });

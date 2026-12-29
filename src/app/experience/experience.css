@@ -17,6 +17,29 @@ html.xp-snap { scroll-snap-type: y proximity; }
 .xp-step { height: 100vh; scroll-snap-align: start; }
 .xp-drag { position: fixed; inset: 0; z-index: 5; cursor: grab; touch-action: none; }
 .xp-drag:active { cursor: grabbing; }
+/* The band's members on stage (lineup/LineupLayer.tsx): name labels, a button over each body, a tooltip. Above the
+   canvas, under the HUD; positions are set from the 3D scene every frame. */
+.xp-lineup { position: fixed; inset: 0; z-index: 6; pointer-events: none; }
+.xp-member-hit { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; pointer-events: auto; visibility: hidden; }
+.xp-member-hit { z-index: 2; }
+.xp-member-hit.is-back { z-index: 1; } /* the drummer stands behind the front line */
+.xp-member-hit:focus-visible { outline: 3px solid #19AAF8; outline-offset: 4px; }
+.xp-member-label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 8px; border-radius: 8px;
+  background: rgba(14, 13, 11, .72); color: #F3EEE4; white-space: nowrap; opacity: 0; transition: background-color .15s ease; }
+.xp-member-label strong { font: 700 15px/1.1 var(--display); letter-spacing: -.01em; }
+.xp-member-label span { font: 500 10.5px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: #C9C2B3; }
+.xp-member-label.is-lit { background: rgba(243, 238, 228, .94); color: #141311; }
+.xp-member-label.is-lit span { color: #3a3833; }
+.xp-member-tip { position: absolute; left: 0; top: 0; padding: 8px 12px; border-radius: 10px; white-space: nowrap; opacity: 0; transition: opacity .15s ease;
+  background: rgba(14, 13, 11, .8); border: 1px solid rgba(243, 238, 228, .16); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  color: #C9C2B3; font: 500 13px/1.2 var(--body); }
+.xp-member-tip strong { color: #F3EEE4; font-family: var(--display); }
+@media (max-width: 640px) {
+  .xp-member-label { padding: 3px 6px; }
+  .xp-member-label strong { font-size: 13px; }
+  .xp-member-label span { display: none; }
+}
+@media (hover: none) { .xp-member-tip { display: none; } }
 
 /* ── glass ── */
 .xp-glass { background: rgba(20, 19, 17, .82); border: 1px solid rgba(243, 238, 228, .14); border-radius: 28px; color: var(--paper);

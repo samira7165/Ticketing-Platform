@@ -11,7 +11,7 @@ import { BRAND, XP } from '@/lib/experience';
 import { xp } from '../state';
 import { composeArch, drawScreen, glitch, loadFonts, loadImage, preloadBand, SCREEN, type ScreenView } from '../screen-art';
 import { glowMaterial } from '../scene/shaders';
-import { burst, isMobileView, moodTarget, rng, STAGE } from '../scene/layout';
+import { burst, damp, isMobileView, moodTarget, rng, STAGE } from '../scene/layout';
 import { groundY, LAYOUT, ORIGIN_Z, roofY, wingZ } from './stageLayout';
 import { buildTruss, TrussBeam, TrussKit, TrussTower } from './truss';
 import { buildNeon, NeonKit, NeonLine, setNeonLevel, straight } from './neon';
@@ -190,7 +190,7 @@ export function Stage({ available }: { available: Set<string> }) {
   const stageLight = useMemo(() => new THREE.PointLight('#ffffff', L.light.stage, 30, 1.6), []);
   const crowdLight = useMemo(() => new THREE.PointLight('#ffffff', 60, 40, 1.8), []);
   const mood = useMemo(() => new THREE.Color(), []);
-  const cue = useMemo(() => ({ band: -1, ending: -1e9, arrival: false, start: -1 }), []);
+  const cue = useMemo(() => ({ band: -1, ending: -1e9, arrival: false, start: -1, pyroAt: -1e9, dim: 1 }), []);
   // ?pyro (dev server only): the full show, repeating, for review shots. A build-time constant in production.
   const review = process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).has('pyro');
   const { size, viewport } = useThree();
@@ -244,6 +244,8 @@ export function Stage({ available }: { available: Set<string> }) {
     if (xp.band < 0) cue.band = -1;
     if (xp.phase === 'ending' && t - cue.ending > L.cues.endingEvery) { cue.ending = t; fire(L.cues.ending, 1, true); }
     if (xp.phase !== 'ending' && !review) cue.ending = -1e9;
+    // The band's members are all on stage (lineup/Lineup.tsx): the full show again.
+    if (xp.pyroAt !== cue.pyroAt) { if (cue.pyroAt > -1e9) fire(L.cues.band, 1, true); cue.pyroAt = xp.pyroAt; }
     for (const m of [pyroFan.material, pyroCross.material, smoke.material]) m.uniforms.uTime.value = t;
     smoke.material.uniforms.uPx.value = (size.height * viewport.dpr) / (2 * Math.tan(((state.camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
 
@@ -252,11 +254,14 @@ export function Stage({ available }: { available: Set<string> }) {
     const beat = Math.pow(1 - ((t * bpm) / 60) % 1, 3);
     const b = burst();
     const ending = xp.phase === 'ending' ? 0.5 + 0.5 * Math.sin(t * Math.PI * 4) : 0;
-    setNeonLevel(neon, 0.88 + 0.16 * beat + b * 1.1 - ending * 0.12);
-    led.material.uniforms.uLevel.value = 0.9 + 0.1 * beat + b * 0.7 + ending * 0.2;
+    // Dimmed while a band's members come on stage; the LED wall keeps enough light for the band's logo.
+    cue.dim = damp(cue.dim, xp.stageDim, xp.stageDim < 1 ? 5 : 3, dt);
+    const dim = cue.dim;
+    setNeonLevel(neon, (0.88 + 0.16 * beat + b * 1.1 - ending * 0.12) * dim);
+    led.material.uniforms.uLevel.value = (0.9 + 0.1 * beat + b * 0.7 + ending * 0.2) * (0.55 + 0.45 * dim);
     led.material.uniforms.uTime.value = t;
 
-    const level = 1 + b * 2.2 + ending * 0.9;
+    const level = (1 + b * 2.2 + ending * 0.9) * dim;
     lampMat.color.setRGB(2 * level, 1.9 * level, 1.7 * level);
     flare.uniforms.uOpacity.value = b * 0.9;
     moodTarget(mood);

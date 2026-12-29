@@ -19,6 +19,8 @@ const Hud = dynamic(() => import('./hud/Hud').then((m) => m.Hud), { ssr: false }
 const SimpleShow = dynamic(() => import('./SimpleShow').then((m) => m.SimpleShow), { ssr: false });
 
 const StageScene = dynamic(() => import('./StageScene'), { ssr: false });
+// Names and buttons over the band's members on stage, loaded with the stage.
+const LineupLayer = dynamic(() => import('./lineup/LineupLayer'), { ssr: false });
 const RegisterOverlay = dynamic(() => import('./RegisterOverlay').then((m) => m.RegisterOverlay), {
   ssr: false,
   loading: () => <div className="xp-register" role="status"><p className="mono">Loading…</p></div>,
@@ -55,7 +57,11 @@ function latestPass(): Pass | null {
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
-export function Experience({ venue, lineup, bands, songs, available }: { venue: string; lineup: string[]; bands: Band[]; songs: ContentSong[]; available: string[] }) {
+export function Experience({ venue, lineup, bands: lineupBands, songs, available: onDisk }: { venue: string; lineup: string[]; bands: Band[]; songs: ContentSong[]; available: string[] }) {
+  // Dev server only: ?members=test swaps in test line-ups (lineup/test-members.ts) before the scene mounts.
+  const [test, setTest] = useState<{ bands: Band[]; files: string[] } | null>(null);
+  const bands = test?.bands ?? lineupBands;
+  const available = useMemo(() => (test ? [...onDisk, ...test.files] : onDisk), [onDisk, test]);
   // The story follows the line-up: a logo step and a members step per band. The scene reads it from xp.
   const story = useMemo(() => makeStory(bands.length), [bands.length]);
   const { steps: STEPS, firstBand: FIRST_BAND_STEP, ending: ENDING_STEP, simpleSteps: SIMPLE_STEPS } = story;
@@ -69,14 +75,17 @@ export function Experience({ venue, lineup, bands, songs, available }: { venue: 
   const [zone, setZoneState] = useState<ZoneId | null>(null);
   const [selected, setSelected] = useState<ZoneId>('request');
   const [feature, setFeature] = useState<Feature | null>(null);
-  const setZone = useCallback((id: ZoneId | null) => { setZoneState(id); if (id) setSelected(id); }, []);
+  const setZone = useCallback((id: ZoneId | null) => { setZoneState(id); if (id) { setSelected(id); setMemberState(null); } }, []);
   const [register, setRegister] = useState(false);
   const [req, setReq] = useState<RequestState>({ status: 'idle' });
   const [sent, setSent] = useState<Sent>({});
   const [announce, setAnnounce] = useState('');
+  // The current band's member whose card is open (3D), or null.
+  const [member, setMemberState] = useState<number | null>(null);
+  const setMember = useCallback((i: number | null) => { setMemberState(i); if (i !== null) setZoneState(null); }, []);
   const pending = useRef<{ band: number; song: string } | null>(null);
   const stepRef = useRef(0);
-  const availableSet = useRef(new Set(available)).current;
+  const availableSet = useMemo(() => new Set(available), [available]);
   // Intro title: the official logo above the stage for about 2.5 s after the stage appears, or until you scroll.
   const [intro, setIntro] = useState(true);
   const introLogo = BRAND.logo.find((p) => availableSet.has(p)) ?? null;
@@ -100,8 +109,10 @@ export function Experience({ venue, lineup, bands, songs, available }: { venue: 
   useEffect(() => {
     rememberMode('immersive');
     const why = simpleReason();
-    setReason(why ?? '');
-    setMode(why ? 'simple' : '3d');
+    const start = () => { setReason(why ?? ''); setMode(why ? 'simple' : '3d'); };
+    if (process.env.NODE_ENV !== 'production' && new URLSearchParams(location.search).get('members') === 'test') {
+      void import('./lineup/test-members').then((m) => { setTest(m.testBands(lineupBands)); start(); });
+    } else start();
     try { setSent(JSON.parse(localStorage.getItem(SENT_KEY) || '{}')); } catch {}
   }, []);
 
@@ -146,9 +157,11 @@ export function Experience({ venue, lineup, bands, songs, available }: { venue: 
     xp.phase = ending ? 'ending' : s && (s.kind === 'logo' || s.kind === 'members') ? s.kind : band >= 0 ? 'logo' : 'idle';
     if (band !== prevBand && band >= 0) xp.burstAt = performance.now();
     if (ending) setAnnounce('Your night is waiting.');
-    else if (band >= 0) setAnnounce(`Band ${pad2(band + 1)} of ${pad2(bands.length)}: ${bands[band].name}${s?.kind === 'members' ? '. Now showing the band members.' : '.'}`);
+    else if (band >= 0 && s?.kind === 'members') setAnnounce(`${bands[band].name} on stage: ${bands[band].members.length} members.`);
+    else if (band >= 0) setAnnounce(`Band ${pad2(band + 1)} of ${pad2(bands.length)}: ${bands[band].name}.`);
     else setAnnounce(step === 0 ? 'You are in the crowd. Scroll to move closer to the stage.' : 'Walking towards the stage.');
     if (band < 0) setPanel(false);
+    if (s?.kind !== 'members') setMemberState(null);
     setReq({ status: 'idle' });
   }, [step, band, ending, mode]);
 
@@ -185,6 +198,7 @@ export function Experience({ venue, lineup, bands, songs, available }: { venue: 
       if (e.key === 'Escape') {
         if (register) return; // RegisterFlow's own fields; the overlay has its own close button
         if (feature) { setFeature(null); e.preventDefault(); return; }
+        if (member !== null) { setMemberState(null); e.preventDefault(); return; }
         if (panel) { setPanel(false); e.preventDefault(); return; }
         if (zone) { setZone(null); e.preventDefault(); return; }
         if (look) { setLook(false); e.preventDefault(); }
@@ -202,7 +216,7 @@ export function Experience({ venue, lineup, bands, songs, available }: { venue: 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode, register, panel, feature, zone, look, goTo, setZone]);
+  }, [mode, register, panel, feature, member, zone, look, goTo, setZone]);
 
   useEffect(() => { if (mode === 'simple') stepRef.current = step; }, [mode, step]);
 
@@ -286,13 +300,19 @@ export function Experience({ venue, lineup, bands, songs, available }: { venue: 
             ))}
           </div>
 
+          {ready && !look && <LineupLayer bands={bands} selected={member ?? -1} onOpen={setMember} />}
           {look && <p className="xp-look-hint mono">Drag to look around</p>}
           {ready && (
             <Hud bands={bands} band={band} step={step} ending={ending} look={look} behind={register || !!feature} available={availableSet} songs={songs}
               zone={zone} selected={selected} feature={feature} onCloseFeature={() => setFeature(null)} req={req} sentSong={current ? sent[current.id]?.song ?? null : null}
               onZone={setZone} onFeature={setFeature} onLook={() => setLook((v) => !v)} onGetPass={() => setRegister(true)}
               onSend={(song) => sendRequest(band, song)}
-              goBand={(b) => goTo(b < 0 ? 0 : b >= bands.length ? ENDING_STEP : FIRST_BAND_STEP + b * 2)} />
+              goBand={(b) => goTo(b < 0 ? 0 : b >= bands.length ? ENDING_STEP : FIRST_BAND_STEP + b * 2)}
+              member={member} onMember={(i) => {
+                // From Now on screen: bring this band's members on stage first.
+                if (i !== null && STEPS[step]?.kind !== 'members') goTo(FIRST_BAND_STEP + band * 2 + 1);
+                setMember(i);
+              }} />
           )}
           {ending && !look && <div className="xp-ending-wrap">{endingCard}</div>}
         </>

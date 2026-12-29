@@ -59,6 +59,9 @@
 .hud-member img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .hud-member[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap;
   padding: 6px 10px; border-radius: 8px; background: #0e0d0b; border: 1px solid var(--edge); color: var(--text); font: 500 12px/1.2 var(--body); z-index: 5; }
+.hud-member button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: none; color: inherit; font: inherit; cursor: pointer; }
+.hud-member button img { width: 32px; height: 32px; object-fit: cover; object-position: 50% 0; }
+.hud-member.is-lit, .hud-member:hover { z-index: 20 !important; box-shadow: 0 0 0 2px var(--text); }
 .hud-members-n { font-size: 14px; color: var(--text-3); }
 .hud-segs { display: flex; gap: 4px; margin: 2px 0 0; padding: 0; list-style: none; }
 .hud-segs li { flex: 1; height: 4px; border-radius: 4px; background: rgba(243, 238, 228, .16); }
@@ -236,3 +239,13 @@ button.hud-row:hover { background: rgba(243, 238, 228, .07); }
   .hud, .hud *, .hud *::before, .hud *::after { animation: none !important; transition: none !important; }
   .hud-btn:active, .hud-pill:active, .hud-dock-btn:active { transform: none; }
 }
+
+/* a band member's card (MemberPanel.tsx), in the zone panel's place */
+.hud-person { overflow-y: auto; }
+.hud-person-photo { position: relative; display: grid; place-items: center; margin-top: 16px; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(circle at 50% 110%, color-mix(in srgb, var(--band) 45%, transparent), #0e0d0b 70%); }
+.hud-person-photo img { position: absolute; inset: 12px 12px 0; width: calc(100% - 24px); height: calc(100% - 12px); object-fit: contain; object-position: 50% 100%; }
+.hud-person-photo span { font: 800 64px/1 var(--display); color: var(--text-3); }
+.hud-person .hud-panel-title { margin-top: 18px; }
+.hud-person-role { margin: 8px 0 0; font: 500 13px/1.3 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
+.hud-person .hud-lead { margin-bottom: 0; }

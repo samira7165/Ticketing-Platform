@@ -16,11 +16,14 @@ import { CrowdActions } from './CrowdActions';
 import { ScrollHint } from './ScrollHint';
 import { FirstTips } from './FirstTips';
 import type { ZoneId } from './zones';
+import { lineup, useLineup } from '../lineup/store';
 import type { ContentSong, Feature } from './ZoneContent';
 
 // The panel's content (and its API calls) loads the first time a zone is opened.
 const ZonePanel = dynamic(() => import('./ZonePanel').then((m) => m.ZonePanel), { ssr: false });
 // A feature in full (merch table, game…) loads only when opened. It sits beside the HUD, which fades behind it.
+// A band member's card (clicked on stage or in Now on screen) takes the panel's place.
+const MemberPanel = dynamic(() => import('./MemberPanel').then((m) => m.MemberPanel), { ssr: false });
 const FeatureOverlay = dynamic(() => import('./FeatureOverlay').then((m) => m.FeatureOverlay), { ssr: false });
 
 export function Hud(p: {
@@ -44,17 +47,23 @@ export function Hud(p: {
   onGetPass: () => void;
   onSend: (song: string) => void;
   goBand: (band: number) => void;
+  /** The current band's member whose card is open, or null; onMember opens (or closes) one. */
+  member: number | null;
+  onMember: (member: number | null) => void;
 }) {
   const [mapOpen, setMapOpen] = useState(false);
+  useLineup();
   const story = !p.look;
-  const open = (id: ZoneId) => { setMapOpen(false); p.onZone(p.zone === id ? null : id); };
+  const open = (id: ZoneId) => { setMapOpen(false); p.onMember(null); p.onZone(p.zone === id ? null : id); };
+  const person = p.member !== null && p.band >= 0 ? p.bands[p.band] : null;
   return (
     <>
-    <div className={`hud${p.behind ? ' is-behind' : ''}${p.zone ? ' has-panel' : ''}${p.ending ? ' is-ending' : ''}`} inert={p.behind}>
+    <div className={`hud${p.behind ? ' is-behind' : ''}${p.zone || person ? ' has-panel' : ''}${p.ending ? ' is-ending' : ''}`} inert={p.behind}>
       <TopBar onGetPass={p.onGetPass} />
-      <NowOnScreen bands={p.bands} band={p.band} showNav={story} available={p.available}
+      <NowOnScreen bands={p.bands} band={p.band} showNav={story} available={p.available} onMember={(i) => p.onMember(i)}
         onPrev={() => p.goBand(p.band - 1)} onNext={() => p.goBand(p.band + 1)} />
-      <DirectionTags hideRight={!!p.zone} onOpen={open} />
+      {/* Not while a band's members are on stage: the tags would sit on top of them. */}
+      {lineup.band < 0 && <DirectionTags hideRight={!!p.zone || !!person} onOpen={open} />}
 
       <section className={`hud-glass hud-map${mapOpen ? ' is-open' : ''}`} aria-labelledby="hud-map-label">
         <div className="hud-map-head">
@@ -71,7 +80,10 @@ export function Hud(p: {
       <CrowdActions look={p.look} onLook={p.onLook} onGoing={() => p.onFeature('going')} />
       {!p.behind && <FirstTips />}
 
-      {p.zone && (
+      {person && p.member !== null && (
+        <MemberPanel band={person} index={p.member} available={p.available} onClose={() => p.onMember(null)} onRequest={() => open('request')} />
+      )}
+      {p.zone && !person && (
         <ZonePanel id={p.zone} onClose={() => p.onZone(null)} band={p.band >= 0 ? p.bands[p.band] : null} songs={p.songs}
           req={p.req} sentSong={p.sentSong} onSend={p.onSend} onGetPass={p.onGetPass} onFeature={p.onFeature} onFirstBand={() => p.goBand(0)} />
       )}
