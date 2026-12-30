@@ -44,7 +44,7 @@ export const XP = {
   arrivalColors: ['#FFFFFF', '#19AAF8', '#FF3D8B', '#FFB020'],
   // The LED wall's glitch transition between bands, in seconds.
   glitch: 0.45,
-  // The band line-up on stage (a band's second step; see MEMBERS_PLAN.md). Distances in metres, times in seconds.
+  // The band line-up on stage (a band's step; see MEMBERS_PLAN.md). Distances in metres, times in seconds.
   lineup: {
     height: 1.85, // the tallest a member can be, for framing the camera
     // A member's real height: members[].height, kept within min…max (people on a stage read as 1.70–1.85 m).
@@ -72,7 +72,7 @@ export const XP = {
     // was taken from, so the feet land on the floor. near: closest camera distance. light, lift: brightness, and how
     // much dark clothes are opened up (1 = as shot, lower = brighter shadows). Keep light under the bloom threshold
     // (0.7), or faces and white prints glow. floor: the light pool's colour, picked up from the backdrop.
-    group: { eye: 1.2, near: 4.9, light: 0.66, lift: 0.72, floor: '#C58FD6' },
+    group: { eye: 1.2, near: 4.9, light: 0.72, lift: 0.7, floor: '#C58FD6' },
     depth: 0.25, // relief from a depth map, desktop only
     texture: { desktop: 2048, mobile: 1024 }, // longest side of a member photo once loaded
     // Camera while the members are on: this high, with this much room either side of the line-up (the distance is
@@ -85,23 +85,20 @@ export const XP = {
 } as const;
 
 // ── The story ──
-// One screen of scroll per step: arrival, the walk, then two steps per band (logo, then members), then the ending.
+// One screen of scroll per step: arrival, the walk, then one step per band (its name, logo and members together), then the ending.
 export type Step =
   | { kind: 'arrival'; index: number }
   | { kind: 'walk'; index: number }
-  | { kind: 'logo' | 'members'; index: number; band: number }
+  | { kind: 'members'; index: number; band: number }
   | { kind: 'ending'; index: number };
 
-/** The story for a line-up of `bands` bands. ending: the last step; firstBand: the first band's logo step. */
+/** The story for a line-up of `bands` bands. ending: the last step; firstBand: the first band's step. */
 export function makeStory(bands: number) {
   const steps: Step[] = [
     { kind: 'arrival', index: 0 },
     ...Array.from({ length: XP.walkScreens - 1 }, (_, i) => ({ kind: 'walk' as const, index: i + 1 })),
-    ...Array.from({ length: bands }, (_, band) => [
-      { kind: 'logo' as const, band },
-      { kind: 'members' as const, band },
-    ]).flat().map((s, i) => ({ ...s, index: XP.walkScreens + i })),
-    { kind: 'ending', index: XP.walkScreens + bands * 2 },
+    ...Array.from({ length: bands }, (_, band) => ({ kind: 'members' as const, band, index: XP.walkScreens + band })),
+    { kind: 'ending', index: XP.walkScreens + bands },
   ];
   return { steps, firstBand: XP.walkScreens, ending: steps.length - 1, simpleSteps: bands + 2 };
 }

@@ -235,6 +235,33 @@ function lightLogo(src: string, logo: HTMLImageElement) {
   return ok ? cv : null;
 }
 
+const crops = new Map<string, HTMLCanvasElement>();
+/** The logo without the empty margin of its own background, so its tile fits snugly around it. */
+function croppedLogo(src: string, logo: HTMLImageElement) {
+  const done = crops.get(src);
+  if (done) return done;
+  const cv = document.createElement('canvas');
+  cv.width = logo.width;
+  cv.height = logo.height;
+  const g = cv.getContext('2d', { willReadFrequently: true })!;
+  g.drawImage(logo, 0, 0);
+  const d = g.getImageData(0, 0, cv.width, cv.height).data;
+  let [x0, y0, x1, y1] = [cv.width, cv.height, -1, -1];
+  for (let i = 0; i < d.length; i += 4) {
+    if (Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) < 90) continue;
+    const x = (i / 4) % cv.width;
+    const y = Math.floor(i / 4 / cv.width);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  const out = document.createElement('canvas');
+  const ok = x1 > x0 && y1 > y0;
+  out.width = ok ? x1 - x0 + 1 : cv.width;
+  out.height = ok ? y1 - y0 + 1 : cv.height;
+  out.getContext('2d')!.drawImage(cv, ok ? -x0 : 0, ok ? -y0 : 0);
+  crops.set(src, out);
+  return out;
+}
+
 /** Stage lighting over the whole arch: blue from the left and red from the right, a warm glow low behind the band,
  *  soft shafts of light and drifting smoke, with the band's logo in the dome. */
 function backdrop(ctx: CanvasRenderingContext2D, band: Band) {
@@ -277,17 +304,18 @@ function backdrop(ctx: CanvasRenderingContext2D, band: Band) {
   const top = h * 0.535; // between the band's heads and the top of the frame
   ctx.textAlign = 'center';
   if (logo) {
-    const s = Math.min((w * 0.36) / logo.width, (h * 0.115) / logo.height);
-    const lw = logo.width * s;
-    const lh = logo.height * s;
     const mark = lightLogo(band.logo, logo);
+    const art = mark ?? croppedLogo(band.logo, logo);
+    const s = Math.min((w * (mark ? 0.36 : 0.26)) / art.width, (h * (mark ? 0.115 : 0.085)) / art.height);
+    const lw = art.width * s;
+    const lh = art.height * s;
     if (!mark) {
-      roundRect(ctx, (w - lw) / 2 - 16, top - 16, lw + 32, lh + 32, 16);
+      roundRect(ctx, (w - lw) / 2 - 16, top, lw + 32, lh + 32, 16);
       ctx.fillStyle = band.logoBg ?? '#0b0b0b';
       ctx.fill();
     }
     ctx.globalAlpha = 0.85;
-    ctx.drawImage(mark ?? logo, (w - lw) / 2, top, lw, lh);
+    ctx.drawImage(art, (w - lw) / 2, mark ? top : top + 16, lw, lh);
     ctx.globalAlpha = 1;
   } else {
     fitText(ctx, band.name, 800, fonts.display, w * 0.5, 90);

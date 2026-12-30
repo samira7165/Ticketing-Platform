@@ -173,7 +173,7 @@ Admin:
 
 #### Band members on stage
 
-On each band's second step the members rise onto the stage as photo cut-outs (see `MEMBERS_PLAN.md`). To add a band's
+On each band's step (one scroll per band: name, logo and members together) the members rise onto the stage as photo cut-outs (see `MEMBERS_PLAN.md`). To add a band's
 members:
 
 1. Put one full-body photo per member (feet in shot, from the band or the organisers, never from the internet) in

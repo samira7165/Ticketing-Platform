@@ -100,7 +100,7 @@ export function Experience({ venue, lineup, bands: lineupBands, songs, available
   // Which band (if any) the visitor is on, in either version.
   const band = mode === 'simple'
     ? (step >= 1 && step <= bands.length ? step - 1 : -1)
-    : (() => { const s = STEPS[step]; return s && (s.kind === 'logo' || s.kind === 'members') ? s.band : -1; })();
+    : (() => { const s = STEPS[step]; return s?.kind === 'members' ? s.band : -1; })();
   const ending = mode === 'simple' ? step === SIMPLE_STEPS - 1 : step === ENDING_STEP;
 
   // The scene mounts only after this (once the mode check below has run), so it always sees the line-up.
@@ -154,14 +154,14 @@ export function Experience({ venue, lineup, bands: lineupBands, songs, available
     const s = mode === 'simple' ? null : STEPS[step];
     xp.step = step;
     xp.band = band;
-    xp.phase = ending ? 'ending' : s && (s.kind === 'logo' || s.kind === 'members') ? s.kind : band >= 0 ? 'logo' : 'idle';
+    xp.phase = ending ? 'ending' : s?.kind === 'members' ? 'members' : band >= 0 ? 'logo' : 'idle';
     if (band !== prevBand && band >= 0) xp.burstAt = performance.now();
     if (ending) setAnnounce('Your night is waiting.');
     else if (band >= 0 && s?.kind === 'members') setAnnounce(`${bands[band].name} on stage: ${memberCount(bands[band].members)} members.`);
     else if (band >= 0) setAnnounce(`Band ${pad2(band + 1)} of ${pad2(bands.length)}: ${bands[band].name}.`);
     else setAnnounce(step === 0 ? 'You are in the crowd. Scroll to move closer to the stage.' : 'Walking towards the stage.');
     if (band < 0) setPanel(false);
-    if (s?.kind !== 'members') setMemberState(null);
+    if (band !== prevBand) setMemberState(null); // the open card belongs to the band that just left
     setReq({ status: 'idle' });
   }, [step, band, ending, mode]);
 
@@ -292,8 +292,8 @@ export function Experience({ venue, lineup, bands: lineupBands, songs, available
             {STEPS.map((s) => (
               <section key={s.index} className="xp-step" aria-label={
                 s.kind === 'arrival' ? 'In the crowd' : s.kind === 'walk' ? 'Walking to the stage'
-                  : s.kind === 'ending' ? 'The front barrier' : `${bands[s.band].name}, ${s.kind === 'logo' ? 'logo' : 'members'}`}>
-                {(s.kind === 'logo' || s.kind === 'members') && s.kind === 'members' && (
+                  : s.kind === 'ending' ? 'The front barrier' : `${bands[s.band].name} and its members`}>
+                {s.kind === 'members' && (
                   <p className="sr-only">{bands[s.band].members.map((m) => `${m.name}, ${m.role}`).join('; ')}</p>
                 )}
               </section>
@@ -307,12 +307,8 @@ export function Experience({ venue, lineup, bands: lineupBands, songs, available
               zone={zone} selected={selected} feature={feature} onCloseFeature={() => setFeature(null)} req={req} sentSong={current ? sent[current.id]?.song ?? null : null}
               onZone={setZone} onFeature={setFeature} onLook={() => setLook((v) => !v)} onGetPass={() => setRegister(true)}
               onSend={(song) => sendRequest(band, song)}
-              goBand={(b) => goTo(b < 0 ? 0 : b >= bands.length ? ENDING_STEP : FIRST_BAND_STEP + b * 2)}
-              member={member} onMember={(i) => {
-                // From Now on screen: bring this band's members on stage first.
-                if (i !== null && STEPS[step]?.kind !== 'members') goTo(FIRST_BAND_STEP + band * 2 + 1);
-                setMember(i);
-              }} />
+              goBand={(b) => goTo(b < 0 ? 0 : b >= bands.length ? ENDING_STEP : FIRST_BAND_STEP + b)}
+              member={member} onMember={setMember} />
           )}
           {ending && !look && <div className="xp-ending-wrap">{endingCard}</div>}
         </>

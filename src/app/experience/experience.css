@@ -117,7 +117,7 @@ html.xp-snap { scroll-snap-type: y proximity; }
 .xp-member { display: grid; gap: 4px; padding: 10px; border-radius: 20px; background: var(--stage-2); border: 1px solid var(--line); }
 .xp-member img, .xp-member svg { width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; display: block; margin-bottom: 6px; }
 .xp-member.is-group { grid-column: 1 / -1; }
-.xp-member.is-group img { aspect-ratio: 1427 / 874; max-height: 46vh; object-fit: contain; }
+.xp-member.is-group img { aspect-ratio: auto; max-height: 46vh; object-fit: contain; }
 .xp-member strong { font-size: 15px; }
 .xp-member .mono { font-size: 12px; color: var(--muted); }
 .xp-simple-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

@@ -42,7 +42,7 @@ export function NowOnScreen({ bands, band, showNav, available, onMember, onPrev,
                   onFocus={() => onStage && setHover(i)} onBlur={() => onStage && setHover(-1)}>
                   {available.has(m.photo)
                     // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={m.photo} alt="" />
+                    ? <img src={available.has(m.photo.replace(/\.png$/, '.webp')) ? m.photo.replace(/\.png$/, '.webp') : m.photo} alt="" />
                     : <span aria-hidden="true">{initial(m.name, i)}</span>}
                 </button>
               </li>

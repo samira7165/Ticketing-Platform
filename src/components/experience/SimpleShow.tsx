@@ -14,7 +14,7 @@ import { pad2, rememberMode } from '@/lib/experience';
 function Portrait({ band, photo, available }: { band: Band; photo: string; available: Set<string> }) {
   if (available.has(photo)) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={photo} alt="" loading="lazy" decoding="async" />;
+    return <img src={available.has(photo.replace(/\.png$/, '.webp')) ? photo.replace(/\.png$/, '.webp') : photo} alt="" loading="lazy" decoding="async" />;
   }
   return (
     <svg viewBox="0 0 100 100" aria-hidden="true">

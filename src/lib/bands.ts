@@ -5,7 +5,6 @@ export type BandLogo = { slug: string; name: string; logo: string; w: number; h:
 
 export const BAND_LOGOS: BandLogo[] = [
   { slug: 'warfaze', name: 'Warfaze', logo: '/bands/warfaze.webp', w: 800, h: 281, bg: '#ffffff' },
-  { slug: 'lrb', name: 'LRB', logo: '/bands/lrb.webp', w: 181, h: 148, bg: '#ffffff', aliases: ['love runs blind'] },
   { slug: 'miles', name: 'Miles', logo: '/bands/miles.webp', w: 148, h: 148, bg: '#180000' },
   { slug: 'artcell', name: 'Artcell', logo: '/bands/artcell.webp', w: 164, h: 148, bg: '#b3001c' },
   { slug: 'aurthohin', name: 'Aurthohin', logo: '/bands/aurthohin.webp', w: 447, h: 447, bg: '#969a9b' },

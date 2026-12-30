@@ -1,6 +1,6 @@
 'use client';
 
-// The band on stage: on a band's second scroll step its members rise one by one through the deck, each under a
+// The band on stage: on a band's scroll step its members rise one by one through the deck, each under a
 // spotlight, in a real line-up (see MEMBERS_PLAN.md and XP.lineup for every number). Each member is, in order of
 // preference: a Gaussian splat (real 3D; desktop on a fast connection), a looping cut-out video, a cut-out photo, or a
 // dark silhouette. Photos and videos are upright billboards (turned about Y only) lit by the stage; splats are tinted
@@ -279,8 +279,8 @@ export default function Lineup({ available }: { available: Set<string> }) {
     if (s.mode !== 'leave' && s.band >= 0 && want !== s.band) {
       s.mode = 'leave';
       s.t0 = now;
-      xp.stageDim = 1;
-      xp.beamsHold = false;
+      // Straight on to the next band: the stage stays dim in between, with no flash.
+      if (want < 0) { xp.stageDim = 1; xp.beamsHold = false; }
     }
     if (s.mode === 'idle' && want >= 0 && bands[want]) {
       s.band = want;
@@ -449,7 +449,8 @@ export default function Lineup({ available }: { available: Set<string> }) {
 
     // Camera framing while the line-up is on stage.
     const f = lineupFraming(s.slots, size.width / size.height, cam.fov);
-    xp.framing = s.mode === 'enter' ? { ...f, amount: 1 } : null;
+    // Between two bands the camera stays at the stage; it only steps back when no band follows.
+    xp.framing = s.mode === 'enter' || want >= 0 ? { ...f, amount: 1 } : null;
 
     if (s.mode === 'leave' && allGone) {
       s.mode = 'idle';

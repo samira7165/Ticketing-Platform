@@ -1,0 +1,83 @@
+// Turns a whole-band cut-out (one picture, transparent background) into the stage image for that band.
+//
+//   node scripts/prepare-group-photo.mjs            → every band listed below
+//   node scripts/prepare-group-photo.mjs miles      → one band
+//
+// Steps: remove a white sticker border if there is one, pull the edge in, light the picture like the stage backdrop
+// (blue from the left, red from the right, softer towards the floor), resize, sharpen, and save PNG + WebP with the
+// 20 px padding the line-up expects. Enlarging smooths edges; it can't add detail that the photo doesn't have. sharp
+// comes with Next.js. Then add the band to BAND_MEMBERS in src/lib/event.ts with the printed proportions.
+import { mkdirSync } from 'node:fs';
+import sharp from 'sharp';
+
+// border: remove pure white reached from outside. holes: a point inside each white gap the border doesn't reach.
+// hair: [left, top, right, bottom] boxes where white shows between strands. All in photo pixels.
+// relight: 0 = keep the photo's own light, 1 = full stage light. trim: pixels to pull the edge in.
+const BANDS = {
+  warfaze: { src: 'assets-src/members/warfaze/warfaze.png', scale: 2, sharpen: 1.6, relight: 0, trim: 0 },
+  miles: {
+    src: 'assets-src/group-photos/miles.png', scale: 0.75, sharpen: 0.6, relight: 0.7, trim: 2, border: true,
+    holes: [[2350, 414, 2364, 451], [1283, 437, 1321, 471], [782, 453, 791, 488], [2355, 456, 2400, 498], [1627, 461, 1644, 490], [1645, 471, 1659, 500],
+      [1990, 964, 2013, 1124], [2495, 992, 2513, 1139], [915, 1032, 937, 1210], [340, 1056, 361, 1214], [1750, 1060, 1775, 1105]],
+    hair: [[495, 420, 545, 520], [765, 420, 805, 520], [1265, 320, 1350, 505], [1590, 260, 1685, 510], [2035, 400, 2130, 620], [2325, 370, 2445, 620], [2690, 110, 2790, 330], [2985, 220, 3065, 335]],
+  },
+};
+const PAD = 20;
+const WHITE = 250;
+const only = process.argv[2];
+
+for (const [band, o] of Object.entries(BANDS)) {
+  if (only && band !== only) continue;
+  const { data: d, info: { width: w, height: h } } = await sharp(o.src).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const A = (i) => d[i * 4 + 3];
+  const low = (i) => Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+  const near = (i) => { const x = i % w; return [x ? i - 1 : i, x < w - 1 ? i + 1 : i, i >= w ? i - w : i, i < w * (h - 1) ? i + w : i]; };
+
+  if (o.border) {
+    const queue = [];
+    for (let i = 0; i < w * h; i++) if (A(i) < 128) { d[i * 4 + 3] = 0; queue.push(i); }
+    for (const [l, t, r, b] of o.holes ?? []) for (let y = t; y <= b; y++) for (let x = l; x <= r; x++) {
+      const i = y * w + x;
+      if (low(i) >= WHITE && A(i)) { d[i * 4 + 3] = 0; queue.push(i); }
+    }
+    while (queue.length) for (const n of near(queue.pop())) if (A(n) && low(n) >= WHITE) { d[n * 4 + 3] = 0; queue.push(n); }
+  }
+  // White between dark strands: the paler (and greyer) a pixel, the more see-through; what stays is hair-dark.
+  for (const [l, t, r, b] of o.hair ?? []) for (let y = t; y <= b; y++) for (let x = l; x <= r; x++) {
+    const i = y * w + x;
+    const hi = Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+    if (!A(i) || hi - low(i) > 40 || hi < 90) continue;
+    d[i * 4 + 3] = Math.round(A(i) * Math.max(0, 1 - (hi - 90) / 120));
+    for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.min(d[i * 4 + c], 70);
+  }
+  // Pull the edge in, so no light fringe from the old background shows.
+  for (let k = 0; k < o.trim; k++) {
+    const a = Uint8Array.from({ length: w * h }, (_, i) => A(i));
+    for (let i = 0; i < w * h; i++) if (a[i]) d[i * 4 + 3] = Math.min(a[i], ...near(i).map((n) => a[n]));
+  }
+  let [x0, y0, x1, y1] = [w, h, 0, 0];
+  for (let i = 0; i < w * h; i++) if (A(i) > 40) { const x = i % w, y = (i / w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+
+  if (o.relight) {
+    for (let i = 0; i < w * h; i++) {
+      if (!A(i)) continue;
+      const u = ((i % w) - x0) / (x1 - x0), v = (((i / w) | 0) - y0) / (y1 - y0);
+      const left = Math.max(0, 1 - u * 1.7), right = Math.max(0, u * 1.7 - 0.7);
+      const fall = 1.06 - 0.4 * Math.min(1, Math.max(0, (v - 0.25) / 0.75)); // from above and in front
+      const tint = [1 - 0.13 * left + 0.04 * right, 0.97 - 0.06 * left - 0.09 * right, 1.03 + 0.14 * left - 0.03 * right];
+      for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.min(255, d[i * 4 + c] * (1 + (tint[c] * fall - 1) * o.relight));
+    }
+  }
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  const W = Math.round(cw * o.scale), H = Math.round(ch * o.scale);
+  const cut = await sharp(d, { raw: { width: w, height: h, channels: 4 } }).extract({ left: x0, top: y0, width: cw, height: ch }).png().toBuffer();
+  const big = await sharp(cut).resize(W, H, { kernel: 'lanczos3', fit: 'fill' }).sharpen({ sigma: o.sharpen, m1: 0.5, m2: 1.6 }).png().toBuffer();
+  const pad = (img) => sharp(img).extend({ top: PAD, bottom: PAD, left: PAD, right: PAD, background: { r: 0, g: 0, b: 0, alpha: 0 } });
+  const out = `public/bands/${band}/members`;
+  mkdirSync(out, { recursive: true });
+  // The WebP is what browsers load; the PNG is only the fallback, so it is kept smaller.
+  const small = await sharp(cut).resize({ width: Math.min(cw, 1400) }).png().toBuffer();
+  await pad(small).png({ compressionLevel: 9 }).toFile(`${out}/${band}.png`);
+  await pad(big).webp({ quality: 88, alphaQuality: 100 }).toFile(`${out}/${band}.webp`);
+  console.log(`${band}: ${W + PAD * 2} × ${H + PAD * 2} px. On stage, width = height × ${(W / H).toFixed(3)}`);
+}
