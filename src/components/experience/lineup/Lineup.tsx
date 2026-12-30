@@ -16,7 +16,7 @@ import { xp } from '../state';
 import { beamMaterial, glowMaterial } from '../scene/shaders';
 import { isMobileView, moodTarget } from '../scene/layout';
 import { DECK_Y, RISER, lineupFraming, lineupSlots, type Slot } from './layout';
-import { buildProps, disposePhotosExcept, hazeMaterial, loadPhoto, photoNow, propMaterial, shadowMaterial, silhouette, standeeMaterial } from './standee';
+import { buildProps, disposePhotosExcept, GROUND, groundOf, hazeMaterial, loadPhoto, photoNow, propMaterial, shadowMaterial, silhouette, standeeMaterial } from './standee';
 import { clipSource, closeClip, openClip, type Clip } from './clips';
 import type { Splat } from './splats';
 import { emit, lineup } from './store';
@@ -29,7 +29,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const easeOutBack = (p: number) => { const c = L.overshoot; const q = p - 1; return 1 + (c + 1) * q * q * q + c * q * q; };
 const easeIn = (p: number) => p * p * p;
 /** A member's real height, within the range real people on a stage read as. */
-const personHeight = (m: BandMember) => THREE.MathUtils.clamp(m.height ?? L.person.height, L.person.min, L.person.max);
+const personHeight = (m: BandMember) => m.group?.height ?? THREE.MathUtils.clamp(m.height ?? L.person.height, L.person.min, L.person.max);
 /** The still image for a member: the video's poster frame when there is one, else the photo. */
 const still = (m: BandMember) => m.video?.poster ?? m.photo;
 
@@ -38,6 +38,8 @@ type Rig = {
   root: THREE.Group; body: THREE.Group; standee: THREE.Mesh; mat: THREE.ShaderMaterial;
   cone: THREE.Mesh; coneMat: THREE.ShaderMaterial; pool: THREE.Mesh; poolMat: THREE.ShaderMaterial;
   shadow: THREE.Mesh; shadowMat: THREE.ShaderMaterial; puff: THREE.Mesh; puffMat: THREE.ShaderMaterial;
+  /** Contact shadows and reflection under a group photo. */
+  ground: THREE.Mesh; groundMat: THREE.MeshBasicMaterial;
   slot: Slot | null; media: Media; aspect: number; scale: number; height: number;
   clip: Clip | null; splat: Splat | null; wantsSplat: boolean;
 };
@@ -66,10 +68,15 @@ function rigs(flat: THREE.BufferGeometry, cone: THREE.BufferGeometry, disc: THRE
     const puffMat = glowMaterial('#ffffff', 0);
     const puff = new THREE.Mesh(disc, puffMat);
     puff.position.y = 0.35;
-    root.add(body, coneMesh, pool, shadow, puff);
+    // Drawn flat over the floor (no depth test), after the light pool and before the people.
+    const groundMat = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false });
+    const ground = new THREE.Mesh(flat, groundMat);
+    ground.visible = false;
+    ground.renderOrder = 1;
+    root.add(body, coneMesh, pool, shadow, puff, ground);
     root.visible = false;
     return {
-      root, body, standee, mat, cone: coneMesh, coneMat, pool, poolMat, shadow, shadowMat, puff, puffMat,
+      root, body, standee, mat, cone: coneMesh, coneMat, pool, poolMat, shadow, shadowMat, puff, puffMat, ground, groundMat,
       slot: null, media: 'none', aspect: 0.5, scale: 1, height: L.person.height, clip: null, splat: null, wantsSplat: false,
     };
   });
@@ -128,7 +135,7 @@ export default function Lineup({ available }: { available: Set<string> }) {
   const splatLoading = useRef(false);
   const tmp = useMemo(() => ({
     v: new THREE.Vector3(), w: new THREE.Vector3(), white: new THREE.Color('#ffffff'), band: new THREE.Color(), c: new THREE.Color(),
-    mood: new THREE.Color(), amb: new THREE.Color(), light: new THREE.Color(),
+    mood: new THREE.Color(), amb: new THREE.Color(), light: new THREE.Color(), none: new THREE.Color(0, 0, 0), floor: new THREE.Color(L.group.floor),
   }), []);
 
   /** Stops and frees a rig's video and splat. */
@@ -140,7 +147,7 @@ export default function Lineup({ available }: { available: Set<string> }) {
   };
 
   useEffect(() => () => {
-    for (const r of pool) { release(r); r.mat.dispose(); r.coneMat.dispose(); r.poolMat.dispose(); r.shadowMat.dispose(); r.puffMat.dispose(); }
+    for (const r of pool) { release(r); r.mat.dispose(); r.coneMat.dispose(); r.poolMat.dispose(); r.shadowMat.dispose(); r.puffMat.dispose(); r.groundMat.dispose(); }
     Object.values(geo).forEach((g) => g.dispose());
     props.geometry.dispose();
     sparks.points.geometry.dispose();
@@ -169,6 +176,15 @@ export default function Lineup({ available }: { available: Set<string> }) {
       if (same) return; // re-spaced after turning the phone: keep what's playing
       const m = band.members[slot.member];
       r.height = personHeight(m);
+      // A group photo gets a spotlight, light pool and shadow as wide as the group.
+      const wide = slot.width;
+      r.cone.scale.x = wide ? wide / 1.6 : 1;
+      r.pool.scale.set(wide ? wide + 3.6 : 2.2, wide ? 5 : 2.2, 1);
+      r.shadow.scale.x = 0.95;
+      r.shadow.visible = !wide; // a group has a shadow under each shoe instead (groundOf)
+      r.standee.renderOrder = wide ? 2 : 0;
+      r.mat.uniforms.uContrast.value = wide ? 1 : 1.08;
+      r.mat.uniforms.uLift.value = wide ? L.group.lift : 1;
       r.wantsSplat = splats && !!m.splat && available.has(m.splat);
       const src = clipSource(m, available, mobile);
       if (src) r.clip = openClip(src);
@@ -181,8 +197,9 @@ export default function Lineup({ available }: { available: Set<string> }) {
     props.geometry = buildProps(s.slots, RISER, DECK_Y) ?? new THREE.BufferGeometry();
     lineup.screen = band.members.map(() => ({ x: 0, top: 0, bottom: 0, half: 0, shown: 0, drums: false, order: 0 }));
     for (const slot of s.slots) Object.assign(lineup.screen[slot.member], { drums: slot.drums, order: slot.order });
-    const xs = s.slots.filter((q) => !q.drums).map((q) => q.x);
-    const w = (xs.length ? Math.max(...xs) - Math.min(...xs) : 0) + 4;
+    const row = s.slots.filter((q) => !q.drums);
+    const half = (q: Slot) => (q.width ?? 0) / 2;
+    const w = (row.length ? Math.max(...row.map((q) => q.x + half(q))) - Math.min(...row.map((q) => q.x - half(q))) : 0) + 4;
     haze.mesh.scale.set(w, 0.9, 1);
     haze.mesh.position.set(0, DECK_Y, Math.max(...s.slots.map((q) => q.z)) + 0.7);
   }
@@ -230,6 +247,14 @@ export default function Lineup({ available }: { available: Set<string> }) {
     const h = r.height / (1 - 2 * pad);
     r.standee.scale.set(h * r.aspect, h, 1);
     r.standee.position.y = -h * pad;
+    const photo = r.slot.width && media === 'photo' ? photoNow(still(m), available) : null;
+    r.ground.visible = !!photo;
+    if (photo) {
+      r.groundMat.map = groundOf(photo);
+      r.groundMat.needsUpdate = true;
+      r.ground.scale.set(h * r.aspect * (1 + 2 * GROUND.side), h * (GROUND.to - GROUND.from), 1);
+      r.ground.position.y = h * (1 - GROUND.to) - h * pad;
+    }
   }
 
   useFrame((_, delta) => {
@@ -340,13 +365,15 @@ export default function Lineup({ available }: { available: Set<string> }) {
 
       // The light on the member: their spotlight (white, warming to the band colour) plus the stage's mood colour.
       const focus = hovered ? 1.35 : dimmed ? L.dimOthers : 1;
-      tmp.c.copy(tmp.white).lerp(tmp.band, warm * 0.85);
-      tmp.light.copy(tmp.c).multiplyScalar(L.light * (0.3 + 0.7 * spot) * focus).add(tmp.amb);
+      const group = !!slot.width;
+      // Real footage keeps its own colours: only a hint of the band colour falls on a group photo.
+      tmp.c.copy(tmp.white).lerp(tmp.band, warm * (group ? 0.12 : 0.85));
+      tmp.light.copy(tmp.c).multiplyScalar((group ? L.group.light : L.light) * (0.3 + 0.7 * spot) * focus).add(group ? tmp.none : tmp.amb);
       const opacity = reduce ? (s.mode === 'enter' ? spot : rise) : 1;
       if (media === 'splat' && r.splat) lib?.lightSplat(r.splat, tmp.light, opacity);
       else {
         (r.mat.uniforms.uLight.value as THREE.Color).copy(tmp.light);
-        r.mat.uniforms.uRimAmt.value = L.rim * warm * (dimmed ? 0.6 : 1);
+        r.mat.uniforms.uRimAmt.value = (media === 'silhouette' ? L.rim : 0) * warm * (dimmed ? 0.6 : 1);
         (r.mat.uniforms.uRim.value as THREE.Color).copy(tmp.band);
         r.mat.uniforms.uOpacity.value = opacity;
         // The rim is stronger on the side facing the nearest beam on the deck.
@@ -355,10 +382,11 @@ export default function Lineup({ available }: { available: Set<string> }) {
         r.mat.uniforms.uRimSide.value = Number.isFinite(near) ? THREE.MathUtils.clamp(near / 2.5, -1, 1) : 0;
       }
       (r.coneMat.uniforms.uColor.value as THREE.Color).copy(tmp.c);
-      r.coneMat.uniforms.uIntensity.value = 0.42 * spot * focus;
-      (r.poolMat.uniforms.uColor.value as THREE.Color).copy(tmp.c);
-      r.poolMat.uniforms.uOpacity.value = 0.5 * spot * focus;
+      r.coneMat.uniforms.uIntensity.value = (group ? 0.16 : 0.42) * spot * focus;
+      (r.poolMat.uniforms.uColor.value as THREE.Color).copy(group ? tmp.floor : tmp.c);
+      r.poolMat.uniforms.uOpacity.value = (group ? 0.3 : 0.5) * spot * focus;
       r.shadowMat.uniforms.uOpacity.value = 0.75 * clamp01(rise);
+      r.groundMat.opacity = clamp01((rise - 0.7) / 0.3) * opacity;
 
       // Smoke puff and sparks at the feet as the member comes up.
       const puffT = s.mode === 'enter' && !reduce ? (local - L.lift * 0.35) / 0.9 : -1;
@@ -409,7 +437,7 @@ export default function Lineup({ available }: { available: Set<string> }) {
     props.position.y = -2.6 * (1 - (s.mode === 'enter' ? 1 - Math.pow(1 - pp, 3) : pp));
     haze.mesh.visible = true;
     (haze.m.uniforms.uColor.value as THREE.Color).copy(tmp.band).lerp(tmp.white, 0.5);
-    haze.m.uniforms.uOpacity.value = 0.22 * (s.mode === 'enter' ? clamp01(age / 0.8) : 1 - clamp01(age / 0.5));
+    haze.m.uniforms.uOpacity.value = (s.slots.some((q) => q.width) ? 0.05 : 0.22) * (s.mode === 'enter' ? clamp01(age / 0.8) : 1 - clamp01(age / 0.5));
 
     // After the last member: lights up in the band colour, beams moving again, a burst of pyro.
     if (s.mode === 'enter' && lastDone && !s.done) {

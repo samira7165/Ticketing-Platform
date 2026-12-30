@@ -15,6 +15,10 @@ export type Slot = {
   /** Floor height under the member (deck or riser top). */
   y: number;
   z: number;
+  /** Width of a group photo in metres; absent for one person. */
+  width?: number;
+  /** Height of a group photo in metres; absent for one person. */
+  height?: number;
   drums: boolean;
   /** Left-to-right order, for the entrance. */
   order: number;
@@ -73,7 +77,7 @@ export function lineupSlots(members: BandMember[], portrait: boolean): Slot[] {
   const slots: Slot[] = front.map((i) => {
     const x = taken.get(i)! * spacing;
     const t = x / half;
-    return { member: i, x, y: DECK_Y, z: ORIGIN_Z + L.front - L.arc * t * t, drums: false, order: 0, role: roles[i] };
+    return { member: i, x, y: DECK_Y, z: ORIGIN_Z + L.front - L.arc * t * t, width: members[i].group?.width, height: members[i].group?.height, drums: false, order: 0, role: roles[i] };
   });
   if (drummer >= 0) slots.push({ member: drummer, x: 0, y: RISER.y, z: RISER.zWorld, drums: true, order: 0, role: 'drums' });
   [...slots].sort((a, b) => a.x - b.x || (a.drums ? 1 : -1)).forEach((s, k) => { s.order = k; });
@@ -83,16 +87,17 @@ export function lineupSlots(members: BandMember[], portrait: boolean): Slot[] {
 /** Where the camera stands and looks so the whole line-up fits the screen, heads and labels included. */
 export function lineupFraming(slots: Slot[], aspect: number, vfovDeg: number) {
   const C = L.camera;
-  const xs = slots.map((s) => s.x);
-  const width = (xs.length ? Math.max(...xs) - Math.min(...xs) : 0) + 1; // + a body's width
-  const top = Math.max(...slots.map((s) => s.y + L.height), DECK_Y + L.height) + 0.25;
+  const half = (s: Slot) => (s.width ?? 1) / 2; // one person is about a metre wide
+  const width = slots.length ? Math.max(...slots.map((s) => s.x + half(s))) - Math.min(...slots.map((s) => s.x - half(s))) : 1;
+  const top = Math.max(...slots.map((s) => s.y + (s.height ?? L.height)), DECK_Y + L.height) + 0.25;
   const bottom = DECK_Y - 0.55; // room for the name labels under the front row
   const tanV = Math.tan((vfovDeg * Math.PI) / 360);
   const tanH = tanV * aspect * (aspect < 1 ? C.fill.portrait : C.fill.wide);
   const lineZ = slots.length ? slots.reduce((a, s) => a + s.z, 0) / slots.length : ORIGIN_Z + L.front;
   const dW = (width / 2 + C.margin) / tanH;
   const dH = ((top - bottom) / 2 + 0.35) / tanV;
-  const d = Math.max(dW, dH, 6);
+  const group = slots.some((s) => s.width);
+  const d = Math.max(dW, dH, group ? L.group.near : 6);
   const lookY = (top + bottom) / 2; // the middle of what has to fit, so nothing is cut off at either edge
-  return { pos: [0, C.height + Math.max(0, d - 12) * 0.08, lineZ + d] as [number, number, number], look: [0, lookY, lineZ] as [number, number, number] };
+  return { pos: [0, group ? DECK_Y + L.group.eye : C.height + Math.max(0, d - 12) * 0.08, lineZ + d] as [number, number, number], look: [0, lookY, lineZ] as [number, number, number] };
 }

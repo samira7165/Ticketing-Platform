@@ -204,6 +204,98 @@ export function glitch(ctx: CanvasRenderingContext2D, amount: number, seed: numb
   ctx.fillRect(0, 0, w, h);
 }
 
+// ── The backdrop behind a band on stage ──
+const marks = new Map<string, HTMLCanvasElement | null>();
+/** A black-on-white logo as light ink on nothing, so it sits on the backdrop without a white tile. Null for logos with
+ *  colour in them or a dark background: those keep their tile. */
+function lightLogo(src: string, logo: HTMLImageElement) {
+  if (marks.has(src)) return marks.get(src)!;
+  const cv = document.createElement('canvas');
+  cv.width = logo.width;
+  cv.height = logo.height;
+  const g = cv.getContext('2d', { willReadFrequently: true })!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, cv.width, cv.height);
+  g.drawImage(logo, 0, 0);
+  const d = g.getImageData(0, 0, cv.width, cv.height);
+  let coloured = 0;
+  let light = 0;
+  for (let i = 0; i < d.data.length; i += 4) {
+    const [r, gr, b] = [d.data[i], d.data[i + 1], d.data[i + 2]];
+    if (Math.max(r, gr, b) - Math.min(r, gr, b) > 50) coloured++;
+    const l = (r + gr + b) / 3;
+    if (l > 200) light++;
+    d.data[i] = 255; d.data[i + 1] = 244; d.data[i + 2] = 230;
+    d.data[i + 3] = 255 - l;
+  }
+  const n = d.data.length / 4;
+  const ok = coloured < n * 0.02 && light > n * 0.4;
+  if (ok) g.putImageData(d, 0, 0);
+  marks.set(src, ok ? cv : null);
+  return ok ? cv : null;
+}
+
+/** Stage lighting over the whole arch: blue from the left and red from the right, a warm glow low behind the band,
+ *  soft shafts of light and drifting smoke, with the band's logo in the dome. */
+function backdrop(ctx: CanvasRenderingContext2D, band: Band) {
+  const { width: w, height: h } = ctx.canvas;
+  const base = ctx.createLinearGradient(0, 0, w, h * 0.25);
+  base.addColorStop(0, '#0b1f6b');
+  base.addColorStop(0.5, '#3a1160');
+  base.addColorStop(1, '#6b0f2c');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  const glow = (x: number, y: number, r: number, color: string) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  };
+  ctx.globalCompositeOperation = 'lighter';
+  // Shafts from the top, fading on the way down.
+  ctx.filter = 'blur(14px)';
+  for (const [x, lean, width, color] of [[0.12, 0.2, 0.09, '80, 130, 255'], [0.32, 0.08, 0.07, '150, 110, 255'], [0.68, -0.08, 0.07, '255, 110, 150'], [0.88, -0.2, 0.09, '255, 100, 80']] as const) {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, `rgba(${color}, 0.38)`);
+    g.addColorStop(0.85, `rgba(${color}, 0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo((x - 0.012) * w, 0); ctx.lineTo((x + 0.012) * w, 0);
+    ctx.lineTo((x + lean + width) * w, h); ctx.lineTo((x + lean - width) * w, h);
+    ctx.fill();
+  }
+  ctx.filter = 'none';
+  glow(w * 0.5, h * 0.98, w * 0.6, 'rgba(255, 140, 70, 0.5)');
+  // Smoke: many faint puffs, the same every time.
+  let r = 77;
+  const rand = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < 46; i++) glow(rand() * w, h * (0.5 + rand() * 0.5), w * (0.06 + rand() * 0.14), `rgba(255, 190, 170, ${0.02 + rand() * 0.035})`);
+  ctx.globalCompositeOperation = 'source-over';
+
+  const logo = img(band.logo);
+  const top = h * 0.535; // between the band's heads and the top of the frame
+  ctx.textAlign = 'center';
+  if (logo) {
+    const s = Math.min((w * 0.36) / logo.width, (h * 0.115) / logo.height);
+    const lw = logo.width * s;
+    const lh = logo.height * s;
+    const mark = lightLogo(band.logo, logo);
+    if (!mark) {
+      roundRect(ctx, (w - lw) / 2 - 16, top - 16, lw + 32, lh + 32, 16);
+      ctx.fillStyle = band.logoBg ?? '#0b0b0b';
+      ctx.fill();
+    }
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(mark ?? logo, (w - lw) / 2, top, lw, lh);
+    ctx.globalAlpha = 1;
+  } else {
+    fitText(ctx, band.name, 800, fonts.display, w * 0.5, 90);
+    ctx.fillStyle = INK;
+    ctx.fillText(band.name, w / 2, top + 80);
+  }
+}
+
 // ── The arch screen ──
 /** The background colour each view fills the screen with (so the arch's dome around the content matches it). */
 function background(view: ScreenView) {
@@ -221,6 +313,7 @@ function background(view: ScreenView) {
  */
 export function composeArch(ctx: CanvasRenderingContext2D, content: HTMLCanvasElement, view: ScreenView) {
   const { width: w, height: h } = ctx.canvas;
+  if (view.mode === 'members') { ctx.save(); backdrop(ctx, view.band); ctx.restore(); return; }
   ctx.save();
   ctx.fillStyle = background(view);
   ctx.fillRect(0, 0, w, h);

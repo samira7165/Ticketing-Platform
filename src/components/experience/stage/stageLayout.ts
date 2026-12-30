@@ -31,6 +31,9 @@ export const LAYOUT = {
     red: '#FF3355', green: '#22E06B', cyan: '#19D3F0', purple: '#5B4BFF', white: '#DDE6F0',
     truss: '#C9CED6', sky: '#05070D', spark: ['#FFE7A8', '#FFB347'], wash: '#FFD9A8',
   },
+  // The look while a band's members are on stage: the green neon turns warm, the cyan LED columns deep violet (dimmer,
+  // so they stay behind the band), and the light on the deck warm white.
+  show: { green: '#FF9A4D', red: '#FF3D6E', led: '#5A2BD8', ledLevel: 0.6, deck: '#FFD8C2' },
   // Brightness of neon (above 1 glows through Bloom) and LED columns.
   glow: { neon: 1.45, led: 0.78, sign: 1.5 },
   // Lights: the warm front wash on the truss (two spots from front of house), and the light over the deck.

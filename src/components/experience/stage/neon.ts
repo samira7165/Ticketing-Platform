@@ -25,7 +25,7 @@ export function straight(a: THREE.Vector3, b: THREE.Vector3, n = 2) {
   return Array.from({ length: n + 1 }, (_, i) => a.clone().lerp(b, i / n));
 }
 
-export type Neon = { meshes: THREE.Mesh[]; materials: { base: THREE.Color; material: THREE.MeshBasicMaterial; glow: number }[] };
+export type Neon = { meshes: THREE.Mesh[]; materials: { color: string; base: THREE.Color; material: THREE.MeshBasicMaterial; glow: number }[] };
 
 /** One mesh and one material per colour. `glow` per colour (default LAYOUT.glow.neon). */
 export function buildNeon(kit: NeonKit, glow: Record<string, number> = {}): Neon {
@@ -38,14 +38,19 @@ export function buildNeon(kit: NeonKit, glow: Record<string, number> = {}): Neon
     const g = glow[color] ?? LAYOUT.glow.neon;
     const material = new THREE.MeshBasicMaterial({ color: base.clone().multiplyScalar(g), toneMapped: false });
     meshes.push(new THREE.Mesh(geo, material));
-    materials.push({ base, material, glow: g });
+    materials.push({ color, base, material, glow: g });
   }
   return { meshes, materials };
 }
 
-/** Sets every neon colour's brightness: 1 = normal, above 1 for the beat and flashes. */
-export function setNeonLevel(neon: Neon, level: number) {
-  for (const m of neon.materials) m.material.color.copy(m.base).multiplyScalar(m.glow * level);
+/** Sets every neon colour's brightness: 1 = normal, above 1 for the beat and flashes. `to`: other colours to turn
+ *  towards (by original colour), by `mix` 0–1. */
+export function setNeonLevel(neon: Neon, level: number, to?: Record<string, THREE.Color>, mix = 0) {
+  for (const m of neon.materials) {
+    m.material.color.copy(m.base);
+    if (to?.[m.color]) m.material.color.lerp(to[m.color], mix);
+    m.material.color.multiplyScalar(m.glow * level);
+  }
 }
 
 /** Merges indexed position-only geometries into one (a few lines instead of BufferGeometryUtils, for bundle size). */

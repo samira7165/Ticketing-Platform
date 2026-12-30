@@ -200,7 +200,7 @@ export default function StageScene({ available, onReady }: { available: string[]
     <Canvas
       className="xp-canvas-el"
       frameloop={visible ? 'always' : 'never'}
-      dpr={[1, mobile ? XP.dpr.mobile : XP.dpr.desktop]}
+      dpr={mobile ? [1, XP.dpr.mobile] : [XP.dpr.min, XP.dpr.desktop]}
       gl={{ antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }}
       camera={{ fov: XP.fov.landscape, near: 0.1, far: 170, position: [0, 1.68, 10] }}
       aria-hidden="true"

@@ -190,7 +190,14 @@ export function Stage({ available }: { available: Set<string> }) {
   const stageLight = useMemo(() => new THREE.PointLight('#ffffff', L.light.stage, 30, 1.6), []);
   const crowdLight = useMemo(() => new THREE.PointLight('#ffffff', 60, 40, 1.8), []);
   const mood = useMemo(() => new THREE.Color(), []);
-  const cue = useMemo(() => ({ band: -1, ending: -1e9, arrival: false, start: -1, pyroAt: -1e9, dim: 1 }), []);
+  const cue = useMemo(() => ({ band: -1, ending: -1e9, arrival: false, start: -1, pyroAt: -1e9, dim: 1, show: 0 }), []);
+  // Colours while the members are on stage (LAYOUT.show).
+  const show = useMemo(() => ({
+    neon: { [C.green]: new THREE.Color(L.show.green), [C.red]: new THREE.Color(L.show.red) },
+    ledFrom: new THREE.Color(C.cyan).multiplyScalar(L.glow.led),
+    ledTo: new THREE.Color(L.show.led).multiplyScalar(L.show.ledLevel),
+    deck: new THREE.Color(L.show.deck),
+  }), []);
   // ?pyro (dev server only): the full show, repeating, for review shots. A build-time constant in production.
   const review = process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).has('pyro');
   const { size, viewport } = useThree();
@@ -257,7 +264,9 @@ export function Stage({ available }: { available: Set<string> }) {
     // Dimmed while a band's members come on stage; the LED wall keeps enough light for the band's logo.
     cue.dim = damp(cue.dim, xp.stageDim, xp.stageDim < 1 ? 5 : 3, dt);
     const dim = cue.dim;
-    setNeonLevel(neon, (0.88 + 0.16 * beat + b * 1.1 - ending * 0.12) * dim);
+    cue.show = damp(cue.show, xp.phase === 'members' ? 1 : 0, 2.5, dt);
+    setNeonLevel(neon, (0.88 + 0.16 * beat + b * 1.1 - ending * 0.12) * dim, show.neon, cue.show);
+    (led.material.uniforms.uColor.value as THREE.Color).copy(show.ledFrom).lerp(show.ledTo, cue.show);
     led.material.uniforms.uLevel.value = (0.9 + 0.1 * beat + b * 0.7 + ending * 0.2) * (0.55 + 0.45 * dim);
     led.material.uniforms.uTime.value = t;
 
@@ -265,6 +274,7 @@ export function Stage({ available }: { available: Set<string> }) {
     lampMat.color.setRGB(2 * level, 1.9 * level, 1.7 * level);
     flare.uniforms.uOpacity.value = b * 0.9;
     moodTarget(mood);
+    mood.lerp(show.deck, cue.show * 0.8);
     stageLight.color.lerp(mood, 1 - Math.exp(-2 * dt));
     stageLight.intensity = L.light.stage * level;
     crowdLight.color.lerp(mood, 1 - Math.exp(-2 * dt));

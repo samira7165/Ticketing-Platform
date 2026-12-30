@@ -81,7 +81,7 @@ export function SimpleShow({ step, bands, available, reason, onPrev, onNext, end
             </div>
             <ul className="xp-members" aria-label={`${band.name}: members`}>
               {band.members.map((m, i) => (
-                <li key={i} className="xp-member">
+                <li key={i} className={`xp-member${m.group ? ' is-group' : ''}`}>
                   <Portrait band={band} photo={m.photo} available={available} />
                   <strong>{m.name}</strong>
                   <span className="mono">{m.role}</span>

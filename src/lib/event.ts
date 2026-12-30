@@ -106,7 +106,13 @@ export type BandMember = {
    *  may look around it freely. Captures are usually stored y-down; set splatUp: 'y' if it shows upside down. */
   splat?: string;
   splatUp?: 'y' | '-y';
+  /** Set when the photo is the whole band in one picture, used as the band's only entry. people: how many are in it;
+   *  width, height: the cut-out's size on stage in metres (same proportions as the picture without its padding). */
+  group?: { people: number; width: number; height: number };
 };
+
+/** How many people a band's entries stand for (a group photo counts everyone in it). */
+export const memberCount = (members: BandMember[]) => members.reduce((n, m) => n + (m.group?.people ?? 1), 0);
 
 /** Every file a member may use, for the page's list of what exists on disk. */
 export function memberFiles(m: BandMember): string[] {
@@ -147,7 +153,12 @@ const memberPhoto = (band: string, slug: string) => `/bands/${band}/members/${sl
  *     { name: '[MEMBER NAME]', role: 'Drums', photo: memberPhoto('warfaze', 'member-2'), bio: 'One line about them.' },
  *   ],
  */
-export const BAND_MEMBERS: Record<string, BandMember[]> = {};
+export const BAND_MEMBERS: Record<string, BandMember[]> = {
+  // One group photo: the members overlap in it, so it stays in one piece.
+  warfaze: [
+    { name: 'Warfaze', role: 'Full band', photo: memberPhoto('warfaze', 'warfaze'), bio: 'All six members, together on stage.', group: { people: 6, width: 3.41, height: 2.05 } },
+  ],
+};
 
 /** The line-up's band names in show order: the headliner first (if set), then every other band. */
 export function lineupNames(night: { headliner?: string; bands?: string[] } | undefined): string[] {

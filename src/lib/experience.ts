@@ -25,7 +25,8 @@ export const XP = {
   confetti: { desktop: 520, mobile: 260 },
   fixtures: 16,
   // Highest device pixel ratio the canvas renders at.
-  dpr: { desktop: 1.5, mobile: 1 },
+  // min: desktops render at least this, so edges stay smooth on ordinary (1x) monitors too. Lower it if a GPU struggles.
+  dpr: { min: 1.5, desktop: 2, mobile: 1 },
   // Field of view: landscape screens, and portrait phones (wider, so the stage still fits).
   fov: { landscape: 50, portrait: 70 },
   // Haze (fog density) and the LED glow (Bloom).
@@ -66,7 +67,12 @@ export const XP = {
     light: 0.8, // photo / video brightness under its spotlight (higher blooms white clothes)
     ambient: 0.22, // how much of the stage's mood colour also falls on the members
     lookClamp: 35, // degrees either side of the stage front the look-around may turn while flat members are on stage
-    rim: 1.6, // strength of the band-coloured backlight on the edges
+    rim: 1.6, // band-coloured backlight on the edges of silhouettes only (photos and videos have none: it reads as an outline)
+    // A group photo (one cut-out of the whole band). eye: camera height above the deck, matching the height the photo
+    // was taken from, so the feet land on the floor. near: closest camera distance. light, lift: brightness, and how
+    // much dark clothes are opened up (1 = as shot, lower = brighter shadows). Keep light under the bloom threshold
+    // (0.7), or faces and white prints glow. floor: the light pool's colour, picked up from the backdrop.
+    group: { eye: 1.2, near: 4.9, light: 0.66, lift: 0.72, floor: '#C58FD6' },
     depth: 0.25, // relief from a depth map, desktop only
     texture: { desktop: 2048, mobile: 1024 }, // longest side of a member photo once loaded
     // Camera while the members are on: this high, with this much room either side of the line-up (the distance is

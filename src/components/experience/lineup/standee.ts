@@ -24,6 +24,8 @@ export function standeeMaterial() {
       uTexel: { value: new THREE.Vector2(1 / 512, 1 / 1024) },
       uLight: { value: new THREE.Color(0, 0, 0) },
       uContrast: { value: 1.08 },
+      // Below 1 opens up the shadows (dark clothes) without touching the highlights.
+      uLift: { value: 1 },
       uRim: { value: new THREE.Color('#ffffff') },
       uRimAmt: { value: 0 },
       uRimSide: { value: 0 },
@@ -44,7 +46,7 @@ void main() {
     fragmentShader: /* glsl */ `uniform sampler2D uMap;
 uniform vec2 uTexel;
 uniform vec3 uLight, uRim;
-uniform float uContrast, uRimAmt, uRimSide, uOpacity, uSrgb;
+uniform float uContrast, uLift, uRimAmt, uRimSide, uOpacity, uSrgb;
 varying vec2 vUv;
 vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 float a(vec2 o) { return texture2D(uMap, vUv + o * uTexel).a; }
@@ -58,7 +60,7 @@ void main() {
   if (alpha < 0.02) discard;
   // Despill: no channel of green beyond what red and blue allow.
   c.g = min(c.g, max(c.r, c.b) * 1.05 + 0.02);
-  vec3 col = clamp((c.rgb - 0.5) * uContrast + 0.5, 0.0, 1.0) * uLight;
+  vec3 col = pow(clamp((c.rgb - 0.5) * uContrast + 0.5, 0.0, 1.0), vec3(uLift)) * uLight;
   // Rim: inside the edge (nearest transparency within 5 px), weighted to the side that faces the beam.
   float n5 = min(min(a(vec2(5.0, 0.0)), a(vec2(-5.0, 0.0))), min(a(vec2(0.0, 5.0)), min(a(vec2(3.5, 3.5)), a(vec2(-3.5, 3.5)))));
   float side = a(vec2(-5.0, 0.0)) - a(vec2(5.0, 0.0)); // > 0: the edge faces right
@@ -121,7 +123,7 @@ export function silhouette(role: Slot['role']) {
 
 // ── Photos ──
 /** pad: the transparent margin above the head and below the feet, as a share of the height (20 px from the scripts). */
-export type Photo = { texture: THREE.Texture; aspect: number; texel: THREE.Vector2; depth: THREE.Texture | null; pad: number };
+export type Photo = { texture: THREE.Texture; aspect: number; texel: THREE.Vector2; depth: THREE.Texture | null; pad: number; image: HTMLImageElement; ground?: THREE.CanvasTexture };
 /** The scripts pad every cut-out with 20 px of transparency above and below. */
 export const PAD_PX = 20;
 const photos = new Map<string, Promise<Photo | null>>();
@@ -166,7 +168,7 @@ export function loadPhoto(photo: string, depth: string | undefined, available: S
       texture.anisotropy = 4;
       let dtex: THREE.Texture | null = null;
       if (dimg) { dtex = new THREE.Texture(dimg); dtex.needsUpdate = true; }
-      const out: Photo = { texture, aspect: w / h, texel: new THREE.Vector2(1 / w, 1 / h), depth: dtex, pad: PAD_PX / img.naturalHeight };
+      const out: Photo = { texture, aspect: w / h, texel: new THREE.Vector2(1 / w, 1 / h), depth: dtex, pad: PAD_PX / img.naturalHeight, image: img };
       ready.set(src, out);
       return out;
     });
@@ -186,12 +188,69 @@ export function disposePhotosExcept(keep: Set<string>) {
     if (keep.has(src) || keep.has(src.replace(/\.webp$/, '.png'))) continue;
     p?.texture.dispose();
     p?.depth?.dispose();
+    p?.ground?.dispose();
     ready.delete(src);
     photos.delete(src);
   }
 }
 
 // ── Floor pieces ──
+/** The part of the picture's height the ground layer covers: from `from` (above the feet) to `to` (below the
+ *  picture). side: extra room left and right, as a share of the width, so the outer shadows aren't cut off. */
+export const GROUND = { from: 0.7, to: 1.3, side: 0.06 };
+/**
+ * What ties a group photo to the floor: a dark contact shadow under every shoe and a faint reflection below it. People
+ * further back in the photo have their feet higher up, so both follow the lowest pixel of each column, not one line.
+ */
+export function groundOf(photo: Photo) {
+  if (photo.ground) return photo.ground;
+  const W = 1024;
+  const H = Math.round(W / photo.aspect);
+  const src = document.createElement('canvas');
+  src.width = W;
+  src.height = H;
+  const sg = src.getContext('2d', { willReadFrequently: true })!;
+  sg.drawImage(photo.image, 0, 0, W, H);
+  const a = sg.getImageData(0, 0, W, H).data;
+  const top = Math.round(H * GROUND.from);
+  const rows = Math.round(H * GROUND.to) - top;
+  const M = Math.round(W * GROUND.side);
+  const layer = () => { const c = document.createElement('canvas'); c.width = W + M * 2; c.height = rows; return c; };
+  const shadow = layer();
+  const mirror = layer();
+  const g = shadow.getContext('2d')!;
+  const mg = mirror.getContext('2d')!;
+  const out = mg.createImageData(W + M * 2, rows);
+  const len = Math.round(H * 0.24);
+  for (let x = 0; x < W; x++) {
+    let b = H - 1;
+    while (b > 0 && a[(b * W + x) * 4 + 3] < 128) b--;
+    if (b < H * 0.8) continue; // no foot in this column
+    g.fillStyle = 'rgba(0, 0, 0, 0.05)';
+    g.beginPath(); g.ellipse(x + M, b - top, 46, 13, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    g.beginPath(); g.ellipse(x + M, b - top - 1, 9, 4, 0, 0, Math.PI * 2); g.fill();
+    for (let k = 1; k < len; k++) {
+      const y = b + k - top;
+      if (y < 0 || y >= rows) continue;
+      const from = ((b - k) * W + x) * 4;
+      const to = (y * (W + M * 2) + x + M) * 4;
+      for (let i = 0; i < 3; i++) out.data[to + i] = a[from + i];
+      out.data[to + 3] = a[from + 3] * 0.42 * (1 - k / len) ** 2;
+    }
+  }
+  mg.putImageData(out, 0, 0);
+  const all = layer();
+  const ag = all.getContext('2d')!;
+  ag.filter = 'blur(3px)';
+  ag.drawImage(mirror, 0, 0);
+  ag.drawImage(shadow, 0, 0);
+  const t = new THREE.CanvasTexture(all);
+  t.colorSpace = THREE.SRGBColorSpace;
+  photo.ground = t;
+  return t;
+}
+
 /** A soft dark ellipse under the feet. */
 export function shadowMaterial() {
   return new THREE.ShaderMaterial({

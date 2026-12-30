@@ -24,7 +24,7 @@ export function MemberPanel({ band, index, available, onClose, onRequest }: {
   return (
     <aside ref={ref} className="hud-glass hud-panel hud-person" role="dialog" aria-labelledby="hud-person-name" tabIndex={-1}>
       <div className="hud-panel-head">
-        <p className="hud-label" style={{ color: band.color }}>{band.name} · {index + 1} of {band.members.length}</p>
+        <p className="hud-label" style={{ color: band.color }}>{band.name} · {m.group ? `${m.group.people} members` : `${index + 1} of ${band.members.length}`}</p>
         <button type="button" className="hud-round hud-close" onClick={onClose} aria-label="Close the card"><Icon name="close" size={18} /></button>
       </div>
       <div className="hud-person-photo" style={{ ['--band' as string]: band.color }}>

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { api } from '@/lib/api';
-import type { Band } from '@/lib/event';
+import { memberCount, type Band } from '@/lib/event';
 import type { Pass } from '@/lib/store';
 import { BRAND, makeStory, pad2, rememberMode, XP } from '@/lib/experience';
 import { xp } from './state';
@@ -157,7 +157,7 @@ export function Experience({ venue, lineup, bands: lineupBands, songs, available
     xp.phase = ending ? 'ending' : s && (s.kind === 'logo' || s.kind === 'members') ? s.kind : band >= 0 ? 'logo' : 'idle';
     if (band !== prevBand && band >= 0) xp.burstAt = performance.now();
     if (ending) setAnnounce('Your night is waiting.');
-    else if (band >= 0 && s?.kind === 'members') setAnnounce(`${bands[band].name} on stage: ${bands[band].members.length} members.`);
+    else if (band >= 0 && s?.kind === 'members') setAnnounce(`${bands[band].name} on stage: ${memberCount(bands[band].members)} members.`);
     else if (band >= 0) setAnnounce(`Band ${pad2(band + 1)} of ${pad2(bands.length)}: ${bands[band].name}.`);
     else setAnnounce(step === 0 ? 'You are in the crowd. Scroll to move closer to the stage.' : 'Walking towards the stage.');
     if (band < 0) setPanel(false);

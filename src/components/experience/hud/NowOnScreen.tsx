@@ -1,7 +1,7 @@
 'use client';
 
 // 2 · Now on screen: the band on the arch, its members, one progress segment per band, and Previous / Next band.
-import type { Band } from '@/lib/event';
+import { memberCount, type Band } from '@/lib/event';
 import { pad2 } from '@/lib/experience';
 import { lineup, setHover, useLineup } from '../lineup/store';
 
@@ -48,7 +48,7 @@ export function NowOnScreen({ bands, band, showNav, available, onMember, onPrev,
               </li>
             ))}
           </ul>
-          <span className="hud-members-n">{b.members.length} members</span>
+          <span className="hud-members-n">{memberCount(b.members)} members</span>
         </div>
       )}
       <ol className="hud-segs" aria-label={`Band ${Math.max(band, 0) + 1} of ${bands.length}`}>
