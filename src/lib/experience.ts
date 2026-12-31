@@ -51,7 +51,7 @@ export const XP = {
     person: { height: 1.78, min: 1.7, max: 1.85 },
     spacing: { wide: 1.7, portrait: 1.05 }, // between members in the front row
     maxWidth: 14, // the front row never gets wider than this
-    front: -5, // stage z of the middle of the front row, 4 m in front of the arch screen (at -9); the ends curve back by `arc`
+    front: -3, // stage z of the middle of the front row, 6 m in front of the arch screen (at -9); the ends curve back by `arc`
     arc: 1.5,
     riser: { w: 3.2, d: 2.2, h: 0.9, z: -7.4 }, // the drum riser, back centre
     dimTo: 0.2, // stage light level while the members come on
@@ -68,19 +68,18 @@ export const XP = {
     ambient: 0.22, // how much of the stage's mood colour also falls on the members
     lookClamp: 35, // degrees either side of the stage front the look-around may turn while flat members are on stage
     rim: 1.6, // band-coloured backlight on the edges of silhouettes only (photos and videos have none: it reads as an outline)
-    // A group photo (one cut-out of the whole band). eye: camera height above the deck, matching the height the photo
-    // was taken from, so the feet land on the floor. near: closest camera distance. light, lift: brightness, and how
+    // A group photo (one cut-out of the whole band). light, lift: brightness, and how
     // much dark clothes are opened up (1 = as shot, lower = brighter shadows). Keep light under the bloom threshold
     // (0.7), or faces and white prints glow. floor: the light pool's colour, picked up from the backdrop.
-    group: { eye: 1.2, near: 4.9, light: 0.72, lift: 0.7, floor: '#C58FD6' },
+    group: { light: 0.72, lift: 0.7, floor: '#C58FD6' },
     depth: 0.25, // relief from a depth map, desktop only
     texture: { desktop: 2048, mobile: 1024 }, // longest side of a member photo once loaded
-    // Camera while the members are on: this high, with this much room either side of the line-up (the distance is
-    // worked out from the line-up's width and height and the screen's shape, so heads and labels always fit).
-    // fill: the share of the screen's width the line-up may take (the HUD's side panels need the rest).
-    // height: just above the deck (1.8 m), so we look up at the band a little and still see their feet over the
-    // stage's front edge (from any lower, the edge hides them).
-    camera: { height: 2.15, margin: 0.6, ease: 2.2, fill: { wide: 0.7, portrait: 0.94 } },
+    // Camera while the members are on: far enough back that the whole arch screen is in shot, the same for every band.
+    // eye: height above the deck (about where the band photos were taken from, so the feet land on the floor).
+    // back: metres from the arch screen (portrait: as far as it takes to fit `archWidth` metres across). The camera moves
+    // further back by itself for a wide line-up. top: where the top of the arch sits, as a share of the half-screen
+    // above the middle (1 = the very top edge). margin, fill: room beside the line-up (the HUD's side panels need it).
+    camera: { eye: 1.2, back: 14.5, archWidth: 9.2, top: { wide: 0.9, portrait: 0.6 }, margin: 0.6, ease: 2.2, fill: { wide: 0.7, portrait: 0.94 } },
   },
 } as const;
 

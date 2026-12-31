@@ -38,8 +38,8 @@ function useScreen() {
     content.height = SCREEN.h;
     const cctx = content.getContext('2d')!;
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = Math.round((1024 * L.arch.h) / L.arch.w);
+    canvas.width = isMobileView() ? 1024 : 2048; // sharp logos on big screens
+    canvas.height = Math.round((canvas.width * L.arch.h) / L.arch.w);
     const ctx = canvas.getContext('2d')!;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;

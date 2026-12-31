@@ -281,7 +281,7 @@ function backdrop(ctx: CanvasRenderingContext2D, band: Band) {
   };
   ctx.globalCompositeOperation = 'lighter';
   // Shafts from the top, fading on the way down.
-  ctx.filter = 'blur(14px)';
+  ctx.filter = `blur(${Math.round(w / 73)}px)`;
   for (const [x, lean, width, color] of [[0.12, 0.2, 0.09, '80, 130, 255'], [0.32, 0.08, 0.07, '150, 110, 255'], [0.68, -0.08, 0.07, '255, 110, 150'], [0.88, -0.2, 0.09, '255, 100, 80']] as const) {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, `rgba(${color}, 0.38)`);
@@ -301,12 +301,12 @@ function backdrop(ctx: CanvasRenderingContext2D, band: Band) {
   ctx.globalCompositeOperation = 'source-over';
 
   const logo = img(band.logo);
-  const top = h * 0.535; // between the band's heads and the top of the frame
+  const top = h * 0.33; // the middle of the arch, well above the band's heads
   ctx.textAlign = 'center';
   if (logo) {
     const mark = lightLogo(band.logo, logo);
     const art = mark ?? croppedLogo(band.logo, logo);
-    const s = Math.min((w * (mark ? 0.36 : 0.26)) / art.width, (h * (mark ? 0.115 : 0.085)) / art.height);
+    const s = Math.min((w * (mark ? 0.52 : 0.42)) / art.width, (h * (mark ? 0.18 : 0.15)) / art.height);
     const lw = art.width * s;
     const lh = art.height * s;
     if (!mark) {
@@ -314,7 +314,7 @@ function backdrop(ctx: CanvasRenderingContext2D, band: Band) {
       ctx.fillStyle = band.logoBg ?? '#0b0b0b';
       ctx.fill();
     }
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = mark ? 0.85 : 0.72; // white lettering on a tile stays under the bloom threshold
     ctx.drawImage(art, (w - lw) / 2, mark ? top : top + 16, lw, lh);
     ctx.globalAlpha = 1;
   } else {

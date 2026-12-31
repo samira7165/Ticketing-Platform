@@ -11,7 +11,10 @@ import { mkdirSync } from 'node:fs';
 import sharp from 'sharp';
 
 // border: remove pure white reached from outside. holes: a point inside each white gap the border doesn't reach.
-// hair: [left, top, right, bottom] boxes where white shows between strands. All in photo pixels.
+// hair: [left, top, right, bottom] boxes where white shows between strands.
+// haze: boxes where the white fades into the person (backlit hair, soft edges). Gentler: only what's reached from outside.
+// white: how white the border is (default 250). All in photo pixels.
+// contrast: 0–1, for a photo with greyish blacks: deepens them and brings the colours back.
 // relight: 0 = keep the photo's own light, 1 = full stage light. trim: pixels to pull the edge in.
 const BANDS = {
   warfaze: { src: 'assets-src/members/warfaze/warfaze.png', scale: 2, sharpen: 1.6, relight: 0, trim: 0 },
@@ -21,14 +24,21 @@ const BANDS = {
       [1990, 964, 2013, 1124], [2495, 992, 2513, 1139], [915, 1032, 937, 1210], [340, 1056, 361, 1214], [1750, 1060, 1775, 1105]],
     hair: [[495, 420, 545, 520], [765, 420, 805, 520], [1265, 320, 1350, 505], [1590, 260, 1685, 510], [2035, 400, 2130, 620], [2325, 370, 2445, 620], [2690, 110, 2790, 330], [2985, 220, 3065, 335]],
   },
+  artcell: {
+    src: 'assets-src/group-photos/artcell.png', scale: 1.3, sharpen: 1, relight: 0.55, contrast: 0.8, trim: 2, border: true, white: 248,
+    holes: [[1233, 776, 1302, 1454], [1125, 1188, 1128, 1218], [1671, 638, 1689, 692], [1302, 344, 1315, 354]],
+    haze: [[140, 165, 230, 430], [385, 260, 440, 470], [985, 130, 1110, 370], [1230, 100, 1640, 360], [1590, 350, 1690, 740], [1545, 560, 1590, 760], [1225, 760, 1310, 1480], [1112, 1170, 1142, 1490]],
+  },
 };
 const PAD = 20;
 const WHITE = 250;
+const HAZE = 30;
 const only = process.argv[2];
 
 for (const [band, o] of Object.entries(BANDS)) {
   if (only && band !== only) continue;
   const { data: d, info: { width: w, height: h } } = await sharp(o.src).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const white = o.white ?? WHITE;
   const A = (i) => d[i * 4 + 3];
   const low = (i) => Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
   const near = (i) => { const x = i % w; return [x ? i - 1 : i, x < w - 1 ? i + 1 : i, i >= w ? i - w : i, i < w * (h - 1) ? i + w : i]; };
@@ -38,9 +48,9 @@ for (const [band, o] of Object.entries(BANDS)) {
     for (let i = 0; i < w * h; i++) if (A(i) < 128) { d[i * 4 + 3] = 0; queue.push(i); }
     for (const [l, t, r, b] of o.holes ?? []) for (let y = t; y <= b; y++) for (let x = l; x <= r; x++) {
       const i = y * w + x;
-      if (low(i) >= WHITE && A(i)) { d[i * 4 + 3] = 0; queue.push(i); }
+      if (low(i) >= white && A(i)) { d[i * 4 + 3] = 0; queue.push(i); }
     }
-    while (queue.length) for (const n of near(queue.pop())) if (A(n) && low(n) >= WHITE) { d[n * 4 + 3] = 0; queue.push(n); }
+    while (queue.length) for (const n of near(queue.pop())) if (A(n) && low(n) >= white) { d[n * 4 + 3] = 0; queue.push(n); }
   }
   // White between dark strands: the paler (and greyer) a pixel, the more see-through; what stays is hair-dark.
   for (const [l, t, r, b] of o.hair ?? []) for (let y = t; y <= b; y++) for (let x = l; x <= r; x++) {
@@ -50,6 +60,29 @@ for (const [band, o] of Object.entries(BANDS)) {
     d[i * 4 + 3] = Math.round(A(i) * Math.max(0, 1 - (hi - 90) / 120));
     for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.min(d[i * 4 + c], 70);
   }
+  // Haze: from the removed background inwards, up to HAZE px and only through pale grey. Each pixel is taken as a mix of
+  // white and the person: the white part turns see-through, so lit hair keeps its own colour.
+  if (o.haze) {
+    const seen = new Uint8Array(w * h);
+    const inBox = new Uint8Array(w * h);
+    for (const [l, t, r, b] of o.haze) for (let y = t; y <= b; y++) inBox.fill(1, y * w + l, y * w + r + 1);
+    let front = [];
+    for (let i = 0; i < w * h; i++) if (inBox[i] && !A(i)) front.push(i);
+    for (let k = 0; k < HAZE && front.length; k++) {
+      const next = [];
+      for (const p of front) for (const n of near(p)) {
+        if (seen[n] || !inBox[n] || !A(n)) continue;
+        seen[n] = 1;
+        const lo = low(n);
+        if (lo < 150 || Math.max(d[n * 4], d[n * 4 + 1], d[n * 4 + 2]) - lo > 45) continue;
+        const a = Math.max(0.02, Math.min(1, (245 - lo) / 95));
+        d[n * 4 + 3] = Math.round(A(n) * a);
+        for (let c = 0; c < 3; c++) d[n * 4 + c] = Math.max(0, Math.min(255, (d[n * 4 + c] - 255 * (1 - a)) / a));
+        next.push(n);
+      }
+      front = next;
+    }
+  }
   // Pull the edge in, so no light fringe from the old background shows.
   for (let k = 0; k < o.trim; k++) {
     const a = Uint8Array.from({ length: w * h }, (_, i) => A(i));
@@ -57,6 +90,18 @@ for (const [band, o] of Object.entries(BANDS)) {
   }
   let [x0, y0, x1, y1] = [w, h, 0, 0];
   for (let i = 0; i < w * h; i++) if (A(i) > 40) { const x = i % w, y = (i / w) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+
+  if (o.contrast) {
+    for (let i = 0; i < w * h; i++) {
+      if (!A(i)) continue;
+      const v = [0, 1, 2].map((c) => Math.max(0, (d[i * 4 + c] - 20) / 235) ** 1.18 * 255);
+      const grey = 0.3 * v[0] + 0.59 * v[1] + 0.11 * v[2];
+      for (let c = 0; c < 3; c++) {
+        const to = Math.max(0, Math.min(255, grey + (v[c] - grey) * 1.18));
+        d[i * 4 + c] = d[i * 4 + c] + (to - d[i * 4 + c]) * o.contrast;
+      }
+    }
+  }
 
   if (o.relight) {
     for (let i = 0; i < w * h; i++) {

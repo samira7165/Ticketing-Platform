@@ -84,20 +84,23 @@ export function lineupSlots(members: BandMember[], portrait: boolean): Slot[] {
   return slots;
 }
 
-/** Where the camera stands and looks so the whole line-up fits the screen, heads and labels included. */
+/** Where the camera stands and looks so the whole arch screen and the whole line-up fit the screen. */
 export function lineupFraming(slots: Slot[], aspect: number, vfovDeg: number) {
   const C = L.camera;
+  const portrait = aspect < 1;
   const half = (s: Slot) => (s.width ?? 1) / 2; // one person is about a metre wide
   const width = slots.length ? Math.max(...slots.map((s) => s.x + half(s))) - Math.min(...slots.map((s) => s.x - half(s))) : 1;
-  const top = Math.max(...slots.map((s) => s.y + (s.height ?? L.height)), DECK_Y + L.height) + 0.25;
-  const bottom = DECK_Y - 0.55; // room for the name labels under the front row
-  const tanV = Math.tan((vfovDeg * Math.PI) / 360);
-  const tanH = tanV * aspect * (aspect < 1 ? C.fill.portrait : C.fill.wide);
+  const vHalf = (vfovDeg * Math.PI) / 360;
+  const tanH = Math.tan(vHalf) * aspect;
   const lineZ = slots.length ? slots.reduce((a, s) => a + s.z, 0) / slots.length : ORIGIN_Z + L.front;
-  const dW = (width / 2 + C.margin) / tanH;
-  const dH = ((top - bottom) / 2 + 0.35) / tanV;
-  const group = slots.some((s) => s.width);
-  const d = Math.max(dW, dH, group ? L.group.near : 6);
-  const lookY = (top + bottom) / 2; // the middle of what has to fit, so nothing is cut off at either edge
-  return { pos: [0, group ? DECK_Y + L.group.eye : C.height + Math.max(0, d - 12) * 0.08, lineZ + d] as [number, number, number], look: [0, lookY, lineZ] as [number, number, number] };
+  const archZ = ORIGIN_Z + LAYOUT.arch.z;
+  // Distance to the line-up: enough for the arch, or for the line-up itself when that needs more.
+  const back = portrait ? C.archWidth / 2 / tanH : C.back;
+  const d = Math.max(archZ + back - lineZ, (width / 2 + C.margin) / (tanH * (portrait ? C.fill.portrait : C.fill.wide)));
+  const eye = DECK_Y + C.eye;
+  const z = lineZ + d;
+  // Tilt so the top of the arch (and its neon) sits just inside the top of the frame.
+  const archTop = Math.atan((DECK_Y + LAYOUT.arch.h + 0.5 - eye) / (z - archZ));
+  const tilt = archTop - Math.atan(Math.tan(vHalf) * (portrait ? C.top.portrait : C.top.wide));
+  return { pos: [0, eye, z] as [number, number, number], look: [0, eye + Math.tan(tilt) * d, lineZ] as [number, number, number] };
 }

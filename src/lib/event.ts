@@ -161,6 +161,9 @@ export const BAND_MEMBERS: Record<string, BandMember[]> = {
   miles: [
     { name: 'Miles', role: 'Full band', photo: memberPhoto('miles', 'miles'), bio: 'All four members, together on stage.', group: { people: 4, width: 2.32, height: 1.95 } },
   ],
+  artcell: [
+    { name: 'Artcell', role: 'Full band', photo: memberPhoto('artcell', 'artcell'), bio: 'All five members, together on stage.', group: { people: 5, width: 2.57, height: 1.95 } },
+  ],
 };
 
 /** The line-up's band names in show order: the headliner first (if set), then every other band. */
