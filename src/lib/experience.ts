@@ -6,6 +6,8 @@ export const XP = {
   walkScreens: 2,
   // How quickly the camera catches up with the scroll (higher = snappier, lower = floatier walk).
   follow: 2.6,
+  // Seconds the page takes to glide to a step after a button or key press.
+  glide: 0.9,
   // Head bob while walking: height in metres, and metres per step.
   bob: { height: 0.045, stride: 1.4 },
   // Cursor look-around in the scroll story (degrees), and how fast the head follows the cursor.
@@ -21,13 +23,15 @@ export const XP = {
   // Crowd look. foreground: big blurred people just ahead of you (5–8). farFade: metres over which mid-crowd
   // bodies dissolve into the haze (beyond it only phone lights remain). rim: strength of the stage-light outline.
   // sway: body sway in metres; wave: how far raised hands wave, in metres.
-  silhouettes: { foreground: 7, farFade: [30, 40], rim: 1.25, sway: 0.035, wave: 0.2 },
+  silhouettes: { foreground: 7, farFade: [30, 40], rim: 0.7, sway: 0.035, wave: 0.2 },
   confetti: { desktop: 520, mobile: 260 },
   fixtures: 16,
   // Highest device pixel ratio the canvas renders at.
   // min: desktops render at least this, so edges stay smooth on ordinary (1x) monitors too. Lower it if a GPU struggles.
   // slowFrame: when frames take longer than this (seconds) for two seconds running, resolution drops a step, to `floor` at most.
   dpr: { min: 1.5, desktop: 2, mobile: 1, floor: 0.75, slowFrame: 0.0235 },
+  // Edge smoothing (samples per pixel) on desktop, for thin neon and truss lines. 0 = off.
+  smoothEdges: 4,
   // Field of view: landscape screens, and portrait phones (wider, so the stage still fits).
   fov: { landscape: 50, portrait: 70 },
   // Haze (fog density) and the LED glow (Bloom).
@@ -69,7 +73,7 @@ export const XP = {
     light: 0.8, // photo / video brightness under its spotlight (higher blooms white clothes)
     ambient: 0.22, // how much of the stage's mood colour also falls on the members
     lookClamp: 35, // degrees either side of the stage front the look-around may turn while flat members are on stage
-    rim: 1.6, // band-coloured backlight on the edges of silhouettes only (photos and videos have none: it reads as an outline)
+    rim: 0.45, // band-coloured backlight on the edges of silhouettes only (photos and videos have none: it reads as an outline)
     // A group photo (one cut-out of the whole band). light, lift: brightness, and how
     // much dark clothes are opened up (1 = as shot, lower = brighter shadows). Keep light under the bloom threshold
     // (0.7), or faces and white prints glow. floor: the light pool's colour, picked up from the backdrop.

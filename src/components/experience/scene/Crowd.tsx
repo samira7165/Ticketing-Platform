@@ -83,11 +83,15 @@ varying float vAlpha;
 #endif
 void main() {
 vec4 t = texture2D(uMap, vUv);
-float rim = t.r * uRimGain * (0.2 + 0.9 * vQ * vQ);
-vec3 col = uBase + uRim * rim;
+// Stage light catches the top of people only, and more softly on those near you.
+float high = smoothstep(0.42, 0.92, vQ);
+float rim = t.r * uRimGain * high * mix(0.35, 1.0, smoothstep(3.0, 12.0, vDepth));
+vec3 col = uBase + uRim * (rim + 0.022 * high);
+// Haze between you and them: the further away, the paler.
+col += uRim * 0.05 * smoothstep(5.0, 32.0, vDist) * (0.4 + 0.6 * vQ);
 vec3 phone = vec3(0.72, 0.84, 1.0) * t.g * (0.9 + 0.7 * vTw) * mix(0.15, 1.0, smoothstep(2.0, 4.5, vDepth));
 #ifdef SOFT
-col = uBase + uRim * (4.0 * t.a * (1.0 - t.a)) * uRimGain * 0.13 * smoothstep(0.35, 0.8, vQ);
+col = uBase + uRim * (4.0 * t.a * (1.0 - t.a)) * uRimGain * 0.035 * smoothstep(0.5, 0.85, vQ);
 float a = t.a * vAlpha;
 if (a < 0.01) discard;
 gl_FragColor = vec4(col + phone * 0.8, a);

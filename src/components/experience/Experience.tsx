@@ -183,12 +183,41 @@ export function Experience({ venue, lineup, bands: lineupBands, songs, available
     return () => { html.style.overflow = prev; };
   }, [register]);
 
+  // Buttons and keys glide to a step: slow start, slow stop. CSS snapping is off meanwhile (the two would fight), and
+  // the visitor's own wheel or finger always takes over.
+  const glide = useRef(0);
+  const stopGlide = useCallback(() => {
+    if (!glide.current) return;
+    cancelAnimationFrame(glide.current);
+    glide.current = 0;
+    document.documentElement.classList.add('xp-snap');
+  }, []);
+  useEffect(() => {
+    if (mode !== '3d') return;
+    const own = ['wheel', 'touchstart'] as const;
+    own.forEach((n) => window.addEventListener(n, stopGlide, { passive: true }));
+    return () => { own.forEach((n) => window.removeEventListener(n, stopGlide)); stopGlide(); document.documentElement.classList.remove('xp-snap'); };
+  }, [mode, stopGlide]);
+
   const goTo = useCallback((target: number) => {
     if (mode === 'simple') { setStep(Math.max(0, Math.min(SIMPLE_STEPS - 1, target))); return; }
     const t = Math.max(0, Math.min(STEPS.length - 1, target));
     const max = document.documentElement.scrollHeight - window.innerHeight;
-    window.scrollTo({ top: (t / (STEPS.length - 1)) * max, behavior: 'smooth' });
-  }, [mode, SIMPLE_STEPS, STEPS.length]);
+    const to = (t / (STEPS.length - 1)) * max;
+    const from = window.scrollY;
+    stopGlide();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(to - from) < 2) { window.scrollTo({ top: to, behavior: 'instant' }); return; }
+    document.documentElement.classList.remove('xp-snap');
+    const start = performance.now();
+    const frame = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - start) / (XP.glide * 1000)));
+      const e = p < 0.5 ? 4 * p * p * p : 1 - (2 - 2 * p) ** 3 / 2;
+      window.scrollTo({ top: from + (to - from) * e, behavior: 'instant' });
+      if (p < 1) glide.current = requestAnimationFrame(frame);
+      else stopGlide();
+    };
+    glide.current = requestAnimationFrame(frame);
+  }, [mode, SIMPLE_STEPS, STEPS.length, stopGlide]);
 
   // Keyboard (this page only): Space / ↓ next, ↑ previous, L look around, Esc closes panels.
   useEffect(() => {

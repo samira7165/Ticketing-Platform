@@ -14,9 +14,11 @@ import sharp from 'sharp';
 // hair: [left, top, right, bottom] boxes where white shows between strands.
 // haze: boxes where the white fades into the person (backlit hair, soft edges). Gentler: only what's reached from outside.
 // erase: boxes to clear completely (leftover ground under a shoe).
+// foot: a box around the end of a leg that runs on too far: its lower edge is rounded like a shoe, all below is cleared.
 // patch: boxes where pale leftovers of the old background sit on dark clothes; filled in from the cloth around them.
 // white: how white the border is (default 250). All in photo pixels.
 // contrast: 0–1, for a photo with greyish blacks: deepens them and brings the colours back.
+// lift: 0–1, for a very dark photo: brightens the shadows and leaves the bright parts alone.
 // relight: 0 = keep the photo's own light, 1 = full stage light. trim: pixels to pull the edge in.
 const BANDS = {
   warfaze: { src: 'assets-src/members/warfaze/warfaze.png', scale: 2, sharpen: 1.6, relight: 0, trim: 0 },
@@ -36,6 +38,13 @@ const BANDS = {
     holes: [[235, 923, 259, 1079], [1738, 1086, 1799, 1282], [1291, 1537, 1342, 1769], [1030, 1584, 1105, 2380], [2046, 1692, 2090, 2066]],
     erase: [[2500, 2528, 2999, 2660]],
     patch: [[105, 1925, 215, 2040], [160, 2190, 250, 2305], [375, 1585, 425, 1700]],
+  },
+  aurthohin: {
+    src: 'assets-src/group-photos/aurthohin.png', scale: 0.9, sharpen: 0.6, relight: 0.25, lift: 0.8, trim: 3, border: true, white: 248,
+    holes: [[1887, 1405, 1945, 1919]],
+    haze: [[725, 100, 1050, 400], [1205, 110, 1440, 370]],
+    erase: [[670, 1325, 710, 1446]],
+    foot: [[1935, 1960, 2110, 2040]],
   },
 };
 const PAD = 20;
@@ -61,6 +70,10 @@ for (const [band, o] of Object.entries(BANDS)) {
     while (queue.length) for (const n of near(queue.pop())) if (A(n) && low(n) >= white) { d[n * 4 + 3] = 0; queue.push(n); }
   }
   for (const [l, t, r, b] of o.erase ?? []) for (let y = t; y <= b; y++) for (let x = l; x <= r; x++) d[(y * w + x) * 4 + 3] = 0;
+  for (const [l, t, r, b] of o.foot ?? []) for (let x = l; x <= r; x++) {
+    const u = Math.abs((x - l) / (r - l) - 0.5) * 2;
+    for (let y = Math.round(t + (b - t) * (1 - u ** 4) ** 0.5); y < h; y++) d[(y * w + x) * 4 + 3] = 0;
+  }
   // Patch: mark the pale pixels and a few around them, then fill from the rim inwards with the average of what's known.
   for (const [l, t, r, b] of o.patch ?? []) {
     let todo = new Set();
@@ -129,6 +142,15 @@ for (const [band, o] of Object.entries(BANDS)) {
         const to = Math.max(0, Math.min(255, grey + (v[c] - grey) * 1.18));
         d[i * 4 + c] = d[i * 4 + c] + (to - d[i * 4 + c]) * o.contrast;
       }
+    }
+  }
+
+  if (o.lift) {
+    for (let i = 0; i < w * h; i++) {
+      if (!A(i)) continue;
+      const grey = (0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]) / 255;
+      const gain = 1 + 1.3 * o.lift * (1 - grey) ** 2.5;
+      for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.min(255, d[i * 4 + c] * gain);
     }
   }
 

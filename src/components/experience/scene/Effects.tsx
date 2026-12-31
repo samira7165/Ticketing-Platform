@@ -37,7 +37,7 @@ export function Effects() {
   const mobile = useMemo(() => isMobileView(), []);
   const composer = useMemo(() => {
     // The depth texture lets the depth of field read the scene's depth without rendering it a second time.
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1) });
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: mobile ? 0 : XP.smoothEdges, depthTexture: new THREE.DepthTexture(1, 1) });
     const c = new EffectComposer(gl, target);
     c.addPass(new RenderPass(scene, camera));
     c.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), XP.bloom.intensity, XP.bloom.radius, XP.bloom.threshold));
@@ -48,10 +48,10 @@ export function Effects() {
     c.addPass(new OutputPass());
     c.addPass(new ShaderPass(GrainShader));
     return c;
-  }, [gl, scene, camera]);
+  }, [gl, scene, camera, mobile]);
   const grain = composer.passes[composer.passes.length - 1] as ShaderPass;
   // The depth of field: null until the line-up first comes on (desktop only), then a pass right after the render.
-  const dof = useRef<{ pass: ShaderPass; amount: number } | null>(null);
+  const dof = useRef<{ pass: ShaderPass; amount: number; warm: boolean } | null>(null);
   const loading = useRef(false);
 
   useEffect(() => {
@@ -77,13 +77,7 @@ export function Effects() {
         };
         pass.enabled = false;
         composer.insertPass(pass, 1);
-        // Compile it now, not on the first band.
-        const before = gl.getRenderTarget();
-        gl.setRenderTarget(composer.readBuffer);
-        const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pass.material);
-        gl.compileAsync(quad, camera).catch(() => {}).finally(() => quad.geometry.dispose());
-        gl.setRenderTarget(before);
-        dof.current = { pass, amount: 0 };
+        dof.current = { pass, amount: 0, warm: false };
       });
     }
     const d = dof.current;
@@ -91,7 +85,9 @@ export function Effects() {
       // Eases in with the framing; off with splats on stage (they don't write depth, so they'd blur).
       const on = !!xp.framing && !xp.splatsOn && !xp.orbiting;
       d.amount += ((on ? 1 : 0) - d.amount) * (1 - Math.exp(-3 * delta));
-      d.pass.enabled = d.amount > 0.02;
+      // On for one frame straight away, with no blur, so its shader is ready before the first band.
+      d.pass.enabled = d.amount > 0.02 || !d.warm;
+      d.warm = true;
       if (d.pass.enabled) {
         const cam = camera as THREE.PerspectiveCamera;
         const f = xp.framing;

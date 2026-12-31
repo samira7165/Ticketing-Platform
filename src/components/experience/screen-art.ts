@@ -49,7 +49,7 @@ export function loadImage(src: string, available: Set<string>) {
 /** Loads a band's logo and member photos (called for the current and the next band only). */
 export function preloadBand(band: Band | undefined, available: Set<string>) {
   if (!band) return Promise.resolve();
-  return loadImage(band.logo, available).then(() => {});
+  return loadImage(band.logo, available).then((logo) => { if (logo && !lightLogo(band.logo, logo)) croppedLogo(band.logo, logo); });
 }
 const img = (src: string) => loaded.get(src) ?? null;
 
@@ -187,21 +187,6 @@ export function drawScreen(ctx: CanvasRenderingContext2D, view: ScreenView) {
   ctx.restore();
 }
 
-/** The transition between two views: horizontal slices slip sideways (no flash). amount: 1 → 0. */
-export function glitch(ctx: CanvasRenderingContext2D, amount: number, seed: number) {
-  if (amount <= 0) return;
-  const { width: w, height: h } = ctx.canvas;
-  let r = seed;
-  const rand = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
-  const slices = 10;
-  for (let i = 0; i < slices; i++) {
-    const y = Math.floor(rand() * h);
-    const sh = 8 + Math.floor(rand() * 40);
-    const dx = (rand() - 0.5) * 220 * amount;
-    ctx.drawImage(ctx.canvas, 0, y, w, sh, dx, y, w, sh);
-  }
-}
-
 // ── The backdrop behind a band on stage ──
 const marks = new Map<string, HTMLCanvasElement | null>();
 /** A black-on-white logo as light ink on nothing, so it sits on the backdrop without a white tile. Null for logos with
@@ -264,6 +249,25 @@ function croppedLogo(src: string, logo: HTMLImageElement) {
  *  soft shafts of light and drifting smoke, with the band's logo in the dome. */
 function backdrop(ctx: CanvasRenderingContext2D, band: Band) {
   const { width: w, height: h } = ctx.canvas;
+  ctx.drawImage(prepareLighting(w, h), 0, 0);
+  bandMark(ctx, band);
+}
+/** The lighting without a logo: the same for every band, so it's painted once. */
+let lighting: HTMLCanvasElement | null = null;
+/** Paints the lighting ahead of time (while the stage loads), so the first band doesn't wait for it. */
+export function prepareLighting(w: number, h: number) {
+  if (lighting?.width !== w || lighting.height !== h) {
+    lighting = document.createElement('canvas');
+    lighting.width = w;
+    lighting.height = h;
+    const g = lighting.getContext('2d')!;
+    paintLighting(g);
+    g.getImageData(0, 0, 1, 1); // finish the painting now rather than when it's first used
+  }
+  return lighting;
+}
+function paintLighting(ctx: CanvasRenderingContext2D) {
+  const { width: w, height: h } = ctx.canvas;
   const base = ctx.createLinearGradient(0, 0, w, h * 0.25);
   base.addColorStop(0, '#0b1f6b');
   base.addColorStop(0.5, '#3a1160');
@@ -297,7 +301,10 @@ function backdrop(ctx: CanvasRenderingContext2D, band: Band) {
   const rand = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
   for (let i = 0; i < 46; i++) glow(rand() * w, h * (0.5 + rand() * 0.5), w * (0.06 + rand() * 0.14), `rgba(255, 190, 170, ${0.02 + rand() * 0.035})`);
   ctx.globalCompositeOperation = 'source-over';
+}
 
+function bandMark(ctx: CanvasRenderingContext2D, band: Band) {
+  const { width: w, height: h } = ctx.canvas;
   const logo = img(band.logo);
   const top = h * 0.33; // the middle of the arch, well above the band's heads
   ctx.textAlign = 'center';

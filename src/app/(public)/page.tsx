@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { withDatabase } from '@/lib/mysql';
+import Image from 'next/image';
 import Link from 'next/link';
 import { getContent } from '@/lib/content';
 import { daysWithStatus, type DayStatus, type DayWithStatus } from '@/lib/store';
-import { SOUNDCHECK } from '@/lib/event';
+import { lineupBands, SOUNDCHECK } from '@/lib/event';
 import { bandLogo } from '@/lib/bands';
 import { QrBlock } from '@/components/QrBlock';
 import { LandingMotion } from '@/components/motion/LandingMotion';
@@ -43,9 +44,15 @@ function renderHome() {
 
   // The crate: the headliner first (if one is set), then every other band in line-up order.
   const names = [...(night?.headliner ? [night.headliner] : []), ...(night?.bands ?? []).filter((b) => b !== night?.headliner)];
+  // A band with a group photo shows it on its card; the others show their name and logo.
+  const bands = lineupBands(names);
   const cards: CrateCard[] = names.map((name, i) => {
     const logo = bandLogo(name);
-    return { name, headliner: i === 0 && !!night?.headliner, next: names[i + 1] ?? null, logo: logo ? { src: logo.logo, w: logo.w, h: logo.h, bg: logo.bg } : null };
+    const group = bands[i]?.members.find((m) => m.group);
+    const src = group?.photo.replace(/\.png$/, '.webp');
+    const photo = group?.group && src && existsSync(join(/* turbopackIgnore: true */ process.cwd(), 'public', src))
+      ? { src, ratio: group.group.width / group.group.height } : null;
+    return { photo, name, headliner: i === 0 && !!night?.headliner, next: names[i + 1] ?? null, logo: logo ? { src: logo.logo, w: logo.w, h: logo.h, bg: logo.bg } : null };
   });
 
   return (
@@ -54,6 +61,7 @@ function renderHome() {
 
       {/* HERO */}
       <section className="hero" data-m="hero" aria-labelledby="hero-title">
+        <div className="night" aria-hidden="true"><Image src="/brand/stage-night.webp" alt="" fill preload sizes="100vw" /></div>
         <div className="wrap hero-grid">
           <div className="hero-copy">
             <p className="label">Free for Grameenphone customers</p>
@@ -197,6 +205,7 @@ function renderHome() {
 
       {/* ENCORE */}
       <section className="encore" aria-labelledby="encore-title">
+        <div className="night night-end" aria-hidden="true"><Image src="/brand/stage-night.webp" alt="" fill sizes="100vw" /></div>
         <div className="wrap" data-m="encore">
           <h2 id="encore-title" className="display encore-h">Your night is <span style={{ color: 'var(--sun)' }}>waiting.</span></h2>
           <Link className="btn btn-sun encore-btn" href="/register">Get your pass</Link>

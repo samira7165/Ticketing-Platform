@@ -150,12 +150,13 @@ async function decode(src: string, max: number) {
     const scale = Math.min(1, max / Math.max(nw, nh));
     const w = Math.round(nw * scale);
     const h = Math.round(nh * scale);
+    full.close();
+    // From the file each time: only then does the browser resize in the background instead of on the page's thread.
     // Bitmaps are uploaded as they are, so this one is flipped here (WebGL's rows start at the bottom).
     const [bitmap, small] = await Promise.all([
-      createImageBitmap(full, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none' }),
-      createImageBitmap(full, { resizeWidth: GROUND_W, resizeHeight: Math.round((GROUND_W * nh) / nw), resizeQuality: 'medium' }),
+      createImageBitmap(blob, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none' }),
+      createImageBitmap(blob, { resizeWidth: GROUND_W, resizeHeight: Math.round((GROUND_W * nh) / nw), resizeQuality: 'medium' }),
     ]);
-    full.close();
     return { bitmap, small, w, h, nh };
   } catch { return null; }
 }

@@ -9,7 +9,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { XP } from '@/lib/experience';
 import { xp } from '../state';
-import { beamMaterial, glowMaterial } from './shaders';
+import { beamMaterial, beamTime, glowMaterial } from './shaders';
 import { beamTarget, burst, damp, isMobileView, moodTarget, rng, STAGE } from './layout';
 
 type Beam = { group: THREE.Group; mat: THREE.ShaderMaterial; hung: boolean; x: number; p1: number; p2: number; s1: number; s2: number };
@@ -57,6 +57,7 @@ export function Lights() {
     // The beams' own clock: it stops while a band's members come on stage, so the beams hold still.
     if (!xp.beamsHold) ends.t += dt;
     const t = ends.t;
+    beamTime.value += Math.min(dt, 0.05);
     const b = burst();
     ends.level = damp(ends.level, xp.stageDim, xp.stageDim < 1 ? 5 : 3, dt);
     ends.mix = damp(ends.mix, xp.phase === 'ending' ? 1 : 0, 2.5, dt);

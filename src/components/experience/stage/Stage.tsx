@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BRAND, XP } from '@/lib/experience';
 import { xp } from '../state';
-import { composeArch, drawScreen, glitch, loadFonts, loadImage, preloadBand, SCREEN, type ScreenView } from '../screen-art';
+import { composeArch, drawScreen, loadFonts, loadImage, preloadBand, type ScreenView } from '../screen-art';
 import { glowMaterial } from '../scene/shaders';
 import { burst, damp, isMobileView, moodTarget, rng, STAGE } from '../scene/layout';
 import { groundY, LAYOUT, ORIGIN_Z, roofY, wingZ } from './stageLayout';
@@ -18,6 +18,7 @@ import { buildNeon, NeonKit, NeonLine, setNeonLevel, straight } from './neon';
 import { buildLedColumns, LedColumn, type Column } from './led';
 import { ArchOutlines, ArchScreen } from './arch';
 import { NeonSign } from './sign';
+import { buildScreen } from './screen';
 import { PyroFountain, SmokeJet, type Fountain } from './effects';
 
 const L = LAYOUT;
@@ -26,40 +27,17 @@ const C = L.colors;
 const P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, ORIGIN_Z + z);
 
 const dark = new THREE.MeshStandardMaterial({ color: '#0e0f14', roughness: 0.8 });
-const deckMat = new THREE.MeshStandardMaterial({ color: '#0c0d11', roughness: 0.8 });
+const deckMat = new THREE.MeshStandardMaterial({ color: '#0c0d11', roughness: 0.42, metalness: 0.25 }); // polished black stage floor
+const runwayMat = new THREE.MeshStandardMaterial({ color: '#0c0d11', roughness: 0.75 }); // matt: the visitor stands right above it at the end
 const ground = new THREE.MeshStandardMaterial({ color: '#0b0c10', roughness: 0.9 });
 const archBack = new THREE.MeshBasicMaterial({ color: '#07080b', side: THREE.BackSide });
 
-/** The arch screen's texture: the story's screen content (unchanged), placed inside the arch shape. */
-function useScreen() {
-  return useMemo(() => {
-    const content = document.createElement('canvas');
-    content.width = SCREEN.w;
-    content.height = SCREEN.h;
-    const cctx = content.getContext('2d')!;
-    const canvas = document.createElement('canvas');
-    canvas.width = isMobileView() ? 1024 : 2048; // sharp logos on big screens
-    canvas.height = Math.round((canvas.width * L.arch.h) / L.arch.w);
-    const ctx = canvas.getContext('2d')!;
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 4;
-    const view = (): ScreenView => {
-      if (xp.phase === 'ending') return { mode: 'ending' };
-      if (xp.band < 0 || xp.phase === 'idle') return { mode: 'idle' };
-      return { mode: xp.phase, band: xp.bands[xp.band], index: xp.band, total: xp.bands.length };
-    };
-    const state = { key: '', changedAt: -1e9, dirty: true, seed: 1, settled: true };
-    const draw = (amount: number) => {
-      const v = view();
-      drawScreen(cctx, v);
-      composeArch(ctx, content, v);
-      glitch(ctx, amount, state.seed);
-      texture.needsUpdate = true;
-    };
-    return { texture, state, draw };
-  }, []);
-}
+/** What the arch screen should show right now. */
+const screenView = (): ScreenView => {
+  if (xp.phase === 'ending') return { mode: 'ending' };
+  if (xp.band < 0 || xp.phase === 'idle') return { mode: 'idle' };
+  return { mode: xp.phase, band: xp.bands[xp.band], index: xp.band, total: xp.bands.length };
+};
 
 /** Everything static, built once. */
 function buildStage(mobile: boolean, sign: string | null) {
@@ -177,7 +155,7 @@ function buildStage(mobile: boolean, sign: string | null) {
 export function Stage({ available }: { available: Set<string> }) {
   const mobile = useMemo(() => isMobileView(), []);
   const built = useMemo(() => buildStage(mobile, available.has(BRAND.sign) ? BRAND.sign : null), [mobile, available]);
-  const screen = useScreen();
+  const screen = useMemo(() => ({ ...buildScreen(mobile), state: { key: '', dirty: true } }), [mobile]);
   const archGeo = useMemo(() => ArchScreen(L.arch.w, L.arch.h), []);
   const flare = useMemo(() => glowMaterial('#ffffff', 0), []);
   const wash = useMemo(() => [-1, 1].map((s) => {
@@ -200,7 +178,9 @@ export function Stage({ available }: { available: Set<string> }) {
   }), []);
   // ?pyro (dev server only): the full show, repeating, for review shots. A build-time constant in production.
   const review = process.env.NODE_ENV !== 'production' && new URLSearchParams(window.location.search).has('pyro');
-  const { size, viewport } = useThree();
+  const { size, viewport, gl } = useThree();
+  // Both screen pictures get their place on the graphics card before the show starts.
+  useEffect(() => { screen.textures.forEach((x) => { x.needsUpdate = true; gl.initTexture(x); }); screen.state.dirty = true; }, [screen, gl]);
 
   // Fonts and the official logo first (the screen and the sign draw them), then redraw.
   useEffect(() => {
@@ -213,6 +193,7 @@ export function Stage({ available }: { available: Set<string> }) {
     return () => { live = false; };
   }, [screen, built, available]);
 
+  useEffect(() => () => screen.dispose(), [screen]);
   useEffect(() => () => {
     built.truss.mesh.geometry.dispose();
     built.led.mesh.geometry.dispose();
@@ -224,18 +205,25 @@ export function Stage({ available }: { available: Set<string> }) {
     const t = state.clock.elapsedTime;
     const { neon, led, lampMat, pyroFan, pyroCross, smoke } = built;
 
-    // The band screen (unchanged logic: redraw only while it changes).
+    // The band screen: drawn once per change, then cross-faded by its shader.
     const s = screen.state;
     const key = `${xp.phase}:${xp.band}`;
     if (key !== s.key) {
+      if (s.key) screen.swap(); // nothing to fade from on the very first picture
       s.key = key;
-      s.changedAt = performance.now();
-      s.seed = (s.seed * 31 + 7) % 9973;
+      s.dirty = true;
       Promise.all([preloadBand(xp.bands[xp.band], available), preloadBand(xp.bands[xp.band + 1], available)]).then(() => { s.dirty = true; });
     }
-    const age = (performance.now() - s.changedAt) / 1000;
-    if (age < XP.glitch) { screen.draw(1 - age / XP.glitch); s.settled = false; }
-    else if (s.dirty || !s.settled) { screen.draw(0); s.dirty = false; s.settled = true; }
+    if (s.dirty) {
+      s.dirty = false;
+      const v = screenView();
+      const face = screen.face();
+      drawScreen(screen.content.getContext('2d')!, v);
+      composeArch(face.ctx, screen.content, v);
+      face.texture.needsUpdate = true;
+    }
+    screen.shared.uMix.value = Math.min(1, screen.shared.uMix.value + Math.min(dt, 0.05) / XP.screenFade);
+    screen.shared.uTime.value = t;
 
     // Cues: a small burst on arrival, the full show on every band change, repeating at the ending.
     if (cue.start < 0) cue.start = t;
@@ -270,6 +258,8 @@ export function Stage({ available }: { available: Set<string> }) {
     led.material.uniforms.uLevel.value = (0.9 + 0.1 * beat + b * 0.7 + ending * 0.2) * (0.55 + 0.45 * dim);
     led.material.uniforms.uTime.value = t;
 
+    (screen.reflection.uniforms.uEdge.value as THREE.Color).set(C.green).lerp(show.neon[C.green], cue.show).multiplyScalar(dim);
+
     const level = (1 + b * 2.2 + ending * 0.9) * dim;
     lampMat.color.setRGB(2 * level, 1.9 * level, 1.7 * level);
     flare.uniforms.uOpacity.value = b * 0.9;
@@ -296,16 +286,18 @@ export function Stage({ available }: { available: Set<string> }) {
 
       {/* deck, runway, round platform */}
       <mesh position={P(0, deck.h / 2, -deck.d / 2)} material={deckMat}><boxGeometry args={[deck.w, deck.h, deck.d]} /></mesh>
-      <mesh position={P(0, runway.h / 2, (runway.length - runway.platformR) / 2)} material={deckMat}>
+      <mesh position={P(0, runway.h / 2, (runway.length - runway.platformR) / 2)} material={runwayMat}>
         <boxGeometry args={[runway.w, runway.h, runway.length - runway.platformR]} />
       </mesh>
-      <mesh position={P(0, runway.h / 2, runway.length - runway.platformR)} material={deckMat}>
+      <mesh position={P(0, runway.h / 2, runway.length - runway.platformR)} material={runwayMat}>
         <cylinderGeometry args={[runway.platformR, runway.platformR, runway.h, 40]} />
       </mesh>
 
       {/* arch LED screen: the band screen (front), dark behind */}
-      <mesh geometry={archGeo} position={P(0, deck.h, arch.z)}>
-        <meshBasicMaterial map={screen.texture} color={new THREE.Color(XP.screenGlow, XP.screenGlow, XP.screenGlow)} toneMapped={false} />
+      <mesh geometry={archGeo} position={P(0, deck.h, arch.z)} material={screen.material} />
+      {/* its reflection in the deck, under everything that stands there */}
+      <mesh position={P(0, deck.h + 0.006, arch.z / 2)} rotation-x={-Math.PI / 2} material={screen.reflection} renderOrder={-1}>
+        <planeGeometry args={[deck.w, -arch.z]} />
       </mesh>
       <mesh geometry={archGeo} position={P(0, deck.h, arch.z - 0.05)} material={archBack} />
 

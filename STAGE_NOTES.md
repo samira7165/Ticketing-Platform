@@ -137,3 +137,10 @@ These were taken on the production build, except draw calls, which come from `?d
 | `/experience` JavaScript, gzipped | 399.8 kB (budget 400) |
 | Frame rate, 390×844 with CPU slowed ×4 | 59 at arrival, 60 at a band step |
 | Reduced motion | no canvas, the simple show is used |
+
+## Realism and smoothness
+
+- **Arch screen** (`stage/screen.ts`): each picture is drawn once, then cross-faded in the shader (`XP.screenFade`). The same shader inputs draw its reflection in the deck.
+- **No freezes on a band change**: `lineup/Lineup.tsx` rehearses the first band unseen while the visitor is in the crowd, keeps the shared shaders alive between bands, and uploads the next photo in a quiet moment. Photos are decoded in the background (`lineup/standee.ts`).
+- **Slower computers**: resolution steps down by itself when frames keep taking too long (`XP.dpr.slowFrame`, `XP.dpr.floor`). `XP.smoothEdges` is the edge smoothing.
+- **Home page still** (`public/brand/stage-night.webp`): a picture of this stage. Take a new one if the stage changes a lot.

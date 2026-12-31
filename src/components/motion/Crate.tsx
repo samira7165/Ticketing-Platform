@@ -4,11 +4,13 @@
 // scrolling flips the top card up and away to reveal the next; the counter follows. Prev/next buttons
 // scroll to the matching card while pinned, and simply flip the cards everywhere else (touch: a short
 // tween; reduced motion: an instant change). Without JavaScript the cards are a plain list.
+import Image from 'next/image';
 import { useRef, useState } from 'react';
 import type { DayStatus } from '@/lib/store';
 import { MOTION, MQ, scrollToY, useLazyGSAP } from '@/lib/motion-config';
 
-export type CrateCard = { name: string; headliner: boolean; next: string | null; logo: { src: string; w: number; h: number; bg: string } | null };
+/** photo: the band's cut-out group photo; ratio: its width ÷ height. */
+export type CrateCard = { photo: { src: string; ratio: number } | null; name: string; headliner: boolean; next: string | null; logo: { src: string; w: number; h: number; bg: string } | null };
 
 const TONES = ['crate-dark', 'crate-gp', 'crate-sun'] as const;
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -91,9 +93,14 @@ export function Crate({ cards, date, status, statusLabel }: { cards: CrateCard[]
         </div>
 
         <ol ref={stack} className="crate-stack">
-          {(n ? cards : [{ name: '[HEADLINER]', headliner: true, next: null, logo: null }]).map((c, i, all) => (
-            <li key={`${c.name}-${i}`} className={`crate-card ${TONES[i % 3]}`} style={{ zIndex: all.length - i }}
+          {(n ? cards : [{ photo: null, name: '[HEADLINER]', headliner: true, next: null, logo: null }]).map((c, i, all) => (
+            <li key={`${c.name}-${i}`} className={`crate-card ${c.photo ? 'crate-live' : TONES[i % 3]}`} style={{ zIndex: all.length - i }}
               aria-current={i === index ? 'true' : undefined}>
+              {c.photo && (
+                <div className="crate-photo" aria-hidden="true" style={{ aspectRatio: c.photo.ratio }}>
+                  <Image src={c.photo.src} alt="" fill sizes="(min-width: 1024px) 560px, 90vw" />
+                </div>
+              )}
               <div className="crate-top">
                 <span className="label">{c.headliner ? 'Headliner' : `Set ${pad(i + 1)}`} · Night 01 · {date}</span>
                 <span className={`pill pill-${status}`}>{statusLabel}</span>
@@ -104,7 +111,7 @@ export function Crate({ cards, date, status, statusLabel }: { cards: CrateCard[]
                   <span className="mono">{c.next ? 'Then' : 'Closing the night'}</span>
                   {c.next ?? 'See you at the gate.'}
                 </p>
-                {c.logo && (
+                {c.logo && !c.photo && (
                   <span className="crate-logo" style={{ background: c.logo.bg }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={c.logo.src} width={c.logo.w} height={c.logo.h} alt="" loading="lazy" decoding="async" />

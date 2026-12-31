@@ -130,18 +130,6 @@ export default function Lineup({ available }: { available: Set<string> }) {
     g.add(new THREE.Mesh(box, instrumentMaterial), new THREE.Mesh(geo.disc, shadowMaterial()));
     return g;
   }, [geo]);
-  // Compile everything the bands need while the visitor is still in the crowd, in the background, for the kind of
-  // target the scene is really drawn to (scene/Effects.tsx), so the first band comes on without a stutter.
-  useEffect(() => {
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-    const id = window.setTimeout(() => {
-      const before = gl.getRenderTarget();
-      gl.setRenderTarget(target);
-      gl.compileAsync(scene, camera).catch(() => {});
-      gl.setRenderTarget(before);
-    }, 60);
-    return () => { window.clearTimeout(id); target.dispose(); };
-  }, [gl, scene, camera]);
   const sparks = useMemo(() => {
     const n = MAX * SPARKS;
     const g = new THREE.BufferGeometry();
@@ -290,6 +278,39 @@ export default function Lineup({ available }: { available: Set<string> }) {
       r.ground.position.y = h * (1 - GROUND.to) - h * pad;
     }
   }
+
+  // Rehearse the first band while the visitor is still in the crowd: put it on stage with its real photo and
+  // instruments, compile in the background, draw it once into a tiny picture nobody sees (the same kind the scene is
+  // really drawn to, scene/Effects.tsx), and clear the stage again. Graphics drivers only finish a shader when it is
+  // first drawn with, so without this the first band comes on with a visible freeze.
+  useEffect(() => {
+    const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: mobile ? 0 : XP.smoothEdges });
+    let live = true;
+    const free = () => live && st.current.mode === 'idle' && xp.phase !== 'members';
+    const into = (fn: () => void) => { const before = gl.getRenderTarget(); gl.setRenderTarget(target); fn(); gl.setRenderTarget(before); };
+    const id = window.setTimeout(async () => {
+      const band = xp.bands[0];
+      if (!band) return;
+      try {
+        await Promise.all(band.members.map((m) => loadPhoto(still(m), m.depth, available, mobile ? L.texture.mobile : L.texture.desktop, !mobile)));
+        if (!free()) return;
+        let compiled: Promise<unknown> = Promise.resolve();
+        into(() => { compiled = gl.compileAsync(scene, camera); });
+        await compiled;
+      } catch { return; }
+      if (!free()) return;
+      cast(band);
+      for (const r of pool) if (r.slot) dress(r, band.members[r.slot.member], bestMedia(r, band.members[r.slot.member]));
+      const was: [THREE.Object3D, boolean, boolean][] = [];
+      scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+      into(() => gl.render(scene, camera));
+      for (const [o, visible, culled] of was) { o.visible = visible; o.frustumCulled = culled; }
+      for (const r of pool) { release(r); r.root.visible = false; r.slot = null; }
+      props.group.visible = false;
+    }, 60);
+    return () => { live = false; window.clearTimeout(id); target.dispose(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gl, scene, camera, mobile, available, pool, props]);
 
   useFrame((_, delta) => {
     const s = st.current;

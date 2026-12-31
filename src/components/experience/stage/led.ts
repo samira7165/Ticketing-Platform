@@ -1,4 +1,4 @@
-// LED columns: slim boxes with a glowing front face (a fine pixel grid and a slow shimmer), dark sides and back.
+// LED columns: slim boxes with a glowing front face (fine pixels, cabinet seams, and light that travels up the wall like stage video), dark sides and back.
 // All columns are one instanced mesh with one shader, so they pulse to the beat together.
 import * as THREE from 'three';
 
@@ -26,7 +26,7 @@ varying float vV;
 void main() {
 vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
 vFront = step(0.5, normal.z);
-vPx = vec2(position.x + 0.5, position.y) * aSize.xy / 0.1;
+vPx = vec2(position.x + 0.5, position.y) * aSize.xy / 0.05;
 vSeed = aSize.z;
 vV = position.y;
 gl_Position = projectionMatrix * mvPosition;
@@ -44,9 +44,17 @@ void main() {
 vec2 g = abs(fract(vPx) - 0.5);
 float fw = max(fwidth(vPx.x), fwidth(vPx.y));
 float grid = mix(1.0 - 0.4 * smoothstep(0.3, 0.48, max(g.x, g.y)), 0.82, smoothstep(0.25, 0.6, fw));
-float shimmer = 0.88 + 0.12 * sin(uTime * 0.7 + vSeed * 40.0 + vPx.y * 0.06);
-float grad = 0.82 + 0.18 * vV;
-vec3 face = uColor * grid * shimmer * grad * uLevel;
+// Seams between the half-metre cabinets the wall is built from.
+vec2 s = abs(fract(vPx / 10.0) - 0.5);
+float seam = 1.0 - 0.35 * smoothstep(0.47, 0.495, max(s.x, s.y));
+// Soft bands of light rising at each column's own pace, over a slow swell.
+float y = vPx.y * 0.05;
+float rise = 0.5 + 0.5 * sin(y * 0.9 - uTime * (0.8 + vSeed * 0.7) + vSeed * 40.0 + sin(vPx.x * 0.12 + uTime * 0.4) * 0.5);
+float swell = 0.5 + 0.5 * sin(y * 0.35 + uTime * 0.3 + vSeed * 17.0);
+float light = 0.16 + 0.62 * rise * rise * (0.45 + 0.55 * swell) + 0.22 * swell * vV;
+// Deeper colour where it's dim, a paler core where it's bright, as LEDs look on camera.
+vec3 deep = uColor * vec3(0.35, 0.55, 1.15);
+vec3 face = mix(deep, uColor * 1.15 + 0.05, light) * light * 1.35 * grid * seam * uLevel;
 gl_FragColor = vec4(mix(vec3(0.015, 0.018, 0.024), face, vFront), 1.0);
 #include <fog_fragment>
 }`,
