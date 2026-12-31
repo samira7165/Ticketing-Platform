@@ -172,6 +172,24 @@ function Stats() {
   return null;
 }
 
+/** Keeps the motion smooth on slower computers: when frames keep taking too long, the picture is drawn at a slightly
+ *  lower resolution (never the other way, so it doesn't flicker between two). Single long frames don't count. */
+function Pace({ onSlow }: { onSlow: () => void }) {
+  const s = useRef({ n: 0, sum: 0, slow: 0 });
+  useFrame((_, delta) => {
+    if (!xp.ready || delta > 0.1) return;
+    const q = s.current;
+    q.n++;
+    q.sum += delta;
+    if (q.sum < 1) return;
+    q.slow = q.sum / q.n > XP.dpr.slowFrame ? q.slow + 1 : 0;
+    q.n = 0;
+    q.sum = 0;
+    if (q.slow >= 2) { q.slow = 0; onSlow(); }
+  });
+  return null;
+}
+
 function Ready({ onReady }: { onReady: () => void }) {
   const done = useRef(false);
   useFrame(() => {
@@ -188,6 +206,10 @@ export default function StageScene({ available, onReady }: { available: string[]
   const [shown, setShown] = useState(false);
   const mobile = useMemo(() => isMobileView(), []);
   const images = useMemo(() => new Set(available), [available]);
+  const [dpr, setDpr] = useState(() => {
+    const [min, max] = mobile ? [1, XP.dpr.mobile] : [XP.dpr.min, XP.dpr.desktop];
+    return Math.min(max, Math.max(min, window.devicePixelRatio || 1));
+  });
 
   // Stop rendering while the tab is hidden.
   useEffect(() => {
@@ -200,7 +222,7 @@ export default function StageScene({ available, onReady }: { available: string[]
     <Canvas
       className="xp-canvas-el"
       frameloop={visible ? 'always' : 'never'}
-      dpr={mobile ? [1, XP.dpr.mobile] : [XP.dpr.min, XP.dpr.desktop]}
+      dpr={dpr}
       gl={{ antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance' }}
       camera={{ fov: XP.fov.landscape, near: 0.1, far: 170, position: [0, 1.68, 10] }}
       aria-hidden="true"
@@ -215,6 +237,7 @@ export default function StageScene({ available, onReady }: { available: string[]
       <Effects />
       {process.env.NODE_ENV !== 'production' && <Stats />}
       <CameraProbe />
+      <Pace onSlow={() => setDpr((v) => Math.max(XP.dpr.floor, v * 0.8))} />
       {shown && <Suspense fallback={null}><Lineup available={images} /></Suspense>}
       <Ready onReady={() => { setShown(true); onReady(); }} />
     </Canvas>

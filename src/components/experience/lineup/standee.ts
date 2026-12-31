@@ -122,7 +122,7 @@ export function silhouette(role: Slot['role']) {
 
 // ── Photos ──
 /** pad: the transparent margin above the head and below the feet, as a share of the height (20 px from the scripts). */
-export type Photo = { texture: THREE.Texture; aspect: number; texel: THREE.Vector2; depth: THREE.Texture | null; pad: number; image: HTMLImageElement; ground?: THREE.CanvasTexture };
+export type Photo = { texture: THREE.Texture; aspect: number; texel: THREE.Vector2; depth: THREE.Texture | null; pad: number; image: CanvasImageSource; ground?: THREE.CanvasTexture };
 /** The scripts pad every cut-out with 20 px of transparency above and below. */
 export const PAD_PX = 20;
 const photos = new Map<string, Promise<Photo | null>>();
@@ -138,6 +138,31 @@ function loadImg(src: string) {
   });
 }
 
+/** Width of the small copy the floor shadows are worked out from. */
+const GROUND_W = 512;
+/** Decodes and resizes a picture off the main thread, so nothing on stage stutters while the next band loads. Null where
+ *  the browser can't (then the ordinary image path below is used). */
+async function decode(src: string, max: number) {
+  try {
+    const blob = await (await fetch(src)).blob();
+    const full = await createImageBitmap(blob);
+    const [nw, nh] = [full.width, full.height];
+    const scale = Math.min(1, max / Math.max(nw, nh));
+    const w = Math.round(nw * scale);
+    const h = Math.round(nh * scale);
+    // Bitmaps are uploaded as they are, so this one is flipped here (WebGL's rows start at the bottom).
+    const [bitmap, small] = await Promise.all([
+      createImageBitmap(full, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none' }),
+      createImageBitmap(full, { resizeWidth: GROUND_W, resizeHeight: Math.round((GROUND_W * nh) / nw), resizeQuality: 'medium' }),
+    ]);
+    full.close();
+    return { bitmap, small, w, h, nh };
+  } catch { return null; }
+}
+
+/** Photos decoded but not yet on the graphics card: Lineup.tsx uploads them one at a time in a quiet moment. */
+export const uploads: Photo[] = [];
+
 /** Loads a member's cut-out (the WebP copy when there is one), capped at `max` px, and its depth map if wanted. */
 export function loadPhoto(photo: string, depth: string | undefined, available: Set<string>, max: number, withDepth: boolean) {
   const webp = photo.replace(/\.png$/, '.webp');
@@ -145,7 +170,21 @@ export function loadPhoto(photo: string, depth: string | undefined, available: S
   if (!src) return Promise.resolve(null);
   let p = photos.get(src);
   if (!p) {
-    p = Promise.all([loadImg(src), withDepth && depth && available.has(depth) ? loadImg(depth) : Promise.resolve(null)]).then(([img, dimg]) => {
+    p = Promise.all([decode(src, max), withDepth && depth && available.has(depth) ? loadImg(depth) : Promise.resolve(null)]).then(async ([bits, dimg]) => {
+      if (bits) {
+        const texture = new THREE.Texture(bits.bitmap);
+        texture.flipY = false;
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = 4;
+        texture.needsUpdate = true;
+        let dtex: THREE.Texture | null = null;
+        if (dimg) { dtex = new THREE.Texture(dimg); dtex.needsUpdate = true; }
+        const out: Photo = { texture, aspect: bits.w / bits.h, texel: new THREE.Vector2(1 / bits.w, 1 / bits.h), depth: dtex, pad: PAD_PX / bits.nh, image: bits.small };
+        ready.set(src, out);
+        uploads.push(out);
+        return out;
+      }
+      const img = await loadImg(src);
       if (!img) { ready.set(src, null); return null; }
       const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
       let texture: THREE.Texture;
@@ -188,6 +227,11 @@ export function disposePhotosExcept(keep: Set<string>) {
     p?.texture.dispose();
     p?.depth?.dispose();
     p?.ground?.dispose();
+    if (p) {
+      const i = uploads.indexOf(p);
+      if (i >= 0) uploads.splice(i, 1);
+      for (const b of [p.texture.image, p.image]) if (typeof ImageBitmap !== 'undefined' && b instanceof ImageBitmap) b.close();
+    }
     ready.delete(src);
     photos.delete(src);
   }
@@ -203,7 +247,8 @@ export const GROUND = { from: 0.7, to: 1.3, side: 0.06 };
  */
 export function groundOf(photo: Photo) {
   if (photo.ground) return photo.ground;
-  const W = 1024;
+  const W = GROUND_W;
+  const k0 = W / 1024; // the sizes below were chosen at 1024 px
   const H = Math.round(W / photo.aspect);
   const src = document.createElement('canvas');
   src.width = W;
@@ -225,10 +270,10 @@ export function groundOf(photo: Photo) {
     let b = H - 1;
     while (b > 0 && a[(b * W + x) * 4 + 3] < 128) b--;
     if (b < H * 0.8) continue; // no foot in this column
-    g.fillStyle = 'rgba(0, 0, 0, 0.05)';
-    g.beginPath(); g.ellipse(x + M, b - top, 46, 13, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(0, 0, 0, 0.16)';
-    g.beginPath(); g.ellipse(x + M, b - top - 1, 9, 4, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(0, 0, 0, 0.1)';
+    g.beginPath(); g.ellipse(x + M, b - top, 46 * k0, 13 * k0, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    g.beginPath(); g.ellipse(x + M, b - top - 1, 9 * k0, 4 * k0, 0, 0, Math.PI * 2); g.fill();
     for (let k = 1; k < len; k++) {
       const y = b + k - top;
       if (y < 0 || y >= rows) continue;
@@ -241,7 +286,7 @@ export function groundOf(photo: Photo) {
   mg.putImageData(out, 0, 0);
   const all = layer();
   const ag = all.getContext('2d')!;
-  ag.filter = 'blur(3px)';
+  ag.filter = 'blur(1.5px)';
   ag.drawImage(mirror, 0, 0);
   ag.drawImage(shadow, 0, 0);
   const t = new THREE.CanvasTexture(all);

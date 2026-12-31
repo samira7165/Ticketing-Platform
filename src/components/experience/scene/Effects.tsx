@@ -33,6 +33,7 @@ void main() {
 
 export function Effects() {
   const { gl, scene, camera, size } = useThree();
+  const dpr = useThree((s) => s.viewport.dpr);
   const mobile = useMemo(() => isMobileView(), []);
   const composer = useMemo(() => {
     // The depth texture lets the depth of field read the scene's depth without rendering it a second time.
@@ -56,13 +57,13 @@ export function Effects() {
   useEffect(() => {
     composer.setPixelRatio(gl.getPixelRatio());
     composer.setSize(size.width, size.height);
-  }, [composer, gl, size]);
+  }, [composer, gl, size, dpr]);
   useEffect(() => () => composer.dispose(), [composer]);
 
   // Priority 1: this pass takes over rendering from R3F.
   useFrame((state, delta) => {
     grain.uniforms.uTime.value = state.clock.elapsedTime;
-    if (!mobile && xp.framing && !dof.current && !loading.current) {
+    if (!mobile && xp.ready && !dof.current && !loading.current) {
       loading.current = true;
       void import('three/examples/jsm/shaders/BokehShader.js').then(({ BokehShader }) => {
         const pass = new ShaderPass(BokehShader, 'tColor');
@@ -76,6 +77,12 @@ export function Effects() {
         };
         pass.enabled = false;
         composer.insertPass(pass, 1);
+        // Compile it now, not on the first band.
+        const before = gl.getRenderTarget();
+        gl.setRenderTarget(composer.readBuffer);
+        const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pass.material);
+        gl.compileAsync(quad, camera).catch(() => {}).finally(() => quad.geometry.dispose());
+        gl.setRenderTarget(before);
         dof.current = { pass, amount: 0 };
       });
     }

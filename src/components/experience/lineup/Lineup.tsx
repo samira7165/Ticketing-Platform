@@ -16,8 +16,8 @@ import { xp } from '../state';
 import { beamMaterial, glowMaterial } from '../scene/shaders';
 import { isMobileView, moodTarget } from '../scene/layout';
 import { DECK_Y, RISER, lineupFraming, lineupSlots, type Slot } from './layout';
-import { disposePhotosExcept, GROUND, groundOf, hazeMaterial, loadPhoto, photoNow, shadowMaterial, silhouette, standeeMaterial } from './standee';
-import { buildInstruments, disposeInstruments, type Prop } from './instruments';
+import { disposePhotosExcept, GROUND, groundOf, hazeMaterial, loadPhoto, photoNow, shadowMaterial, silhouette, standeeMaterial, uploads } from './standee';
+import { buildInstruments, disposeInstruments, instrumentMaterial, type Prop } from './instruments';
 import { clipSource, closeClip, openClip, type Clip } from './clips';
 import type { Splat } from './splats';
 import { emit, lineup } from './store';
@@ -45,6 +45,12 @@ type Rig = {
   clip: Clip | null; splat: Splat | null; wantsSplat: boolean;
 };
 
+let blankMap: THREE.DataTexture | null = null;
+function blank() {
+  if (!blankMap) { blankMap = new THREE.DataTexture(new Uint8Array(4), 1, 1); blankMap.colorSpace = THREE.SRGBColorSpace; blankMap.needsUpdate = true; }
+  return blankMap;
+}
+
 function rigs(flat: THREE.BufferGeometry, cone: THREE.BufferGeometry, disc: THREE.BufferGeometry) {
   return Array.from({ length: MAX }, (): Rig => {
     const root = new THREE.Group();
@@ -70,7 +76,8 @@ function rigs(flat: THREE.BufferGeometry, cone: THREE.BufferGeometry, disc: THRE
     const puff = new THREE.Mesh(disc, puffMat);
     puff.position.y = 0.35;
     // Drawn flat over the floor (no depth test), after the light pool and before the people.
-    const groundMat = new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false });
+    // Always has a map, so putting a band's own on later doesn't need a new shader.
+    const groundMat = new THREE.MeshBasicMaterial({ map: blank(), transparent: true, depthTest: false, depthWrite: false, fog: false });
     const ground = new THREE.Mesh(flat, groundMat);
     ground.visible = false;
     ground.renderOrder = 1;
@@ -113,6 +120,28 @@ export default function Lineup({ available }: { available: Set<string> }) {
     group.visible = false;
     return { group, list: [] as Prop[] };
   }, []);
+  // One hidden mesh per material that comes and goes with a band. The graphics card frees a shader when its last user
+  // is gone and would compile it again for the next band (a visible freeze), so these keep them.
+  const keep = useMemo(() => {
+    const g = new THREE.Group();
+    g.visible = false;
+    const box = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+    box.setAttribute('color', new THREE.BufferAttribute(new Float32Array(box.getAttribute('position').count * 3), 3));
+    g.add(new THREE.Mesh(box, instrumentMaterial), new THREE.Mesh(geo.disc, shadowMaterial()));
+    return g;
+  }, [geo]);
+  // Compile everything the bands need while the visitor is still in the crowd, in the background, for the kind of
+  // target the scene is really drawn to (scene/Effects.tsx), so the first band comes on without a stutter.
+  useEffect(() => {
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    const id = window.setTimeout(() => {
+      const before = gl.getRenderTarget();
+      gl.setRenderTarget(target);
+      gl.compileAsync(scene, camera).catch(() => {});
+      gl.setRenderTarget(before);
+    }, 60);
+    return () => { window.clearTimeout(id); target.dispose(); };
+  }, [gl, scene, camera]);
   const sparks = useMemo(() => {
     const n = MAX * SPARKS;
     const g = new THREE.BufferGeometry();
@@ -257,7 +286,6 @@ export default function Lineup({ available }: { available: Set<string> }) {
     r.ground.visible = !!photo;
     if (photo) {
       r.groundMat.map = groundOf(photo);
-      r.groundMat.needsUpdate = true;
       r.ground.scale.set(h * r.aspect * (1 + 2 * GROUND.side), h * (GROUND.to - GROUND.from), 1);
       r.ground.position.y = h * (1 - GROUND.to) - h * pad;
     }
@@ -279,6 +307,13 @@ export default function Lineup({ available }: { available: Set<string> }) {
         }
       }
       disposePhotosExcept(keep);
+    }
+
+    // The next band's photo goes to the graphics card (and its floor shadows are drawn) while nothing is moving on stage.
+    if (uploads.length && (s.mode === 'idle' ? xp.phase !== 'members' : s.mode === 'enter' && now - s.t0 > 2.2)) {
+      const next = uploads.shift()!;
+      gl.initTexture(next.texture);
+      gl.initTexture(groundOf(next));
     }
 
     const want = xp.phase === 'members' && xp.band >= 0 ? xp.band : -1;
@@ -485,6 +520,7 @@ export default function Lineup({ available }: { available: Set<string> }) {
     <group>
       {pool.map((r, i) => <primitive key={i} object={r.root} />)}
       <primitive object={props.group} />
+      <primitive object={keep} />
       <primitive object={haze.mesh} />
       <primitive object={sparks.points} />
     </group>

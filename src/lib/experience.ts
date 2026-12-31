@@ -26,7 +26,8 @@ export const XP = {
   fixtures: 16,
   // Highest device pixel ratio the canvas renders at.
   // min: desktops render at least this, so edges stay smooth on ordinary (1x) monitors too. Lower it if a GPU struggles.
-  dpr: { min: 1.5, desktop: 2, mobile: 1 },
+  // slowFrame: when frames take longer than this (seconds) for two seconds running, resolution drops a step, to `floor` at most.
+  dpr: { min: 1.5, desktop: 2, mobile: 1, floor: 0.75, slowFrame: 0.0235 },
   // Field of view: landscape screens, and portrait phones (wider, so the stage still fits).
   fov: { landscape: 50, portrait: 70 },
   // Haze (fog density) and the LED glow (Bloom).
@@ -34,7 +35,7 @@ export const XP = {
   bloom: { intensity: 0.85, radius: 0.5, threshold: 0.7 },
   // LED wall brightness (above 1 glows through Bloom; too high and text blurs).
   screenGlow: 0.92,
-  vignette: { offset: 1.05, darkness: 1.1 },
+  vignette: { offset: 1.05, darkness: 1 },
   // Film grain over the whole frame (0 = none), so the filmed band members and the 3D share one "camera".
   grain: 0.035,
   // Depth of field while a band's members are on stage (desktop): blur per metre away from them, and its maximum.
@@ -42,8 +43,8 @@ export const XP = {
   // Beam colours before the first band (the photo's mix: white, blue, pink, amber). Each band's own colour is in
   // lineupBands (lib/event.ts) and tints the beams, haze and crowd rim light while that band is on the screen.
   arrivalColors: ['#FFFFFF', '#19AAF8', '#FF3D8B', '#FFB020'],
-  // The LED wall's glitch transition between bands, in seconds.
-  glitch: 0.45,
+  // The LED wall's cross-fade between two bands, in seconds.
+  screenFade: 0.8,
   // The band line-up on stage (a band's step; see MEMBERS_PLAN.md). Distances in metres, times in seconds.
   lineup: {
     height: 1.85, // the tallest a member can be, for framing the camera
