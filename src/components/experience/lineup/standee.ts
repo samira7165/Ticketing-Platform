@@ -1,7 +1,6 @@
 // The pieces of a band member on stage: the photo standee's material, the silhouette used when there's no photo,
-// photo loading, the soft contact shadow, the ankle haze, and the low-poly props (mic stands, drum kit, amps).
+// photo loading, the soft contact shadow and the ankle haze.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { XP } from '@/lib/experience';
 import type { Slot } from './layout';
 
@@ -276,39 +275,3 @@ void main() { float y = 1.0 - smoothstep(0.0, 1.0, vUv.y); float x = smoothstep(
 gl_FragColor = vec4(uColor * y * y * x * uOpacity, 1.0); }`,
   });
 }
-
-// ── Props: one merged dark mesh per line-up ──
-const cyl = (r0: number, r1: number, h: number, x: number, y: number, z: number, seg = 10) =>
-  new THREE.CylinderGeometry(r0, r1, h, seg).translate(x, y + h / 2, z);
-const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
-
-/** Mic stands in front of singers, a drum kit on the riser, an amp behind each guitarist and bassist, and the riser. */
-export function buildProps(slots: Slot[], riser: { w: number; d: number; h: number; zWorld: number; y: number }, deckY: number) {
-  const parts: THREE.BufferGeometry[] = [];
-  for (const s of slots) {
-    if (s.role === 'vocal') {
-      const z = s.z + 0.45;
-      parts.push(cyl(0.16, 0.16, 0.03, s.x, s.y, z, 14), cyl(0.012, 0.012, 1.45, s.x, s.y, z, 6));
-      parts.push(new THREE.CylinderGeometry(0.025, 0.018, 0.16, 8).rotateX(-1.2).translate(s.x, s.y + 1.52, z - 0.05));
-    }
-    if (s.role === 'guitar' || s.role === 'bass') parts.push(box(0.7, 0.75, 0.38, s.x, deckY, s.z - 1));
-  }
-  const drums = slots.find((s) => s.drums);
-  if (drums) {
-    const y = riser.y;
-    const z = riser.zWorld + 0.55;
-    parts.push(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 16).rotateX(Math.PI / 2).translate(0, y + 0.29, z)); // bass drum
-    parts.push(cyl(0.18, 0.18, 0.2, -0.45, y + 0.55, z - 0.1, 12), cyl(0.18, 0.18, 0.2, 0.45, y + 0.55, z - 0.1, 12)); // toms
-    parts.push(cyl(0.2, 0.2, 0.42, 0.75, y, z - 0.25, 12), cyl(0.19, 0.19, 0.12, -0.7, y + 0.5, z - 0.1, 12)); // floor tom, snare
-    for (const [x, h] of [[-1.05, 1.15], [1.1, 1.25], [-0.6, 1.3]] as const) {
-      parts.push(cyl(0.01, 0.01, h, x, y, z - 0.2, 6), cyl(0.24, 0.24, 0.01, x, y + h, z - 0.2, 16)); // cymbal stands
-    }
-  }
-  if (drums) parts.push(box(riser.w, riser.h, riser.d, 0, deckY, riser.zWorld));
-  if (!parts.length) return null;
-  const geo = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)).map((p) => { p.deleteAttribute('uv'); return p; }));
-  parts.forEach((p) => p.dispose());
-  return geo;
-}
-
-export const propMaterial = new THREE.MeshStandardMaterial({ color: '#111216', roughness: 0.7, metalness: 0.2 });

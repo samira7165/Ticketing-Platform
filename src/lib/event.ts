@@ -164,6 +164,9 @@ export const BAND_MEMBERS: Record<string, BandMember[]> = {
   artcell: [
     { name: 'Artcell', role: 'Full band', photo: memberPhoto('artcell', 'artcell'), bio: 'All five members, together on stage.', group: { people: 5, width: 2.57, height: 1.95 } },
   ],
+  shironamhin: [
+    { name: 'Shironamhin', role: 'Full band', photo: memberPhoto('shironamhin', 'shironamhin'), bio: 'All five members, together on stage.', group: { people: 5, width: 2.24, height: 1.95 } },
+  ],
 };
 
 /** The line-up's band names in show order: the headliner first (if set), then every other band. */

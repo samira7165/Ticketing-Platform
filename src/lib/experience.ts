@@ -60,6 +60,7 @@ export const XP = {
     lift: 0.6, // a member's rise from under the stage
     overshoot: 1.5, // how far the rise overshoots before it settles (easeOutBack strength)
     warm: 0.5, // white spotlight → band colour, after the rise
+    instruments: { stagger: 0.09, lift: 0.7, depth: 3.2 }, // between instruments, each one's rise, and from how far below (m)
     exitStagger: 0.09, // between members sinking away, in reverse order
     exitLift: 0.3, // a member's sink
     hoverScale: 1.04,

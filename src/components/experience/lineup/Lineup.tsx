@@ -11,12 +11,13 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { XP } from '@/lib/experience';
-import type { Band, BandMember } from '@/lib/event';
+import { memberCount, type Band, type BandMember } from '@/lib/event';
 import { xp } from '../state';
 import { beamMaterial, glowMaterial } from '../scene/shaders';
 import { isMobileView, moodTarget } from '../scene/layout';
 import { DECK_Y, RISER, lineupFraming, lineupSlots, type Slot } from './layout';
-import { buildProps, disposePhotosExcept, GROUND, groundOf, hazeMaterial, loadPhoto, photoNow, propMaterial, shadowMaterial, silhouette, standeeMaterial } from './standee';
+import { disposePhotosExcept, GROUND, groundOf, hazeMaterial, loadPhoto, photoNow, shadowMaterial, silhouette, standeeMaterial } from './standee';
+import { buildInstruments, disposeInstruments, type Prop } from './instruments';
 import { clipSource, closeClip, openClip, type Clip } from './clips';
 import type { Splat } from './splats';
 import { emit, lineup } from './store';
@@ -106,10 +107,11 @@ export default function Lineup({ available }: { available: Set<string> }) {
     mesh.visible = false;
     return { mesh, m };
   }, []);
+  // The band's instruments (instruments.ts), rebuilt for each band.
   const props = useMemo(() => {
-    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), propMaterial);
-    mesh.visible = false;
-    return mesh;
+    const group = new THREE.Group();
+    group.visible = false;
+    return { group, list: [] as Prop[] };
   }, []);
   const sparks = useMemo(() => {
     const n = MAX * SPARKS;
@@ -149,7 +151,9 @@ export default function Lineup({ available }: { available: Set<string> }) {
   useEffect(() => () => {
     for (const r of pool) { release(r); r.mat.dispose(); r.coneMat.dispose(); r.poolMat.dispose(); r.shadowMat.dispose(); r.puffMat.dispose(); r.groundMat.dispose(); }
     Object.values(geo).forEach((g) => g.dispose());
-    props.geometry.dispose();
+    props.group.clear();
+    disposeInstruments(props.list);
+    props.list = [];
     sparks.points.geometry.dispose();
     xp.stageDim = 1; xp.beamsHold = false; xp.framing = null; xp.lookClamp = 0; xp.splatsOn = false;
     lineup.band = -1; emit();
@@ -193,8 +197,10 @@ export default function Lineup({ available }: { available: Set<string> }) {
       splatLoading.current = true;
       void import('./splats').then((lib) => { lib.ensureSpark(gl, scene); splatLib.current = lib; }, () => { splatLoading.current = false; });
     }
-    props.geometry.dispose();
-    props.geometry = buildProps(s.slots, RISER, DECK_Y) ?? new THREE.BufferGeometry();
+    props.group.clear();
+    disposeInstruments(props.list);
+    props.list = buildInstruments(s.slots, memberCount(band.members), band.color, DECK_Y, RISER, s.portrait);
+    for (const p of props.list) { props.group.add(p.mesh); if (p.shadow) props.group.add(p.shadow); }
     lineup.screen = band.members.map(() => ({ x: 0, top: 0, bottom: 0, half: 0, shown: 0, drums: false, order: 0 }));
     for (const slot of s.slots) Object.assign(lineup.screen[slot.member], { drums: slot.drums, order: slot.order });
     const row = s.slots.filter((q) => !q.drums);
@@ -431,10 +437,19 @@ export default function Lineup({ available }: { available: Set<string> }) {
     xp.lookClamp = flat ? L.lookClamp : 0;
     xp.splatsOn = splatsOn;
 
-    // The props and riser come up on their own lift with the first member, and go down after the last.
-    const pp = s.mode === 'enter' ? (reduce ? 1 : clamp01((age - L.enterDelay * 0.5) / 0.7)) : 1 - clamp01((age - (n - 1) * L.exitStagger) / 0.35);
-    props.visible = pp > 0.001;
-    props.position.y = -2.6 * (1 - (s.mode === 'enter' ? 1 - Math.pow(1 - pp, 3) : pp));
+    // The instruments rise with the band, left to right, and sink with it.
+    props.group.visible = true;
+    for (const p of props.list) {
+      let up: number;
+      if (reduce) up = s.mode === 'enter' ? 1 : 0;
+      else if (s.mode === 'enter') {
+        const q = clamp01((age - L.enterDelay * 0.6 - p.order * L.instruments.stagger) / L.instruments.lift);
+        up = q <= 0 ? 0 : easeOutBack(q);
+      } else up = 1 - easeIn(clamp01((age - p.order * 0.02) / L.exitLift));
+      p.mesh.visible = up > 0.001;
+      p.mesh.position.y = p.y - L.instruments.depth * (1 - up);
+      if (p.shadow) (p.shadow.material as THREE.ShaderMaterial).uniforms.uOpacity.value = 0.8 * clamp01((up - 0.6) / 0.4);
+    }
     haze.mesh.visible = true;
     (haze.m.uniforms.uColor.value as THREE.Color).copy(tmp.band).lerp(tmp.white, 0.5);
     haze.m.uniforms.uOpacity.value = (s.slots.some((q) => q.width) ? 0.05 : 0.22) * (s.mode === 'enter' ? clamp01(age / 0.8) : 1 - clamp01(age / 0.5));
@@ -456,7 +471,7 @@ export default function Lineup({ available }: { available: Set<string> }) {
       s.mode = 'idle';
       s.band = -1;
       pool.forEach((r) => { release(r); r.root.visible = false; r.slot = null; });
-      props.visible = false;
+      props.group.visible = false;
       haze.mesh.visible = false;
       xp.lookClamp = 0;
       xp.splatsOn = false;
@@ -469,7 +484,7 @@ export default function Lineup({ available }: { available: Set<string> }) {
   return (
     <group>
       {pool.map((r, i) => <primitive key={i} object={r.root} />)}
-      <primitive object={props} />
+      <primitive object={props.group} />
       <primitive object={haze.mesh} />
       <primitive object={sparks.points} />
     </group>

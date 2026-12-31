@@ -239,20 +239,20 @@ export function Stage({ available }: { available: Set<string> }) {
 
     // Cues: a small burst on arrival, the full show on every band change, repeating at the ending.
     if (cue.start < 0) cue.start = t;
-    const fire = (dur: number, amount: number, crossToo: boolean) => {
+    const fire = (dur: number, amount: number, crossToo: boolean, smokeToo = true) => {
       pyroFan.fire(t, dur, amount);
       if (crossToo) pyroCross.fire(t, dur, amount);
-      smoke.fire(t, dur, 1);
+      if (smokeToo) smoke.fire(t, dur, 1);
     };
     if (!cue.arrival && xp.ready && t - cue.start > 1.2) { cue.arrival = true; fire(L.cues.arrival, 0.35, false); }
     // ?pyro (dev server only, for review shots): the full show, repeating.
     if (review && t - cue.ending > L.cues.endingEvery && xp.phase !== 'ending') { cue.ending = t; fire(L.cues.ending, 1, true); }
-    if (xp.band >= 0 && xp.band !== cue.band && xp.phase !== 'ending') { cue.band = xp.band; fire(L.cues.band, 1, true); }
+    if (xp.band >= 0 && xp.band !== cue.band && xp.phase !== 'ending') { cue.band = xp.band; fire(L.cues.band, 1, true, false); } // no white smoke in front of the band
     if (xp.band < 0) cue.band = -1;
     if (xp.phase === 'ending' && t - cue.ending > L.cues.endingEvery) { cue.ending = t; fire(L.cues.ending, 1, true); }
     if (xp.phase !== 'ending' && !review) cue.ending = -1e9;
     // The band's members are all on stage (lineup/Lineup.tsx): the full show again.
-    if (xp.pyroAt !== cue.pyroAt) { if (cue.pyroAt > -1e9) fire(L.cues.band, 1, true); cue.pyroAt = xp.pyroAt; }
+    if (xp.pyroAt !== cue.pyroAt) { if (cue.pyroAt > -1e9) fire(L.cues.band, 1, true, false); cue.pyroAt = xp.pyroAt; }
     for (const m of [pyroFan.material, pyroCross.material, smoke.material]) m.uniforms.uTime.value = t;
     smoke.material.uniforms.uPx.value = (size.height * viewport.dpr) / (2 * Math.tan(((state.camera as THREE.PerspectiveCamera).fov * Math.PI) / 360));
 

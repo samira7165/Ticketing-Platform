@@ -13,6 +13,8 @@ import sharp from 'sharp';
 // border: remove pure white reached from outside. holes: a point inside each white gap the border doesn't reach.
 // hair: [left, top, right, bottom] boxes where white shows between strands.
 // haze: boxes where the white fades into the person (backlit hair, soft edges). Gentler: only what's reached from outside.
+// erase: boxes to clear completely (leftover ground under a shoe).
+// patch: boxes where pale leftovers of the old background sit on dark clothes; filled in from the cloth around them.
 // white: how white the border is (default 250). All in photo pixels.
 // contrast: 0–1, for a photo with greyish blacks: deepens them and brings the colours back.
 // relight: 0 = keep the photo's own light, 1 = full stage light. trim: pixels to pull the edge in.
@@ -28,6 +30,12 @@ const BANDS = {
     src: 'assets-src/group-photos/artcell.png', scale: 1.3, sharpen: 1, relight: 0.55, contrast: 0.8, trim: 2, border: true, white: 248,
     holes: [[1233, 776, 1302, 1454], [1125, 1188, 1128, 1218], [1671, 638, 1689, 692], [1302, 344, 1315, 354]],
     haze: [[140, 165, 230, 430], [385, 260, 440, 470], [985, 130, 1110, 370], [1230, 100, 1640, 360], [1590, 350, 1690, 740], [1545, 560, 1590, 760], [1225, 760, 1310, 1480], [1112, 1170, 1142, 1490]],
+  },
+  shironamhin: {
+    src: 'assets-src/group-photos/shironamhin.png', scale: 0.9, sharpen: 0.6, relight: 0.4, trim: 3, border: true, white: 248,
+    holes: [[235, 923, 259, 1079], [1738, 1086, 1799, 1282], [1291, 1537, 1342, 1769], [1030, 1584, 1105, 2380], [2046, 1692, 2090, 2066]],
+    erase: [[2500, 2528, 2999, 2660]],
+    patch: [[105, 1925, 215, 2040], [160, 2190, 250, 2305], [375, 1585, 425, 1700]],
   },
 };
 const PAD = 20;
@@ -51,6 +59,27 @@ for (const [band, o] of Object.entries(BANDS)) {
       if (low(i) >= white && A(i)) { d[i * 4 + 3] = 0; queue.push(i); }
     }
     while (queue.length) for (const n of near(queue.pop())) if (A(n) && low(n) >= white) { d[n * 4 + 3] = 0; queue.push(n); }
+  }
+  for (const [l, t, r, b] of o.erase ?? []) for (let y = t; y <= b; y++) for (let x = l; x <= r; x++) d[(y * w + x) * 4 + 3] = 0;
+  // Patch: mark the pale pixels and a few around them, then fill from the rim inwards with the average of what's known.
+  for (const [l, t, r, b] of o.patch ?? []) {
+    let todo = new Set();
+    const spread = 5;
+    for (let y = t; y <= b; y++) for (let x = l; x <= r; x++) {
+      const i = y * w + x;
+      if (!A(i) || low(i) < 75) continue;
+      for (let v = -spread; v <= spread; v++) for (let u = -spread; u <= spread; u++) if (A(i + v * w + u)) todo.add(i + v * w + u);
+    }
+    while (todo.size) {
+      const done = [];
+      for (const i of todo) {
+        const known = [];
+        for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const n = i + v * w + u; if (A(n) && !todo.has(n)) known.push(n); }
+        if (known.length) done.push([i, [0, 1, 2].map((c) => known.reduce((s, n) => s + d[n * 4 + c], 0) / known.length)]);
+      }
+      if (!done.length) break;
+      for (const [i, v] of done) { for (let c = 0; c < 3; c++) d[i * 4 + c] = v[c]; todo.delete(i); }
+    }
   }
   // White between dark strands: the paler (and greyer) a pixel, the more see-through; what stays is hair-dark.
   for (const [l, t, r, b] of o.hair ?? []) for (let y = t; y <= b; y++) for (let x = l; x <= r; x++) {

@@ -187,7 +187,7 @@ export function drawScreen(ctx: CanvasRenderingContext2D, view: ScreenView) {
   ctx.restore();
 }
 
-/** The transition between two views: horizontal slices slip sideways and the wall flashes. amount: 1 → 0. */
+/** The transition between two views: horizontal slices slip sideways (no flash). amount: 1 → 0. */
 export function glitch(ctx: CanvasRenderingContext2D, amount: number, seed: number) {
   if (amount <= 0) return;
   const { width: w, height: h } = ctx.canvas;
@@ -200,8 +200,6 @@ export function glitch(ctx: CanvasRenderingContext2D, amount: number, seed: numb
     const dx = (rand() - 0.5) * 220 * amount;
     ctx.drawImage(ctx.canvas, 0, y, w, sh, dx, y, w, sh);
   }
-  ctx.fillStyle = `rgba(255, 255, 255, ${0.55 * amount * amount})`;
-  ctx.fillRect(0, 0, w, h);
 }
 
 // ── The backdrop behind a band on stage ──

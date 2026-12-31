@@ -155,7 +155,6 @@ export function Experience({ venue, lineup, bands: lineupBands, songs, available
     xp.step = step;
     xp.band = band;
     xp.phase = ending ? 'ending' : s?.kind === 'members' ? 'members' : band >= 0 ? 'logo' : 'idle';
-    if (band !== prevBand && band >= 0) xp.burstAt = performance.now();
     if (ending) setAnnounce('Your night is waiting.');
     else if (band >= 0 && s?.kind === 'members') setAnnounce(`${bands[band].name} on stage: ${memberCount(bands[band].members)} members.`);
     else if (band >= 0) setAnnounce(`Band ${pad2(band + 1)} of ${pad2(bands.length)}: ${bands[band].name}.`);
