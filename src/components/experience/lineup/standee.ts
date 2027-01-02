@@ -28,6 +28,13 @@ export function standeeMaterial() {
       uRim: { value: new THREE.Color('#ffffff') },
       uRimAmt: { value: 0 },
       uRimSide: { value: 0 },
+      // The concert rig on a group photo (XP.lineup.group): 0 = off. Key from above in front, colours from both sides.
+      uRig: { value: 0 },
+      uKey: { value: new THREE.Color(L.group.key) },
+      uLeft: { value: new THREE.Color(L.group.left).multiplyScalar(L.group.side) },
+      uRight: { value: new THREE.Color(L.group.right).multiplyScalar(L.group.side) },
+      uSkin: { value: new THREE.Vector3(...L.group.skin) },
+      uBounce: { value: new THREE.Color(L.group.floor).multiplyScalar(L.group.bounce) },
       uOpacity: { value: 1 },
       // 1 for video: three uploads video frames as they are (sRGB), unlike images, so this shader decodes them.
       uSrgb: { value: 0 },
@@ -45,10 +52,18 @@ void main() {
     fragmentShader: /* glsl */ `uniform sampler2D uMap;
 uniform vec2 uTexel;
 uniform vec3 uLight, uRim;
-uniform float uContrast, uLift, uRimAmt, uRimSide, uOpacity, uSrgb;
+uniform vec3 uSkin, uKey, uLeft, uRight, uBounce;
+uniform float uContrast, uLift, uRimAmt, uRimSide, uOpacity, uSrgb, uRig;
 varying vec2 vUv;
 vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 float a(vec2 o) { return texture2D(uMap, vUv + o * uTexel).a; }
+// Which way the body turns away here, from the outline at a given softness (a smaller copy of the picture): about 0 in the
+// middle of a person, growing towards the edge it faces.
+vec2 turn(float lod) {
+  vec2 s = exp2(lod) * uTexel;
+  return vec2(textureLod(uMap, vUv - vec2(s.x, 0.0), lod).a - textureLod(uMap, vUv + vec2(s.x, 0.0), lod).a,
+              textureLod(uMap, vUv - vec2(0.0, s.y), lod).a - textureLod(uMap, vUv + vec2(0.0, s.y), lod).a);
+}
 void main() {
   vec4 c = texture2D(uMap, vUv);
   if (uSrgb > 0.5) c.rgb = toLinear(c.rgb);
@@ -60,6 +75,37 @@ void main() {
   // Despill: no channel of green beyond what red and blue allow.
   c.g = min(c.g, max(c.r, c.b) * 1.05 + 0.02);
   vec3 col = pow(clamp((c.rgb - 0.5) * uContrast + 0.5, 0.0, 1.0), vec3(uLift)) * uLight;
+  if (uRig > 0.0) {
+    float k = log2(1.0 / (uTexel.y * 1800.0)); // the same width on people whatever the picture's size
+    vec2 n = turn(3.2 + k) * 0.5 + turn(4.6 + k) * 0.6;
+    float level = max(uLight.r, max(uLight.g, uLight.b));
+    float lum = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+    // Only the dark clothes are opened up. Skin keeps its depth: bright parts come down, so features stay clear.
+    vec3 cloth = mix(pow(c.rgb, vec3(uLift)), c.rgb, smoothstep(0.02, 0.14, lum));
+    cloth *= mix(1.0, uSkin.x, smoothstep(0.12, 0.75, lum));
+    // Skin (warm colours) gets back the colour a studio flash bleached out of it. White shirts and prints stay neutral.
+    float warm = smoothstep(0.03, 0.2, (c.r - c.b) / max(c.r, 0.001)) * step(c.b, c.g * 1.08) * smoothstep(0.08, 0.3, lum);
+    float grey = dot(cloth, vec3(0.3, 0.55, 0.15));
+    vec3 skin = max(grey + (cloth - grey) * uSkin.y, 0.0) * vec3(1.0, 0.93, 0.85);
+    cloth = mix(cloth, skin, warm * uSkin.z);
+    // Local contrast, so eyes, beards and glasses read from the crowd. Not at the outline, where the empty background mixes in.
+    vec4 soft = textureLod(uMap, vUv, 4.6 + k);
+    float around = dot(soft.rgb, vec3(0.2126, 0.7152, 0.0722));
+    cloth *= mix(1.0, clamp(pow((lum + 0.02) / (around + 0.02), 0.45), 0.6, 1.35), smoothstep(0.9, 1.0, soft.a) * smoothstep(0.02, 0.1, around));
+    // Front light from above: full on faces, falling away down the legs.
+    float down = smoothstep(0.02, 0.85, vUv.y);
+    vec3 lit = cloth * uLight * uKey * mix(0.55, 1.1, down);
+    // Side and back light catches shoulders, hair and sleeves. Faces only get a touch of it, at their very edge.
+    vec3 take = (min(cloth, vec3(0.3)) * 1.3 + 0.045) * level * mix(1.0, 0.25, smoothstep(0.05, 0.3, lum));
+    float l = smoothstep(0.08, 0.8, -n.x), r = smoothstep(0.08, 0.8, n.x), t = smoothstep(0.1, 0.8, n.y);
+    lit += take * (uLeft * l + uRight * r) * mix(0.5, 1.0, down);
+    lit += take * mix(uLeft, uRight, smoothstep(0.1, 0.9, vUv.x)) * t * 0.8;
+    lit += take * uBounce * (1.0 - smoothstep(0.0, 0.35, vUv.y));
+    // Whatever is still too bright rolls off like on camera film, under the glow threshold.
+    float peak = max(lit.r, max(lit.g, lit.b));
+    if (peak > 0.46) lit *= (0.46 + 0.2 * (1.0 - exp(-(peak - 0.46) / 0.2))) / peak;
+    col = mix(col, lit, uRig);
+  }
   // Rim: inside the edge (nearest transparency within 5 px), weighted to the side that faces the beam.
   float n5 = min(min(a(vec2(5.0, 0.0)), a(vec2(-5.0, 0.0))), min(a(vec2(0.0, 5.0)), min(a(vec2(3.5, 3.5)), a(vec2(-3.5, 3.5)))));
   float side = a(vec2(-5.0, 0.0)) - a(vec2(5.0, 0.0)); // > 0: the edge faces right

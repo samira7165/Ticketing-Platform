@@ -19,6 +19,7 @@ import sharp from 'sharp';
 // white: how white the border is (default 250). All in photo pixels.
 // contrast: 0–1, for a photo with greyish blacks: deepens them and brings the colours back.
 // lift: 0–1, for a very dark photo: brightens the shadows and leaves the bright parts alone.
+// even: 0–1, for a photo where some people stand in shadow: brings each area towards the same exposure, keeping its detail.
 // relight: 0 = keep the photo's own light, 1 = full stage light. trim: pixels to pull the edge in.
 const BANDS = {
   warfaze: { src: 'assets-src/members/warfaze/warfaze.png', scale: 2, sharpen: 1.6, relight: 0, trim: 0 },
@@ -40,8 +41,9 @@ const BANDS = {
     patch: [[105, 1925, 215, 2040], [160, 2190, 250, 2305], [375, 1585, 425, 1700]],
   },
   aurthohin: {
-    src: 'assets-src/group-photos/aurthohin.png', scale: 0.9, sharpen: 0.6, relight: 0.25, lift: 0.8, trim: 3, border: true, white: 248,
+    src: 'assets-src/group-photos/aurthohin.png', scale: 0.9, sharpen: 0.6, relight: 0.25, contrast: 0.7, lift: 1, even: 0.6, trim: 6, border: true, white: 248,
     holes: [[1887, 1405, 1945, 1919]],
+    hair: [[890, 110, 990, 170]],
     haze: [[725, 100, 1050, 400], [1205, 110, 1440, 370]],
     erase: [[670, 1325, 710, 1446]],
     foot: [[1935, 1960, 2110, 2040]],
@@ -151,6 +153,26 @@ for (const [band, o] of Object.entries(BANDS)) {
       const grey = (0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]) / 255;
       const gain = 1 + 1.3 * o.lift * (1 - grey) ** 2.5;
       for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.min(255, d[i * 4 + c] * gain);
+    }
+  }
+
+  if (o.even) {
+    // The brightness around each point, from a small blurred copy that counts only the people, not the empty background.
+    const sw = Math.round(w / 8), sh = Math.round(h / 8);
+    const pre = Buffer.alloc(w * h * 3);
+    for (let i = 0; i < w * h; i++) {
+      pre[i * 3] = ((0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]) * A(i)) / 255;
+      pre[i * 3 + 1] = A(i);
+    }
+    const small = await sharp(pre, { raw: { width: w, height: h, channels: 3 } }).resize(sw, sh, { fit: 'fill' }).blur(6).raw().toBuffer();
+    const soft = await sharp(small, { raw: { width: sw, height: sh, channels: 3 } }).resize(w, h, { fit: 'fill', kernel: 'cubic' }).raw().toBuffer();
+    for (let i = 0; i < w * h; i++) {
+      if (!A(i)) continue;
+      const around = (soft[i * 3] / Math.max(soft[i * 3 + 1], 1)) * 255;
+      const gain = Math.min(3, Math.max(1, (80 / Math.max(around, 6)) ** (o.even * (1 - Math.min(1, ((i / w) | 0) / (h * 0.6)) * 0.9)))); // most on faces, little on legs
+      const top = Math.max(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+      const g = Math.min(gain, top > 0 ? Math.max(1, 235 / top) : 1); // never burns out
+      for (let c = 0; c < 3; c++) d[i * 4 + c] = Math.min(255, d[i * 4 + c] * g);
     }
   }
 

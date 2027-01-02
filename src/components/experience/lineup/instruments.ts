@@ -4,10 +4,23 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Slot } from './layout';
+import { XP } from '@/lib/experience';
 import { shadowMaterial } from './standee';
 
 // `color` scales every instrument's brightness: the stage light is strong, and pale skins and keys would glow (Bloom).
-export const instrumentMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05, color: new THREE.Color(0.28, 0.28, 0.28) });
+export const instrumentMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.08, color: new THREE.Color(0.17, 0.17, 0.17) });
+// The same rig that lights the band (XP.lineup.group): the instruments stay darker than the people, and the blue and pink
+// side light catches their edges.
+instrumentMaterial.onBeforeCompile = (shader) => {
+  const G = XP.lineup.group;
+  shader.uniforms.uLeft = { value: new THREE.Color(G.left) };
+  shader.uniforms.uRight = { value: new THREE.Color(G.right) };
+  shader.fragmentShader = shader.fragmentShader
+    .replace('void main() {', 'uniform vec3 uLeft, uRight;\nvoid main() {')
+    .replace('#include <opaque_fragment>', `float edge = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.0);
+outgoingLight += (vColor.rgb * 0.5 + 0.03) * edge * (uLeft * smoothstep(0.1, 0.9, -normal.x) + uRight * smoothstep(0.1, 0.9, normal.x));
+#include <opaque_fragment>`);
+};
 
 const C = { black: '#17181d', dark: '#24262e', chrome: '#c9ced8', brass: '#e0a83a', skin: '#efe9dc', wood: '#a8713d', neck: '#c79055', cream: '#f3e8cf', red: '#c4202c', sun: '#d8731f', led: '#ff5a3c' };
 

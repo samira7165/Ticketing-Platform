@@ -77,7 +77,11 @@ export const XP = {
     // A group photo (one cut-out of the whole band). light, lift: brightness, and how
     // much dark clothes are opened up (1 = as shot, lower = brighter shadows). Keep light under the bloom threshold
     // (0.7), or faces and white prints glow. floor: the light pool's colour, picked up from the backdrop.
-    group: { light: 0.72, lift: 0.7, floor: '#C58FD6' },
+    // The rig on them: key = front light from above, left / right = the backdrop's colours wrapping in from the sides
+    // (side: how strongly), bounce = floor colour on the lower legs. beam, pool: their
+    // spotlight's shaft and its light on the floor. skin: how far
+    // bright parts come down (1 = not at all), colour strength of skin, and how much of that correction is used.
+    group: { light: 0.76, lift: 0.78, floor: '#C58FD6', key: '#FFEFDF', skin: [0.62, 1.2, 0.8], left: '#4A6CFF', right: '#FF3A78', side: 1.6, bounce: 0.3, beam: 0.24, pool: 0.38 },
     depth: 0.25, // relief from a depth map, desktop only
     texture: { desktop: 2048, mobile: 1024 }, // longest side of a member photo once loaded
     // Camera while the members are on: far enough back that the whole arch screen is in shot, the same for every band.

@@ -206,6 +206,7 @@ export default function Lineup({ available }: { available: Set<string> }) {
       r.standee.renderOrder = wide ? 2 : 0;
       r.mat.uniforms.uContrast.value = wide ? 1 : 1.08;
       r.mat.uniforms.uLift.value = wide ? L.group.lift : 1;
+      r.mat.uniforms.uRig.value = wide ? 1 : 0;
       r.wantsSplat = splats && !!m.splat && available.has(m.splat);
       const src = clipSource(m, available, mobile);
       if (src) r.clip = openClip(src);
@@ -444,9 +445,9 @@ export default function Lineup({ available }: { available: Set<string> }) {
         r.mat.uniforms.uRimSide.value = Number.isFinite(near) ? THREE.MathUtils.clamp(near / 2.5, -1, 1) : 0;
       }
       (r.coneMat.uniforms.uColor.value as THREE.Color).copy(tmp.c);
-      r.coneMat.uniforms.uIntensity.value = (group ? 0.16 : 0.42) * spot * focus;
+      r.coneMat.uniforms.uIntensity.value = (group ? L.group.beam : 0.42) * spot * focus;
       (r.poolMat.uniforms.uColor.value as THREE.Color).copy(group ? tmp.floor : tmp.c);
-      r.poolMat.uniforms.uOpacity.value = (group ? 0.3 : 0.5) * spot * focus;
+      r.poolMat.uniforms.uOpacity.value = (group ? L.group.pool : 0.5) * spot * focus;
       r.shadowMat.uniforms.uOpacity.value = 0.75 * clamp01(rise);
       r.groundMat.opacity = clamp01((rise - 0.7) / 0.3) * opacity;
 

@@ -1,5 +1,6 @@
 // Band logos for the line-up (files in public/bands). The line-up itself (names, order) is edited in Admin → Content;
 // any band whose name matches an entry here is shown with its logo, others fall back to their name in the site font.
+// Logos of bands that are not in the line-up now stay here, so a band can be added back by name.
 // bg is the logo image's own background colour, so each logo tile blends into it.
 export type BandLogo = { slug: string; name: string; logo: string; w: number; h: number; bg: string; aliases?: string[] };
 
@@ -24,6 +25,3 @@ for (const b of BAND_LOGOS) for (const k of [b.name, b.slug, ...(b.aliases ?? []
 export function bandLogo(name: string): BandLogo | null {
   return byKey.get(key(name)) ?? null;
 }
-
-/** The default line-up order for the concert. */
-export const DEFAULT_LINEUP = BAND_LOGOS.map((b) => b.name);

@@ -28,7 +28,7 @@ export const DAYS: DayConfig[] = [
 
 export const NIGHTS = [
   // No single headliner: every band gets equal billing on the logo wall (logos: lib/bands.ts).
-  { day: 'Concert day', date: '[DATE]', headliner: '', support: 'Warfaze · Miles · Artcell · Aurthohin · Shironamhin · Nemesis · Black · Arbovirus · Chirkutt · Shunno' },
+  { day: 'Concert day', date: '[DATE]', headliner: '', support: 'Warfaze · Miles · Artcell · Aurthohin · Shironamhin' },
 ];
 
 export type MerchItem = {
@@ -163,6 +163,9 @@ export const BAND_MEMBERS: Record<string, BandMember[]> = {
   ],
   artcell: [
     { name: 'Artcell', role: 'Full band', photo: memberPhoto('artcell', 'artcell'), bio: 'All five members, together on stage.', group: { people: 5, width: 2.57, height: 1.95 } },
+  ],
+  aurthohin: [
+    { name: 'Aurthohin', role: 'Full band', photo: memberPhoto('aurthohin', 'aurthohin'), bio: 'All four members, together on stage.', group: { people: 4, width: 2.08, height: 1.95 } },
   ],
   shironamhin: [
     { name: 'Shironamhin', role: 'Full band', photo: memberPhoto('shironamhin', 'shironamhin'), bio: 'All five members, together on stage.', group: { people: 5, width: 2.24, height: 1.95 } },
